@@ -132,6 +132,9 @@ src/.hypothesis/
 # Codex IDE
 .codex/
 
+# WorkBuddy
+.workbuddy/
+
 # Worktrees
 .worktrees/
 .qwenpaw/worktrees/
