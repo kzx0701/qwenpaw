@@ -22,7 +22,7 @@
     "test:run": "node --max-old-space-size=4096 ./node_modules/vitest/vitest.mjs run",
     "test:coverage": "node --max-old-space-size=4096 ./node_modules/vitest/vitest.mjs run --coverage",
     "build:tauri-hub": "tsc -b && vite build --mode tauri --config src-tauri/vite.hub-bootstrap.config.ts && node ../scripts/pack-tauri/finalize_tauri_bootstrap.mjs --dist dist-tauri-hub",
-    "bundle:tauri-hub": "tauri build --config src-tauri/tauri.hub.conf.json && codesign --force --deep --sign - --entitlements src-tauri/network.client.entitlements \"src-tauri/target/release/bundle/macos/新小蝶 Hub.app\""
+    "bundle:tauri-hub": "tauri build --config src-tauri/tauri.conf.json"
   },
   "dependencies": {
     "@agentscope-ai/chat": "1.1.73-beta.1787638407498",

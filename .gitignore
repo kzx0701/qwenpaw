@@ -5,3 +5,6 @@ dist-tauri-hub/
 target/
 .DS_Store
 *.log
+
+# 图标必须入库（Tauri 编译期读取）
+!console/src-tauri/icons/

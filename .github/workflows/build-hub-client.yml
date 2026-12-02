@@ -43,7 +43,7 @@ jobs:
 
       - name: Build Tauri app
         working-directory: console
-        run: npx tauri build --config src-tauri/tauri.hub.conf.json
+        run: npx tauri build --config src-tauri/tauri.conf.json
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
@@ -85,7 +85,7 @@ jobs:
         working-directory: console
         run: |
           npx tauri build \
-            --config src-tauri/tauri.hub.conf.json \
+            --config src-tauri/tauri.conf.json \
             --target universal-apple-darwin
 
       - name: Re-sign with entitlements
