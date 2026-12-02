@@ -61,9 +61,15 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
         });
     }
 
+    let tooltip = if crate::hub_client::is_hub_client(&app.config()) {
+        "新小蝶 Hub"
+    } else {
+        "QwenPaw Desktop"
+    };
+
     let mut tray = TrayIconBuilder::new()
         .menu(&menu)
-        .tooltip("QwenPaw Desktop")
+        .tooltip(tooltip)
         .on_menu_event(|app, event| match event.id().as_ref() {
             SHOW_MENU_ID => show_main_window(app),
             QUIT_MENU_ID => exit_app(app),
