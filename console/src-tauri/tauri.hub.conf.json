@@ -1,0 +1,49 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "新小蝶 Hub",
+  "identifier": "io.newdee.qwenpaw.hubclient",
+  "build": {
+    "frontendDist": "../dist-tauri-hub",
+    "beforeBuildCommand": "npm run build:tauri-hub"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "app",
+      "dmg",
+      "nsis"
+    ],
+    "icon": [
+      "../../scripts/pack/assets/newdee/icon.icns",
+      "../../scripts/pack/assets/newdee/icon.ico"
+    ],
+    "resources": [],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installerIcon": "../../scripts/pack/assets/newdee/icon.ico",
+        "languages": [
+          "SimpChinese",
+          "English"
+        ],
+        "displayLanguageSelector": false
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "infoPlist": "Info.plist",
+      "entitlements": "network.client.entitlements"
+    }
+  },
+  "version": "1.0.0"
+}

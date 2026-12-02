@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "hub-client"
+description = "Allows the frontend to connect to a remote QwenPaw Hub, persist the address and navigate into the Console."
+commands.allow = [
+  "hub_saved_url",
+  "hub_connect",
+  "hub_enter",
+  "hub_reset",
+]

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- macOS 14+ 访问局域网地址（如 http://192.168.x.x:8088）需要此声明，
+	     否则系统会静默拦截连接，应用侧只看到「无法连接」。 -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>需要访问局域网内的「新小蝶 Hub」服务以完成登录。</string>
+	<!-- 企业内网 Hub 多为 HTTP，需要放开明文传输，否则 ATS 会拦掉。 -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

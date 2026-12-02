@@ -1,0 +1,7 @@
+node_modules/
+dist/
+dist-tauri/
+dist-tauri-hub/
+target/
+.DS_Store
+*.log

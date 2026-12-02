@@ -1,0 +1,545 @@
+//! 「新小蝶 Hub」桌面客户端 — 连接与登录的原生实现。
+//!
+//! 为什么放在 Rust 侧而不在前端 `fetch`：
+//! Hub 的 CORS 默认关闭（`app/_app.py` 只在设置 `CORS_ORIGINS` 时启用），
+//! 从本地页面直接请求远程 Hub 会被浏览器拦掉。原生请求不受同源策略约束，
+//! 这也是 Swift 版当初用 `URLSession` 的原因，这里等价替换为 `reqwest`。
+//!
+//! 流程与 Swift 版完全一致：
+//!   1. `GET  {hub}/api/version`    探测可达 + 取版本号
+//!   2. `POST {hub}/api/auth/login` 换 token
+//!   3. 保存地址、把 token 注入 Hub 页面后导航到 `/console`
+//!
+//! 地址持久化写在应用配置目录的 `hub-client.json`，不用 localStorage：
+//! 连接页与 Hub 页面不同源，localStorage 无法共享。
+
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+use std::time::Duration;
+use tauri::{Manager, WebviewWindow};
+
+/// 与 Hub 前端读取的键一致（`console/src/api/config.ts` 的 AUTH_TOKEN_KEY）
+const AUTH_TOKEN_KEY: &str = "qwenpaw_auth_token";
+const CONFIG_FILE: &str = "hub-client.json";
+
+/// 注入到 Hub 页面的初始化脚本：把 URL hash 里的 token 写进 localStorage。
+///
+/// 时机要求：必须在 Hub 前端的首屏脚本之前执行，因此通过
+/// `WebviewWindowBuilder::initialization_script`（等价 WKUserScript 的
+/// documentStart）注册，而不是导航后再 `eval`。
+/// 写入后立刻用 `history.replaceState` 清掉 hash，避免 token 停留在地址栏。
+pub const TOKEN_BRIDGE_SCRIPT: &str = r#"
+(function () {
+  try {
+    // 默认浅色：宿主未记录过用户偏好时，明确写入 light。
+    // 宿主 ThemeContext 的缺省是 "system"，会跟随操作系统深色模式 ——
+    // 客户端希望「进来就是浅色」，因此在首帧前锁定。
+    // 用户在设置里手动切换后，localStorage 已有值，这里不再覆盖。
+    if (!localStorage.getItem("qwenpaw-theme")) {
+      localStorage.setItem("qwenpaw-theme", "light");
+    }
+    // 默认中文：宿主 i18n 的取值顺序是 localStorage.language →
+    // navigator.language → "en"。WKWebView 的 navigator.language 跟随系统
+    // 语言，英文系统上就会落到 en。客户端面向国内企业用户，这里锁定 zh。
+    // 用户在下拉里手动切换过，localStorage 已有值，不再覆盖。
+    // 只在**从未记录过**语言时写入 zh。用户在下拉里选过 English 后
+    // localStorage 会有 "en"，此时不能覆盖 —— 那是他的主动选择。
+    if (!localStorage.getItem("language")) {
+      localStorage.setItem("language", "zh");
+    }
+    var m = /[#&]_nht=([^&]+)/.exec(location.hash || "");
+    if (m) {
+      localStorage.setItem("__KEY__", decodeURIComponent(m[1]));
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+    // 只有进入 Hub（http/https）才盖加载层；本地连接页不盖。
+    if (!/^https?:$/.test(location.protocol)) return;
+    // 品牌守卫：在 Hub 页面首帧遮住官方元素，等插件改造完立即撤掉。
+    //
+    // 为什么需要
+    // ==========
+    // 插件由宿主通过 requestIdleCallback 加载（见 console/src/plugins/
+    // PluginContext.tsx），实测要 400~500ms 才开始执行。这期间用户看到的是
+    // 官方 Logo（老虎）、橙色主题、QwenPaw 字样 —— 正是两张截图的差异。
+    //
+    // 为什么不在客户端硬改样式
+    // ========================
+    // 客户端覆盖 CSS 只能改颜色文字，改不了 Logo 图片与结构，而且会和插件的
+    // DOM 补丁打架。这里用**一层纯视觉遮罩**：盖住 → 插件接管 → 淡出。
+    // 遮罩不含任何业务逻辑，插件不上线时它也会在超时后自己消失，不会白屏。
+    var GUARD_HTML =
+      '<div style="position:fixed;inset:0;z-index:2147483646;background:#f7faff;' +
+      'display:flex;align-items:center;justify-content:center;' +
+      'transition:opacity .28s ease">' +
+      '<div style="display:flex;flex-direction:column;align-items:center;gap:14px">' +
+      '<img src="__LOGO__" width="68" height="68" alt="" ' +
+      'style="object-fit:contain" />' +
+      '<span style="color:#536582;font-size:13px;letter-spacing:.02em">正在加载</span>' +
+      '</div></div>';
+
+    function mountGuard() {
+      if (document.getElementById("newdee-boot-guard")) return;
+      // 尽早挂：documentStart 时 <html> 可能还没有子节点，用 documentElement
+      // 兜底；只要能在官方骨架（.qwenpaw-boot）绘制出来之前插入即可 ——
+      // 两者都是 fixed 全屏，后插入的 z-index 更高就会盖住前者。
+      var root = document.body || document.documentElement;
+      if (!root) return;
+      var host = document.createElement("div");
+      host.id = "newdee-boot-guard";
+      host.innerHTML = GUARD_HTML;
+      root.appendChild(host);
+      var veil = host.firstChild;
+
+      // 撤除条件：插件已把品牌换掉（header 里的 logo 变成新小蝶）
+      var tries = 0;
+      var timer = setInterval(function () {
+        tries += 1;
+        var patched = !!document.querySelector('img[data-newdee-brand], img[alt="新小蝶"]');
+        // 最多等 3s：插件没装或加载失败时也要放行，避免一直盖着
+        if (patched || tries > 60) {
+          clearInterval(timer);
+          veil.style.opacity = "0";
+          setTimeout(function () {
+            host.remove();
+          }, 300);
+        }
+      }, 50);
+    }
+
+    // documentStart 立即挂一次（此时可能已可挂），并在 DOM 就绪、
+    // <body> 出现后立刻补挂 —— 必须抢在官方 .qwenpaw-boot 绘制前。
+    mountGuard();
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", mountGuard);
+    }
+    // body 还没解析出来时，用观察器等它出现（通常几毫秒内）
+    if (!document.body) {
+      var mo = new MutationObserver(function () {
+        if (document.body) {
+          mountGuard();
+          mo.disconnect();
+        }
+      });
+      mo.observe(document.documentElement || document, {
+        childList: true,
+        subtree: true,
+      });
+    }
+
+  } catch (e) {}
+})();
+"#;
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct HubClientConfig {
+    /// 上次成功连接的 Hub 根地址（不含 /console）
+    hub_url: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ConnectResult {
+    ok: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    message: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    version: Option<String>,
+}
+
+impl ConnectResult {
+    fn fail(message: impl Into<String>) -> Self {
+        Self {
+            ok: false,
+            message: Some(message.into()),
+            version: None,
+        }
+    }
+}
+
+/// state 里只保留「最近一次连接成功的地址与 token」，供 `hub_enter` 使用。
+#[derive(Default)]
+pub struct HubClientState {
+    inner: std::sync::Mutex<Option<(String, String)>>,
+    /// 启动时窗口的本地地址（tauri://localhost/index.html）。
+    /// 退出登录要回到这里，但它和 Hub 不同源，只能提前记住。
+    home_url: std::sync::Mutex<Option<tauri::Url>>,
+}
+
+fn config_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|err| format!("无法定位配置目录：{err}"))?;
+    if !dir.exists() {
+        std::fs::create_dir_all(&dir).map_err(|err| format!("无法创建配置目录：{err}"))?;
+    }
+    Ok(dir.join(CONFIG_FILE))
+}
+
+fn load_config(app: &tauri::AppHandle) -> HubClientConfig {
+    let Ok(path) = config_path(app) else {
+        return HubClientConfig::default();
+    };
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return HubClientConfig::default();
+    };
+    serde_json::from_str(&text).unwrap_or_default()
+}
+
+fn save_config(app: &tauri::AppHandle, config: &HubClientConfig) -> Result<(), String> {
+    let path = config_path(app)?;
+    let text = serde_json::to_string_pretty(config).map_err(|err| err.to_string())?;
+    std::fs::write(&path, text).map_err(|err| format!("无法保存配置：{err}"))
+}
+
+/// 规范化用户输入：补全协议、去掉尾部斜杠与 `/console` 后缀。
+///
+/// 与 Swift 版 `normalizeBaseURL` 行为一致，避免用户多写少写导致失败。
+fn normalize_base_url(raw: &str) -> Option<String> {
+    let mut text = raw.trim().to_string();
+    if text.is_empty() {
+        return None;
+    }
+    let lower = text.to_lowercase();
+    if !lower.starts_with("http://") && !lower.starts_with("https://") {
+        text = format!("http://{text}");
+    }
+    while text.ends_with('/') {
+        text.pop();
+    }
+    let lower = text.to_lowercase();
+    if lower.ends_with("/console") {
+        text.truncate(text.len() - "/console".len());
+    }
+    // 必须能解析出 host，否则视为无效
+    let host_ok = text
+        .split("://")
+        .nth(1)
+        .map(|rest| !rest.is_empty() && !rest.starts_with('/'))
+        .unwrap_or(false);
+    if !host_ok {
+        return None;
+    }
+    Some(text)
+}
+
+/// 当前构建是否为 Hub 客户端。
+///
+/// 判据：**配置里没有声明任何窗口**。
+/// Hub 版（tauri.hub.conf.json）的 windows 为空数组，窗口全部由
+/// `setup()` 程序化创建（因为只有 WebviewWindowBuilder 能在 documentStart
+/// 注入 token 脚本）；主桌面版则把窗口写在配置里。
+///
+/// 为什么不看 bundle identifier
+/// ===========================
+/// 早期用 `identifier.starts_with("io.newdee")` 判断，但裸二进制（未打进
+/// .app 包、直接 `cargo run` 或 CI 里跑）拿到的 identifier 不是 bundle 里
+/// 那个值，会误判成桌面版，进而去启动 Python 后端并报「后端服务启动失败」。
+/// 配置结构是编译期就确定的，不受运行方式影响。
+pub fn is_hub_client(config: &tauri::Config) -> bool {
+    // 两个判据取并集，覆盖两种运行形态：
+    //   裸二进制（cargo run / CI）→ 拿不到 bundle identifier，但配置里 windows 为空
+    //   打包后的 .app           → identifier 为 io.newdee.*，但配置可能被主配置合并
+    // 任一条成立即视为 Hub 客户端，避免误走桌面分支去启动不存在的 Python 后端。
+    config.app.windows.is_empty() || config.identifier.starts_with("io.newdee")
+}
+
+/// Hub 模式启动：程序化创建主窗口，并挂上 token 桥接脚本。
+///
+/// 为什么不用配置文件里的 window
+/// ============================
+/// token 必须在 **documentStart** 写入 localStorage，早于 Hub 前端读取登录态。
+/// 只有 `WebviewWindowBuilder::initialization_script` 能保证这个时机；
+/// 配置文件创建的窗口无法追加初始化脚本（`on_page_load` 挂在 WebviewBuilder
+/// 上，WebviewWindow 没有该方法）。
+///
+/// 因此 hub 模式的 `tauri.hub.conf.json` 不声明 window，全部在这里创建。
+pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let url = tauri::WebviewUrl::App("index.html".into());
+    let window = tauri::WebviewWindowBuilder::new(app, "main", url)
+        .title("新小蝶 Hub")
+        .inner_size(1280.0, 800.0)
+        .min_inner_size(960.0, 640.0)
+        .resizable(true)
+        .initialization_script(token_bridge_script())
+        .build()?;
+    window.set_focus().ok();
+
+    // 记住本地首页地址：退出登录时要回到它，而那时窗口 URL 已经是 Hub 的
+    // 远程地址，无法用 "index.html" 相对路径推导（tauri::Url 不接受相对值）。
+    if let Some(state) = app.try_state::<HubClientState>() {
+        if let Ok(url) = window.url() {
+            if let Ok(mut guard) = state.home_url.lock() {
+                *guard = Some(url);
+            }
+        }
+    }
+
+    watch_logout_navigation(&app.handle().clone(), window.clone());
+    Ok(())
+}
+
+/// 监听窗口导航：Hub 自己跳出登录页时，把用户带回客户端的连接页。
+///
+/// 为什么要这个
+/// ============
+/// Hub 前端「退出登录」走的是 `window.location.href = "/login"`（见
+/// console/src/layouts/Sidebar.tsx），这是 Hub 自己的登录页，不是我们的
+/// 连接页 —— 用户在客户端里会看到 QwenPaw 品牌的登录界面，既突兀又无法
+/// 切换 Hub。这里在导航后检测 pathname，命中 /login 就重置回连接页。
+///
+/// 实现方式：轮询窗口 URL（Tauri 的 WebviewWindow 没有导航完成回调，
+/// `on_page_load` 只在 WebviewBuilder 上）。间隔 800ms 对性能无影响。
+pub fn watch_logout_navigation(app: &tauri::AppHandle, window: WebviewWindow) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_millis(800)).await;
+            let Ok(url) = window.url() else { continue };
+            let path = url.path();
+            // 只处理 Hub 自己的登录页，连接页（index.html）不干预
+            if !path.ends_with("/login") {
+                continue;
+            }
+            log::info!("[hub-client] Hub 退出登录，返回连接页");
+            if let Ok(path) = config_path(&app) {
+                let _ = std::fs::remove_file(path);
+            }
+            if let Some(state) = app.try_state::<HubClientState>() {
+                if let Ok(mut guard) = state.inner.lock() {
+                    *guard = None;
+                }
+            }
+            // 回到启动时记录的本地首页。
+            // 不能用 "index.html" 相对路径（tauri::Url 要求绝对 URL，会静默
+            // 失败），也不能用当前 URL 拼（现在已是 Hub 的远程 origin）。
+            let home = app
+                .try_state::<HubClientState>()
+                .and_then(|state| state.home_url.lock().ok().and_then(|g| g.clone()));
+            match home {
+                Some(target) => {
+                    if let Err(err) = window.navigate(target) {
+                        log::warn!("[hub-client] 返回连接页失败：{err}");
+                    }
+                }
+                None => log::warn!("[hub-client] 缺少本地首页地址，无法返回连接页"),
+            }
+        }
+    });
+}
+
+/// 内联的新小蝶 Logo（PNG base64）。
+///
+/// 必须内联：守卫脚本在 documentStart 执行，此时 Hub 页面还没加载完，
+/// 从插件资源目录取图会额外发一次网络请求，反而更慢、更闪。
+/// 17KB 的 base64 塞进注入脚本，开销可忽略。
+const LOGO_DATA_URI: &str = concat!("data:image/png;base64,", include_str!("logo.b64"));
+
+/// 返回填好 token key 与 Logo 的桥接脚本，供窗口初始化时注册。
+pub fn token_bridge_script() -> String {
+    TOKEN_BRIDGE_SCRIPT
+        .replace("__KEY__", AUTH_TOKEN_KEY)
+        .replace("__LOGO__", LOGO_DATA_URI)
+}
+
+/// 展开 reqwest 错误的 source 链，拼成一行可读文本。
+///
+/// 例：`error sending request for url (...): client error (Connect):
+/// connection error: Operation not permitted (os error 1)`
+fn describe_error(err: &dyn std::error::Error) -> String {
+    let mut parts = vec![err.to_string()];
+    let mut current = err.source();
+    while let Some(cause) = current {
+        let text = cause.to_string();
+        // 跳过与上一层重复的描述
+        if !parts.iter().any(|p| p == &text) {
+            parts.push(text);
+        }
+        current = cause.source();
+    }
+    parts.join(" → ")
+}
+
+/// 读取上次保存的 Hub 地址，供连接页回填。
+#[tauri::command]
+pub fn hub_saved_url(app: tauri::AppHandle) -> Option<String> {
+    load_config(&app).hub_url
+}
+
+/// 探测 + 登录。成功后把 (base_url, token) 暂存到 state，等前端调 `hub_enter`。
+#[tauri::command]
+pub async fn hub_connect(
+    app: tauri::AppHandle,
+    url: String,
+    username: String,
+    password: String,
+) -> Result<ConnectResult, String> {
+    let Some(base) = normalize_base_url(&url) else {
+        return Ok(ConnectResult::fail("请输入有效的 Hub 地址，例如 http://192.168.1.10:8089"));
+    };
+    if username.trim().is_empty() {
+        return Ok(ConnectResult::fail("请输入用户名"));
+    }
+    if password.is_empty() {
+        return Ok(ConnectResult::fail("请输入密码"));
+    }
+
+    // 说明：Hub 默认走 HTTP（service.py 未配置 TLS）。若将来前置 Nginx 上
+    // HTTPS 且是自签证书，需在 Cargo.toml 为 reqwest 启用 TLS feature，
+    // 再打开 danger_accept_invalid_certs(true)。
+    // 显式禁用代理：企业环境常见系统级代理，会把内网地址也代理走，
+    // 表现为「curl 能通、app 连不上」。Hub 是内网直连场景，不需要代理。
+    let client = match reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .no_proxy()
+        .build()
+    {
+        Ok(client) => client,
+        Err(err) => return Ok(ConnectResult::fail(format!("网络组件初始化失败：{err}"))),
+    };
+
+    // 第一步：探测 Hub 是否可达
+    let version_url = format!("{base}/api/version");
+    let version = match client.get(&version_url).send().await {
+        Ok(response) if response.status().is_success() => response
+            .text()
+            .await
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+            .and_then(|value| value.get("version")?.as_str().map(str::to_string))
+            .unwrap_or_default(),
+        Ok(response) => {
+            return Ok(ConnectResult::fail(match response.status().as_u16() {
+                404 => "该地址不是 Hub 服务".to_string(),
+                code => format!("Hub 返回异常状态：{code}"),
+            }));
+        }
+        Err(err) => {
+            // reqwest 的 Display 只有 "error sending request" 一层，真正的
+            // 原因（Connection refused / Operation not permitted / DNS 失败）
+            // 在 source 链里。必须逐层展开，否则界面上看不出任何有用信息。
+            return Ok(ConnectResult::fail(format!(
+                "无法连接该地址。\n原因：{}",
+                describe_error(&err)
+            )));
+        }
+    };
+
+    // 第二步：登录换 token
+    let login_url = format!("{base}/api/auth/login");
+    let body = serde_json::json!({ "username": username.trim(), "password": password })
+        .to_string();
+    let login_response = match client
+        .post(&login_url)
+        .header("Content-Type", "application/json")
+        .body(body)
+        .send()
+        .await
+    {
+        Ok(response) => response,
+        Err(err) => return Ok(ConnectResult::fail(format!("登录请求失败：{err}"))),
+    };
+
+    let status = login_response.status();
+    if !status.is_success() {
+        return Ok(ConnectResult::fail(match status.as_u16() {
+            401 => "用户名或密码不正确".to_string(),
+            404 => "该地址不是 Hub 服务".to_string(),
+            code => format!("登录失败（HTTP {code}）"),
+        }));
+    }
+
+    let payload = match login_response.text().await {
+        Ok(text) => match serde_json::from_str::<serde_json::Value>(&text) {
+            Ok(value) => value,
+            Err(_) => return Ok(ConnectResult::fail("登录响应异常，无法解析返回内容")),
+        },
+        Err(_) => return Ok(ConnectResult::fail("登录响应异常，无法读取返回内容")),
+    };
+    let Some(token) = payload.get("token").and_then(|v| v.as_str()) else {
+        return Ok(ConnectResult::fail("登录响应异常，未获取到凭证"));
+    };
+    let token = token.to_string();
+
+    // 地址持久化失败不阻断登录，但要把原因带回去，否则「下次启动地址没回填」
+    // 这种问题在日志里完全看不到线索。
+    let saved = save_config(
+        &app,
+        &HubClientConfig {
+            hub_url: Some(base.clone()),
+        },
+    )
+    .err();
+
+    if let Some(state) = app.try_state::<HubClientState>() {
+        if let Ok(mut guard) = state.inner.lock() {
+            *guard = Some((base, token));
+        }
+    }
+
+    Ok(ConnectResult {
+        ok: true,
+        message: saved.map(|err| format!("地址保存失败：{err}")),
+        version: Some(version),
+    })
+}
+
+/// 导航到 Hub 的 /console，并在文档开始前把 token 写入 localStorage。
+///
+/// 为什么用 URL 的 **hash** 传 token
+/// ================================
+/// Hub 前端在文档初始化时就读 localStorage，早于任何 `eval`，所以不能
+/// 「先导航再注入」。而 hash 片段不会被发送到服务端（不进访问日志），
+/// 再由初始化脚本读出、写入 localStorage 并立即从地址栏抹掉，安全性可接受。
+///
+/// 配套的初始化脚本 `token_bridge_script()` 需在窗口创建时注册
+/// （`lib.rs` 的 hub 模式分支）。
+#[tauri::command]
+pub fn hub_enter(app: tauri::AppHandle, window: WebviewWindow) -> Result<(), String> {
+    let state = app
+        .try_state::<HubClientState>()
+        .ok_or_else(|| "客户端状态不可用".to_string())?;
+    let (base, token) = state
+        .inner
+        .lock()
+        .map_err(|_| "客户端状态不可用".to_string())?
+        .clone()
+        .ok_or_else(|| "请先连接 Hub".to_string())?;
+
+    // token 通过 URL hash 传给初始化脚本（`token_bridge_script`）。
+    // 初始化脚本由 WebviewWindowBuilder::initialization_script 注册，在
+    // **documentStart** 执行 —— 与 Swift 版 WKUserScript 的时机完全等价，
+    // 一定能早于 Hub 前端读取 localStorage 判断登录态。
+    //
+    // hash 不会发给服务端（不进访问日志），且脚本写入后立刻 replaceState
+    // 抹掉，不留在地址栏。
+    let console_url = format!("{base}/console#_nht={token}");
+    window
+        .navigate(
+            console_url
+                .parse::<tauri::Url>()
+                .map_err(|err| err.to_string())?,
+        )
+        .map_err(|err| format!("导航失败：{err}"))
+}
+
+/// 清除保存的 Hub 地址并返回连接页（保留 token 不必清，导航即失效）。
+#[tauri::command]
+pub fn hub_reset(app: tauri::AppHandle, window: WebviewWindow) -> Result<(), String> {
+    if let Ok(path) = config_path(&app) {
+        let _ = std::fs::remove_file(path);
+    }
+    if let Some(state) = app.try_state::<HubClientState>() {
+        if let Ok(mut guard) = state.inner.lock() {
+            *guard = None;
+        }
+    }
+    // 同 watch_logout_navigation：必须用启动时记录的本地首页地址，
+    // 不能用相对路径或当前（Hub 远程）URL 推导。
+    let home = app
+        .try_state::<HubClientState>()
+        .and_then(|state| state.home_url.lock().ok().and_then(|g| g.clone()))
+        .ok_or_else(|| "缺少本地首页地址".to_string())?;
+    window
+        .navigate(home)
+        .map_err(|err| format!("返回连接页失败：{err}"))
+}
