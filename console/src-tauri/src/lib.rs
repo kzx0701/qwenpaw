@@ -27,14 +27,24 @@ fn open_devtools(window: WebviewWindow) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 /// Build the desktop app, wire native plugins/commands, and stop the backend on exit.
 pub fn run() {
-    let build_result = tauri::Builder::default()
+    let context = tauri::generate_context!();
+    let is_hub_build = hub_client::is_hub_client(context.config());
+
+    let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(
+        .plugin(tauri_plugin_dialog::init());
+
+    // Hub 客户端锁定版本更新，不加载 tauri-plugin-updater（同时避免配置里
+    // 将 plugins.updater 置空时触发反序列化失败）。
+    if !is_hub_build {
+        builder = builder.plugin(
             tauri_plugin_updater::Builder::new()
                 .default_version_comparator(updates::is_remote_update_newer)
                 .build(),
-        )
+        );
+    }
+
+    let build_result = builder
         .invoke_handler(tauri::generate_handler![
             open_devtools,
             backend_download::download_backend_file,
@@ -87,7 +97,7 @@ pub fn run() {
                 tray::request_close(window.app_handle());
             }
         })
-        .build(tauri::generate_context!());
+        .build(context);
 
     match build_result {
         Ok(app) => {
