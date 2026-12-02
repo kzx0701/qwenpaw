@@ -75,36 +75,51 @@ jobs:
         working-directory: console
         run: npm ci
 
-      # Build .app only; skip Tauri's dmg bundler because its Finder AppleScript
-      # fails on headless CI runners. DMG is created below after ad-hoc signing.
-      - name: Build Tauri app (universal)
+      # Build arm64 and x64 .app bundles separately, then merge both binaries
+      # (including qwenpaw-computer-use-helper) with lipo. Tauri's built-in
+      # universal-apple-darwin target only lipos default-run and fails when
+      # bundling secondary [[bin]] targets from Cargo.toml.
+      - name: Build Tauri app (arm64 + x64)
         working-directory: console
         run: |
           npx tauri build \
             --config src-tauri/tauri.hub.conf.json \
             --bundles app \
-            --target universal-apple-darwin
+            --target aarch64-apple-darwin
+          npx tauri build \
+            --config src-tauri/tauri.hub.conf.json \
+            --bundles app \
+            --target x86_64-apple-darwin
 
-      - name: Re-sign with entitlements
+      - name: Merge universal binaries and re-sign
         working-directory: console
         run: |
+          ARM_APP="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/新小蝶 Hub.app"
+          X64_APP="src-tauri/target/x86_64-apple-darwin/release/bundle/macos/新小蝶 Hub.app"
+          rm -rf dist && mkdir -p dist/dmg-root
+          cp -R "$ARM_APP" "dist/dmg-root/新小蝶 Hub.app"
+          for bin in qwenpaw-desktop qwenpaw-computer-use-helper; do
+            lipo -create \
+              "$ARM_APP/Contents/MacOS/$bin" \
+              "$X64_APP/Contents/MacOS/$bin" \
+              -output "dist/dmg-root/新小蝶 Hub.app/Contents/MacOS/$bin"
+          done
           codesign --force --deep --sign - \
             --entitlements src-tauri/network.client.entitlements \
-            "src-tauri/target/universal-apple-darwin/release/bundle/macos/新小蝶 Hub.app"
+            "dist/dmg-root/新小蝶 Hub.app"
           codesign --verify --deep --strict \
-            "src-tauri/target/universal-apple-darwin/release/bundle/macos/新小蝶 Hub.app"
+            "dist/dmg-root/新小蝶 Hub.app"
+          file "dist/dmg-root/新小蝶 Hub.app/Contents/MacOS/"*
 
       - name: Package DMG and ZIP
         working-directory: console
         run: |
-          APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/新小蝶 Hub.app"
-          rm -rf dist && mkdir -p dist/dmg-root
-          cp -R "$APP" dist/dmg-root/
           ln -s /Applications dist/dmg-root/Applications
           hdiutil create -volname "新小蝶 Hub" -srcfolder dist/dmg-root \
             -ov -format UDZO "dist/新小蝶 Hub_universal.dmg"
+          ditto -c -k --sequesterRsrc --keepParent \
+            "dist/dmg-root/新小蝶 Hub.app" "dist/新小蝶 Hub_universal.zip"
           rm -rf dist/dmg-root
-          ditto -c -k --sequesterRsrc --keepParent "$APP" "dist/新小蝶 Hub_universal.zip"
 
       - name: Upload macOS packages
         uses: actions/upload-artifact@v4
