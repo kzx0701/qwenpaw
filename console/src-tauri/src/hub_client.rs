@@ -52,8 +52,8 @@ pub const TOKEN_BRIDGE_SCRIPT: &str = r#"
       localStorage.setItem("__KEY__", decodeURIComponent(m[1]));
       history.replaceState(null, "", location.pathname + location.search);
     }
-    // 只有进入 Hub（http/https）才盖加载层；本地连接页不盖。
-    if (!/^https?:$/.test(location.protocol)) return;
+    // 只有进入 Hub 远程页面才盖加载层；本地连接页（macOS 为 tauri://，Windows 为 http://tauri.localhost）不盖。
+    if (!/^https?:$/.test(location.protocol) || location.hostname === "tauri.localhost") return;
     // 品牌守卫：在 Hub 页面首帧遮住官方元素，等插件改造完立即撤掉。
     //
     // 为什么需要

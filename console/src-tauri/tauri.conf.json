@@ -22,7 +22,8 @@
     ],
     "icon": [
       "../../scripts/pack/assets/newdee/icon.icns",
-      "../../scripts/pack/assets/newdee/icon.ico"
+      "../../scripts/pack/assets/newdee/icon.ico",
+      "../../scripts/pack/assets/newdee/icon.png"
     ],
     "resources": [],
     "windows": {
@@ -32,6 +33,7 @@
       },
       "nsis": {
         "installerIcon": "../../scripts/pack/assets/newdee/icon.ico",
+        "uninstallerIcon": "../../scripts/pack/assets/newdee/icon.ico",
         "languages": [
           "SimpChinese",
           "English"

@@ -72,9 +72,11 @@ pub fn run() {
             }
             tray::setup(app)?;
             #[cfg(windows)]
-            if let Some(window) = app.get_webview_window("main") {
-                if let Err(err) = webview_recovery::install(&window) {
-                    log::error!("[webview] failed to install browser-process recovery: {err}");
+            if !is_hub {
+                if let Some(window) = app.get_webview_window("main") {
+                    if let Err(err) = webview_recovery::install(&window) {
+                        log::error!("[webview] failed to install browser-process recovery: {err}");
+                    }
                 }
             }
             Ok(())
