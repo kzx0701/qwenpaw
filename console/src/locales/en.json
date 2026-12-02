@@ -4100,6 +4100,8 @@
   },
   "login": {
     "title": "Login to QwenPaw",
+    "hubBrand": "Newdee Hub",
+    "hubSignIn": "Sign in to your account",
     "registerTitle": "Create Account",
     "firstUserHint": "Create your admin account to get started",
     "usernamePlaceholder": "Username",

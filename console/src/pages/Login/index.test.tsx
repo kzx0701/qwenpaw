@@ -64,24 +64,24 @@ describe("LoginPage", () => {
     render(<LoginPage />);
 
     expect(
-      await screen.findByText("login.hubDisclaimerTitle"),
+      await screen.findByRole("heading", { name: "login.hubBrand" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("login.hubDisclaimerPoint1")).toBeInTheDocument();
-    expect(screen.getByText("login.hubDisclaimerPoint2")).toBeInTheDocument();
-    expect(screen.getByText("login.hubDisclaimerPoint3")).toBeInTheDocument();
+    expect(
+      screen.queryByText("login.hubDisclaimerTitle"),
+    ).not.toBeInTheDocument();
     const languageSwitcher = screen.getByRole("button", {
-      name: "login.switchLanguage",
+      name: /login\.switchLanguage/,
     });
     expect(languageSwitcher).toHaveTextContent("简体中文");
     fireEvent.click(languageSwitcher);
     expect(changeLanguage).toHaveBeenCalledWith("zh");
     expect(localStorage.getItem("language")).toBe("zh");
-    const disclaimer = screen.getByText("login.hubDisclaimerTitle")
-      .parentElement?.parentElement;
-    expect(disclaimer?.querySelector("a")).toBeNull();
     expect(
-      screen.getByRole("navigation", { name: "login.hubLinks" }),
-    ).toContainElement(screen.getByRole("link", { name: /GitHub/ }));
+      screen.queryByRole("link", { name: /GitHub/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "login.hubTerms" }),
+    ).toBeEnabled();
     const submit = screen.getByRole("button", { name: "login.submit" });
     expect(submit).toBeEnabled();
 
@@ -118,10 +118,6 @@ describe("LoginPage", () => {
         name: "login.hubDisclaimerAccept",
       }),
     ).toBeChecked();
-    expect(screen.getByRole("link", { name: /GitHub/ })).toHaveAttribute(
-      "href",
-      "https://github.com/agentscope-ai/QwenPaw",
-    );
   });
 
   it("does not change the standard app login", async () => {

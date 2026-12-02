@@ -3957,6 +3957,8 @@
   },
   "login": {
     "title": "登录 QwenPaw",
+    "hubBrand": "新小蝶 Hub",
+    "hubSignIn": "登录你的账号",
     "registerTitle": "创建账户",
     "firstUserHint": "创建管理员账户以开始使用",
     "usernamePlaceholder": "用户名",

@@ -1,0 +1,308 @@
+// 连接页样式：沿用 Swift 版（clients/newdee-hub/ConnectPage.swift）的视觉，
+// 白底 + 品牌蓝 #2f6cff，状态用内联提示而非大段说明文字。
+
+// 全局重置：连接页是独立入口（tauri-hub.html），没有引入宿主的全局样式，
+// 浏览器默认给 body 加了 8px margin，导致四周留白。
+// Swift 版用 WKWebView 加载完整 HTML 文档、自带 reset，所以没有这个现象。
+:global {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #f7faff;
+  }
+
+  #root {
+    height: 100%;
+  }
+}
+
+@blue: #2f6cff;
+@blue-dark: #245ad9;
+@ink: #172542;
+@muted: #536582;
+@line: #dbe7fb;
+@line-strong: #c8d5e8;
+
+.page {
+  box-sizing: border-box;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 72px 20px 40px;
+  overflow: auto;
+  color-scheme: light;
+  color: @ink;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC",
+    "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  background: radial-gradient(ellipse at 0% 100%, #e2edff 0%, transparent 57%),
+    radial-gradient(ellipse at 100% 0%, #e9f3ff 0%, transparent 52%), #f7faff;
+
+  &::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.38;
+    background-image: radial-gradient(#abc3ed 1px, transparent 1px);
+    background-size: 24px 24px;
+    mask-image: linear-gradient(
+      125deg,
+      #000 0%,
+      transparent 39%,
+      transparent 55%,
+      #000 100%
+    );
+  }
+}
+
+.card {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  width: min(432px, 100%);
+  padding: 36px 40px 38px;
+  border: 1px solid @line;
+  border-radius: 26px;
+  background: #fff;
+  box-shadow:
+    0 28px 72px -28px rgba(42, 81, 150, 0.27),
+    0 4px 18px rgba(36, 78, 137, 0.035);
+  animation: card-in 0.28s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.header {
+  margin-bottom: 26px;
+  text-align: center;
+
+  img {
+    display: block;
+    margin: 0 auto 10px;
+  }
+
+  h1 {
+    margin: 0;
+    color: @ink;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+
+  p {
+    margin: 7px 0 0;
+    color: @muted;
+    font-size: 14px;
+  }
+}
+
+.field {
+  margin-bottom: 16px;
+
+  label {
+    display: block;
+    margin-bottom: 7px;
+    color: @ink;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 46px;
+    padding: 0 13px;
+    border: 1px solid @line-strong;
+    border-radius: 10px;
+    background: #fbfdff;
+    color: @ink;
+    font: inherit;
+    font-size: 14px;
+    outline: none;
+    transition:
+      border-color 0.16s ease,
+      background-color 0.16s ease,
+      box-shadow 0.16s ease;
+
+    &::placeholder {
+      color: #657692;
+    }
+
+    &:hover {
+      border-color: #7d9fee;
+    }
+
+    &:focus {
+      border-color: @blue;
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(47, 108, 255, 0.12);
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    // WebKit 原生的「大写锁定已开启」指示器。
+    //
+    // 实测 `::-webkit-caps-lock-indicator` 在 WKWebView 里**用 CSS 伪元素
+    // 选不中**（`display:none` 无效），它由 WebKit 直接绘制在 NSTextField
+    // 的装饰层上。既然无法隐藏，也不再用自定义文案补位 —— 用户要求「大写
+    // 时不要任何提示」，所以这一层完全不处理。
+    //
+    // 规避方式见下方 `padding-right`：给输入框右侧留出空间，让原生指示器
+    // 落在留白里，不与密码点重叠，视觉上不再「顶在边上」。
+    padding-right: 40px;
+  }
+}
+
+.status {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 2px 0 10px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.error {
+  background: #fff1f0;
+  color: #d93025;
+}
+
+button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 11px;
+  background: @blue;
+  box-shadow: 0 7px 16px rgba(47, 108, 255, 0.22);
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  transition:
+    background-color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.16s ease;
+
+  &:hover:not(:disabled) {
+    background: @blue-dark;
+    box-shadow: 0 9px 20px rgba(47, 108, 255, 0.29);
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.75;
+  }
+}
+
+// 成功态：按钮变绿 + 对勾，作为「连接成功」的唯一反馈。
+// 不再额外插一行状态条 —— 那会把卡片撑高，跳一下很难看。
+.successBtn {
+  background: #1f9d55;
+  box-shadow: 0 7px 16px rgba(31, 157, 85, 0.28);
+  cursor: default;
+
+  &:hover:not(:disabled) {
+    background: #1f9d55;
+    box-shadow: 0 7px 16px rgba(31, 157, 85, 0.28);
+  }
+}
+
+.check {
+  margin-right: 6px;
+  // 描边动画：让对勾「画」出来，强化成功感
+  stroke-dasharray: 22;
+  stroke-dashoffset: 22;
+  animation: draw-check 0.32s ease-out 0.06s forwards;
+}
+
+@keyframes draw-check {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 7px;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.hint {
+  margin: 14px 0 0;
+  color: #7a8aa5;
+  font-size: 12px;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .card {
+    padding: 24px 22px 26px;
+  }
+
+  .header h1 {
+    font-size: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+  }
+
+  .spinner {
+    animation-duration: 1.6s;
+  }
+
+  .field input,
+  button {
+    transition: none;
+  }
+}
