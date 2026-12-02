@@ -720,6 +720,33 @@ fn describe_error(err: &dyn std::error::Error) -> String {
     parts.join(" → ")
 }
 
+/// 判断是否可能是 macOS 本地网络权限弹窗拦截导致的首次连接失败。
+///
+/// macOS 15+ 在应用首次访问局域网 IP（如 192.168.x.x）时，内核会先返回
+/// `No route to host (os error 65)` 或 `Operation not permitted (os error 1)`，
+/// 等系统权限评估或用户点击「允许」后再次请求才会放行。
+fn is_local_network_block(err: &(dyn std::error::Error + 'static)) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        let mut current: Option<&dyn std::error::Error> = Some(err);
+        while let Some(cause) = current {
+            if let Some(io_err) = cause.downcast_ref::<std::io::Error>() {
+                if matches!(io_err.raw_os_error(), Some(65) | Some(1)) {
+                    return true;
+                }
+            }
+            current = cause.source();
+        }
+        let text = describe_error(err);
+        text.contains("os error 65") || text.contains("os error 1)")
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = err;
+        false
+    }
+}
+
 /// 读取上次保存的 Hub 地址，供连接页回填。
 #[tauri::command]
 pub fn hub_saved_url(app: tauri::AppHandle) -> Option<String> {
@@ -759,30 +786,54 @@ pub async fn hub_connect(
     };
 
     // 第一步：探测 Hub 是否可达
+    // macOS 15+ 首次连接局域网 IP 可能因本地网络权限弹窗/TCC 评估短暂返回
+    // os error 65 (EHOSTUNREACH) / os error 1 (EPERM)，这里在有界时间内自动重试，
+    // 让用户点一次「连接」并允许弹窗后即可直接连上，不必手动点第二次。
     let version_url = format!("{base}/api/version");
-    let version = match client.get(&version_url).send().await {
-        Ok(response) if response.status().is_success() => response
+    let probe_start = std::time::Instant::now();
+    let mut attempt = 0u32;
+    let version_response = loop {
+        attempt += 1;
+        match client.get(&version_url).send().await {
+            Ok(response) => break response,
+            Err(err) => {
+                if is_local_network_block(&err)
+                    && attempt < 15
+                    && probe_start.elapsed() < Duration::from_secs(12)
+                {
+                    let wait_ms = if attempt == 1 { 350 } else { 800 };
+                    tokio::time::sleep(Duration::from_millis(wait_ms)).await;
+                    continue;
+                }
+                let hint = if is_local_network_block(&err) {
+                    "（若系统弹出「本地网络」权限窗口，请点击“允许”后重试）"
+                } else {
+                    ""
+                };
+                // reqwest 的 Display 只有 "error sending request" 一层，真正的
+                // 原因（Connection refused / Operation not permitted / DNS 失败）
+                // 在 source 链里。必须逐层展开，否则界面上看不出任何有用信息。
+                return Ok(ConnectResult::fail(format!(
+                    "无法连接该地址{hint}。\n原因：{}",
+                    describe_error(&err)
+                )));
+            }
+        }
+    };
+
+    let version = if version_response.status().is_success() {
+        version_response
             .text()
             .await
             .ok()
             .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
             .and_then(|value| value.get("version")?.as_str().map(str::to_string))
-            .unwrap_or_default(),
-        Ok(response) => {
-            return Ok(ConnectResult::fail(match response.status().as_u16() {
-                404 => "该地址不是 Hub 服务".to_string(),
-                code => format!("Hub 返回异常状态：{code}"),
-            }));
-        }
-        Err(err) => {
-            // reqwest 的 Display 只有 "error sending request" 一层，真正的
-            // 原因（Connection refused / Operation not permitted / DNS 失败）
-            // 在 source 链里。必须逐层展开，否则界面上看不出任何有用信息。
-            return Ok(ConnectResult::fail(format!(
-                "无法连接该地址。\n原因：{}",
-                describe_error(&err)
-            )));
-        }
+            .unwrap_or_default()
+    } else {
+        return Ok(ConnectResult::fail(match version_response.status().as_u16() {
+            404 => "该地址不是 Hub 服务".to_string(),
+            code => format!("Hub 返回异常状态：{code}"),
+        }));
     };
 
     // 第二步：登录换 token
