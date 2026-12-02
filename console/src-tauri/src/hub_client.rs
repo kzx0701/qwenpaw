@@ -51,9 +51,282 @@ pub const TOKEN_BRIDGE_SCRIPT: &str = r#"
     if (m) {
       localStorage.setItem("__KEY__", decodeURIComponent(m[1]));
       history.replaceState(null, "", location.pathname + location.search);
+      // 每次从连接页进入视为新会话，重置冷启动补偿刷新标记
+      try {
+        sessionStorage.removeItem("_newdee_cold_reload");
+      } catch (e) {}
     }
     // 只有进入 Hub 远程页面才盖加载层；本地连接页（macOS 为 tauri://，Windows 为 http://tauri.localhost）不盖。
     if (!/^https?:$/.test(location.protocol) || location.hostname === "tauri.localhost") return;
+
+    // 冷启动插件补偿：
+    // 新用户首次登录 Hub 时，个人 runtime 处于 created/starting，宿主的
+    // PluginProvider 会在 runtime 就绪前就请求 /api/frontend_plugin（返回 409/503 或空列表，
+    // 且宿主之后不会重试）。这里旁路观察请求状态：若冷启动期间插件拉取失败或未挂载，
+    // 待 runtime 变为 running 且前端插件接口就绪后自动刷新一次，确保首登完整渲染。
+    (function setupColdStartPluginRetry() {
+      if (typeof window.fetch !== "function") return;
+      var origFetch = window.fetch.bind(window);
+      var sawColdRuntime = false;
+      var pluginIncomplete = false;
+      var retryStarted = false;
+
+      function hasBrandPluginMounted() {
+        return !!document.querySelector('[data-newdee-brand]');
+      }
+
+      function tryReloadWhenReady() {
+        if (retryStarted) return;
+        try {
+          if (sessionStorage.getItem("_newdee_cold_reload") === "1") return;
+        } catch (e) {
+          return;
+        }
+        retryStarted = true;
+        var attempts = 0;
+        var checkTimer = setInterval(function () {
+          attempts += 1;
+          if (hasBrandPluginMounted() || attempts > 20) {
+            clearInterval(checkTimer);
+            return;
+          }
+          var token = "";
+          try {
+            token = localStorage.getItem("__KEY__") || "";
+          } catch (e) {}
+          var headers = token ? { Authorization: "Bearer " + token } : {};
+          origFetch("/api/frontend_plugin", { headers: headers })
+            .then(function (r) {
+              return r.ok ? r.json() : null;
+            })
+            .then(function (list) {
+              if (hasBrandPluginMounted()) {
+                clearInterval(checkTimer);
+                return;
+              }
+              var hasFrontend =
+                Array.isArray(list) &&
+                list.some(function (item) {
+                  return item && item.frontend_entry;
+                });
+              if (hasFrontend) {
+                clearInterval(checkTimer);
+                try {
+                  sessionStorage.setItem("_newdee_cold_reload", "1");
+                } catch (e) {}
+                location.reload();
+              }
+            })
+            .catch(function () {});
+        }, 400);
+      }
+
+      window.fetch = function (input, init) {
+        var url = "";
+        try {
+          url =
+            typeof input === "string"
+              ? input
+              : input && typeof input.url === "string"
+                ? input.url
+                : "";
+        } catch (e) {}
+        var p = origFetch(input, init);
+        if (!url) return p;
+
+        if (/\/api\/frontend_plugin(?:\?|$)/.test(url)) {
+          p.then(
+            function (res) {
+              if (!res.ok) {
+                pluginIncomplete = true;
+                return;
+              }
+              res
+                .clone()
+                .json()
+                .then(function (arr) {
+                  if (!Array.isArray(arr) || arr.length === 0) {
+                    pluginIncomplete = true;
+                  }
+                })
+                .catch(function () {
+                  pluginIncomplete = true;
+                });
+            },
+            function () {
+              pluginIncomplete = true;
+            },
+          );
+        } else if (/\/api\/hub\/healthz(?:\?|$)/.test(url)) {
+          p.then(function (res) {
+            if (!res.ok) return;
+            res
+              .clone()
+              .json()
+              .then(function (data) {
+                if (!data || !data.runtime_available) return;
+                if (data.runtime_state && data.runtime_state !== "running") {
+                  sawColdRuntime = true;
+                } else if (
+                  data.runtime_state === "running" &&
+                  (sawColdRuntime || pluginIncomplete)
+                ) {
+                  tryReloadWhenReady();
+                }
+              })
+              .catch(function () {});
+          }).catch(function () {});
+        }
+        return p;
+      };
+    })();
+    // 美化 Hub 冷启动等待页（BackendLoadingPage）：
+    // 原生页面里 Logo 与圆形进度条并排导致图标偏小偏左上，且 Hub 传入的 elapsed 固定为 0s
+    // 导致圆环静止不动。这里在等待期间统一成新小蝶蓝白视觉风格 + 居中 Logo + 动效加载环。
+    (function setupLoadingPagePolish() {
+      var styleInjected = false;
+      var bootStartedAt = 0;
+      var elapsedTimer = null;
+
+      function ensureStyles() {
+        if (styleInjected || !document.head) return;
+        styleInjected = true;
+        var st = document.createElement("style");
+        st.id = "newdee-loading-polish-style";
+        st.textContent =
+          "@keyframes newdeeSpin{to{transform:rotate(360deg)}}" +
+          "@keyframes newdeePulse{0%,100%{transform:scale(1);opacity:.38}50%{transform:scale(1.12);opacity:.14}}" +
+          "[data-newdee-boot-page='1']{" +
+            "background:radial-gradient(ellipse at 0% 100%,#e2edff 0%,transparent 57%)," +
+            "radial-gradient(ellipse at 100% 0%,#e9f3ff 0%,transparent 52%),#f7faff !important;" +
+          "}" +
+          "[data-newdee-boot-card='1']{" +
+            "display:flex !important;flex-direction:column !important;align-items:center !important;" +
+            "text-align:center !important;width:min(420px,100%) !important;" +
+            "padding:44px 36px 40px !important;border-radius:26px !important;" +
+            "border:1px solid #dbe7fb !important;background:#fff !important;" +
+            "box-shadow:0 28px 72px -28px rgba(42,81,150,.27),0 4px 18px rgba(36,78,137,.04) !important;" +
+          "}" +
+          "[data-newdee-boot-card='1'] > img{" +
+            "display:block !important;width:72px !important;height:72px !important;" +
+            "object-fit:contain !important;margin:0 auto 24px !important;" +
+          "}" +
+          "[data-newdee-boot-card='1'].newdee-boot-checking .qwenpaw-progress," +
+          "[data-newdee-boot-card='1'].newdee-boot-checking .ant-progress{" +
+            "display:none !important;" +
+          "}" +
+          "[data-newdee-boot-card='1'].newdee-boot-checking p{" +
+            "display:none !important;" +
+          "}" +
+          ".newdee-boot-loader{" +
+            "display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;" +
+          "}" +
+          ".newdee-boot-ring-wrap{" +
+            "position:relative;width:52px;height:52px;display:flex;align-items:center;justify-content:center;" +
+          "}" +
+          ".newdee-boot-ring-glow{" +
+            "position:absolute;inset:-6px;border-radius:50%;background:rgba(47,108,255,.16);" +
+            "animation:newdeePulse 2s ease-in-out infinite;" +
+          "}" +
+          ".newdee-boot-ring{" +
+            "width:44px;height:44px;border-radius:50%;border:3px solid #e3ecff;" +
+            "border-top-color:#2f6cff;animation:newdeeSpin .85s linear infinite;box-sizing:border-box;" +
+          "}" +
+          ".newdee-boot-title{" +
+            "margin:6px 0 0;font-size:16px;font-weight:600;color:#172542;letter-spacing:-.01em;" +
+          "}" +
+          ".newdee-boot-sub{" +
+            "margin:0;font-size:13px;color:#536582;line-height:1.55;" +
+          "}" +
+          ".newdee-boot-elapsed{" +
+            "margin-top:2px;font-size:12px;color:#7a8ba8;font-variant-numeric:tabular-nums;" +
+          "}";
+        document.head.appendChild(st);
+      }
+
+      function polishCard() {
+        var progress = document.querySelector(
+          ".qwenpaw-progress-circle, .ant-progress-circle",
+        );
+        if (!progress) return;
+        var card = progress.parentElement;
+        if (!card || card.tagName !== "DIV") return;
+        // 确认是 BackendLoadingPage 卡片（直接含 Logo 图与状态段落，且非业务弹窗）
+        if (card.closest(".qwenpaw-modal, .ant-modal, [role='dialog']")) return;
+        var logoImg = card.querySelector(":scope > img");
+        var statusP = card.querySelector(":scope > p");
+        if (!logoImg || !statusP) return;
+
+        ensureStyles();
+        card.setAttribute("data-newdee-boot-card", "1");
+        if (card.parentElement) {
+          card.parentElement.setAttribute("data-newdee-boot-page", "1");
+        }
+
+        // 确保卡片 Logo 始终居中且用高清内联新小蝶 Logo
+        if (logoImg.getAttribute("data-newdee-boot-logo") !== "1") {
+          logoImg.setAttribute("data-newdee-boot-logo", "1");
+          logoImg.src = "__LOGO__";
+          logoImg.alt = "新小蝶";
+        }
+
+        var isFailed =
+          progress.classList.contains("qwenpaw-progress-status-exception") ||
+          progress.classList.contains("ant-progress-status-exception") ||
+          !!card.querySelector("button, details");
+
+        var custom = card.querySelector(".newdee-boot-loader");
+        if (isFailed) {
+          card.classList.remove("newdee-boot-checking");
+          if (custom) custom.remove();
+          if (elapsedTimer) {
+            clearInterval(elapsedTimer);
+            elapsedTimer = null;
+          }
+          return;
+        }
+
+        card.classList.add("newdee-boot-checking");
+        if (!custom) {
+          if (!bootStartedAt) bootStartedAt = Date.now();
+          custom = document.createElement("div");
+          custom.className = "newdee-boot-loader";
+          custom.innerHTML =
+            '<div class="newdee-boot-ring-wrap">' +
+              '<div class="newdee-boot-ring-glow"></div>' +
+              '<div class="newdee-boot-ring"></div>' +
+            '</div>' +
+            '<div class="newdee-boot-title">正在为您启动专属工作空间…</div>' +
+            '<div class="newdee-boot-sub">首次登录需初始化个人服务，请稍候片刻</div>' +
+            '<div class="newdee-boot-elapsed">已等待 0s</div>';
+          card.appendChild(custom);
+
+          if (!elapsedTimer) {
+            elapsedTimer = setInterval(function () {
+              var el = document.querySelector(".newdee-boot-elapsed");
+              if (!el) {
+                clearInterval(elapsedTimer);
+                elapsedTimer = null;
+                return;
+              }
+              var sec = Math.max(0, Math.floor((Date.now() - bootStartedAt) / 1000));
+              el.textContent = "已等待 " + sec + "s";
+            }, 500);
+          }
+        }
+      }
+
+      var bootMo = new MutationObserver(polishCard);
+      bootMo.observe(document.documentElement || document, {
+        childList: true,
+        subtree: true,
+      });
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", polishCard);
+      }
+      polishCard();
+    })();
+
     // 品牌守卫：在 Hub 页面首帧遮住官方元素，等插件改造完立即撤掉。
     //
     // 为什么需要
@@ -90,11 +363,11 @@ pub const TOKEN_BRIDGE_SCRIPT: &str = r#"
       root.appendChild(host);
       var veil = host.firstChild;
 
-      // 撤除条件：插件已把品牌换掉（header 里的 logo 变成新小蝶）
+      // 撤除条件：品牌插件已实际接管 DOM（避免仅凭 prebrand 骨架提前撤除）
       var tries = 0;
       var timer = setInterval(function () {
         tries += 1;
-        var patched = !!document.querySelector('img[data-newdee-brand], img[alt="新小蝶"]');
+        var patched = !!document.querySelector('[data-newdee-brand]');
         // 最多等 3s：插件没装或加载失败时也要放行，避免一直盖着
         if (patched || tries > 60) {
           clearInterval(timer);

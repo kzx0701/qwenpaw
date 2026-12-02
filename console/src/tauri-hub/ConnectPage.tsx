@@ -226,7 +226,7 @@ export default function ConnectPage() {
           </button>
         </form>
 
-        <p className={styles.hint}>地址由企业管理员提供</p>
+        <p className={styles.hint}>Hub地址由企业管理员提供</p>
       </div>
     </div>
   );
