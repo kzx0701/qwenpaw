@@ -62,63 +62,109 @@ pub const TOKEN_BRIDGE_SCRIPT: &str = r#"
     // 冷启动插件补偿：
     // 新用户首次登录 Hub 时，个人 runtime 处于 created/starting，宿主的
     // PluginProvider 会在 runtime 就绪前就请求 /api/frontend_plugin（返回 409/503 或空列表，
-    // 且宿主之后不会重试）。这里旁路观察请求状态：若冷启动期间插件拉取失败或未挂载，
-    // 待 runtime 变为 running 且前端插件接口就绪后自动刷新一次，确保首登完整渲染。
+    // 且宿主之后不会重试）。
+    // 为避免 healthz 刚变 running 时 React 立刻渲染出橙色未挂载页、随后又闪烁重载：
+    // 当检测到冷启动或插件未就绪时，先在 fetch 层扣住首次 running 响应（保持在启动等待页），
+    // 待确认 /api/frontend_plugin 已就绪后原地刷新一次，由统一遮罩无缝衔接进入蓝色新小蝶界面。
+    var coldReloadInProgress = false;
+
+    function isThemeReady() {
+      if (!document.querySelector('[data-newdee-brand]')) return false;
+      var btn = document.querySelector(
+        'button[class*="newTask"], .qwenpaw-btn-primary, .ant-btn-primary',
+      );
+      if (!btn) return true;
+      try {
+        var bg = window.getComputedStyle(btn).backgroundColor || "";
+        // 官方主色为 #FF7F16 -> rgb(255, 127, 22)；若仍为官方橙说明主题插件尚未刷完
+        if (bg === "rgb(255, 127, 22)" || bg === "rgb(255, 106, 0)") {
+          return false;
+        }
+      } catch (e) {}
+      return true;
+    }
+
     (function setupColdStartPluginRetry() {
       if (typeof window.fetch !== "function") return;
       var origFetch = window.fetch.bind(window);
       var sawColdRuntime = false;
       var pluginIncomplete = false;
-      var retryStarted = false;
+      var holdPromise = null;
 
       function hasBrandPluginMounted() {
         return !!document.querySelector('[data-newdee-brand]');
       }
 
-      function tryReloadWhenReady() {
-        if (retryStarted) return;
+      function waitForPluginsAndReload(healthResponse) {
+        if (holdPromise) return holdPromise;
         try {
-          if (sessionStorage.getItem("_newdee_cold_reload") === "1") return;
-        } catch (e) {
-          return;
-        }
-        retryStarted = true;
-        var attempts = 0;
-        var checkTimer = setInterval(function () {
-          attempts += 1;
-          if (hasBrandPluginMounted() || attempts > 20) {
-            clearInterval(checkTimer);
-            return;
+          if (
+            sessionStorage.getItem("_newdee_cold_reload") === "1" ||
+            hasBrandPluginMounted()
+          ) {
+            return Promise.resolve(healthResponse);
           }
-          var token = "";
-          try {
-            token = localStorage.getItem("__KEY__") || "";
-          } catch (e) {}
-          var headers = token ? { Authorization: "Bearer " + token } : {};
-          origFetch("/api/frontend_plugin", { headers: headers })
-            .then(function (r) {
-              return r.ok ? r.json() : null;
-            })
-            .then(function (list) {
-              if (hasBrandPluginMounted()) {
-                clearInterval(checkTimer);
-                return;
-              }
-              var hasFrontend =
-                Array.isArray(list) &&
-                list.some(function (item) {
-                  return item && item.frontend_entry;
-                });
-              if (hasFrontend) {
-                clearInterval(checkTimer);
-                try {
-                  sessionStorage.setItem("_newdee_cold_reload", "1");
-                } catch (e) {}
-                location.reload();
-              }
-            })
-            .catch(function () {});
-        }, 400);
+        } catch (e) {
+          return Promise.resolve(healthResponse);
+        }
+
+        coldReloadInProgress = true;
+        var subEl = document.querySelector(".newdee-boot-sub");
+        if (subEl) {
+          subEl.textContent = "服务已就绪，正在加载新小蝶界面组件…";
+        }
+
+        holdPromise = new Promise(function (resolve) {
+          var attempts = 0;
+          var checkTimer = setInterval(function () {
+            attempts += 1;
+            if (hasBrandPluginMounted()) {
+              clearInterval(checkTimer);
+              coldReloadInProgress = false;
+              resolve(healthResponse);
+              return;
+            }
+            if (attempts > 24) {
+              clearInterval(checkTimer);
+              coldReloadInProgress = false;
+              resolve(healthResponse);
+              return;
+            }
+            var token = "";
+            try {
+              token = localStorage.getItem("__KEY__") || "";
+            } catch (e) {}
+            var headers = token ? { Authorization: "Bearer " + token } : {};
+            origFetch("/api/frontend_plugin", { headers: headers })
+              .then(function (r) {
+                return r.ok ? r.json() : null;
+              })
+              .then(function (list) {
+                if (hasBrandPluginMounted()) {
+                  clearInterval(checkTimer);
+                  coldReloadInProgress = false;
+                  resolve(healthResponse);
+                  return;
+                }
+                var hasFrontend =
+                  Array.isArray(list) &&
+                  list.some(function (item) {
+                    return item && item.frontend_entry;
+                  });
+                if (hasFrontend) {
+                  clearInterval(checkTimer);
+                  try {
+                    sessionStorage.setItem("_newdee_cold_reload", "1");
+                    sessionStorage.setItem("_newdee_seamless_boot", "1");
+                  } catch (e) {}
+                  // 不再把这一次 running 交给 React，直接原地刷新进入已就绪的蓝色界面
+                  location.reload();
+                }
+              })
+              .catch(function () {});
+          }, 350);
+        });
+        return holdPromise;
       }
 
       window.fetch = function (input, init) {
@@ -157,25 +203,33 @@ pub const TOKEN_BRIDGE_SCRIPT: &str = r#"
               pluginIncomplete = true;
             },
           );
-        } else if (/\/api\/hub\/healthz(?:\?|$)/.test(url)) {
-          p.then(function (res) {
-            if (!res.ok) return;
-            res
+          return p;
+        }
+
+        if (/\/api\/hub\/healthz(?:\?|$)/.test(url)) {
+          return p.then(function (res) {
+            if (!res.ok) return res;
+            return res
               .clone()
               .json()
               .then(function (data) {
-                if (!data || !data.runtime_available) return;
+                if (!data || !data.runtime_available) return res;
                 if (data.runtime_state && data.runtime_state !== "running") {
                   sawColdRuntime = true;
-                } else if (
+                  return res;
+                }
+                if (
                   data.runtime_state === "running" &&
                   (sawColdRuntime || pluginIncomplete)
                 ) {
-                  tryReloadWhenReady();
+                  return waitForPluginsAndReload(res);
                 }
+                return res;
               })
-              .catch(function () {});
-          }).catch(function () {});
+              .catch(function () {
+                return res;
+              });
+          });
         }
         return p;
       };
@@ -340,15 +394,40 @@ pub const TOKEN_BRIDGE_SCRIPT: &str = r#"
     // 客户端覆盖 CSS 只能改颜色文字，改不了 Logo 图片与结构，而且会和插件的
     // DOM 补丁打架。这里用**一层纯视觉遮罩**：盖住 → 插件接管 → 淡出。
     // 遮罩不含任何业务逻辑，插件不上线时它也会在超时后自己消失，不会白屏。
-    var GUARD_HTML =
-      '<div style="position:fixed;inset:0;z-index:2147483646;background:#f7faff;' +
-      'display:flex;align-items:center;justify-content:center;' +
-      'transition:opacity .28s ease">' +
-      '<div style="display:flex;flex-direction:column;align-items:center;gap:14px">' +
-      '<img src="__LOGO__" width="68" height="68" alt="" ' +
-      'style="object-fit:contain" />' +
-      '<span style="color:#536582;font-size:13px;letter-spacing:.02em">正在加载</span>' +
-      '</div></div>';
+    var isSeamlessBoot = false;
+    try {
+      if (sessionStorage.getItem("_newdee_seamless_boot") === "1") {
+        isSeamlessBoot = true;
+        sessionStorage.removeItem("_newdee_seamless_boot");
+      }
+    } catch (e) {}
+
+    var GUARD_HTML = isSeamlessBoot
+      ? '<div style="position:fixed;inset:0;z-index:2147483646;' +
+        'background:radial-gradient(ellipse at 0% 100%,#e2edff 0%,transparent 57%),' +
+        'radial-gradient(ellipse at 100% 0%,#e9f3ff 0%,transparent 52%),#f7faff;' +
+        'display:flex;align-items:center;justify-content:center;padding:16px;' +
+        'transition:opacity .28s ease">' +
+        '<style>@keyframes newdeeSpin{to{transform:rotate(360deg)}}</style>' +
+        '<div style="display:flex;flex-direction:column;align-items:center;text-align:center;' +
+        'width:min(420px,100%);padding:44px 36px 40px;border-radius:26px;' +
+        'border:1px solid #dbe7fb;background:#fff;box-sizing:border-box;' +
+        'box-shadow:0 28px 72px -28px rgba(42,81,150,.27),0 4px 18px rgba(36,78,137,.04)">' +
+        '<img src="__LOGO__" width="72" height="72" alt="" ' +
+        'style="display:block;object-fit:contain;margin:0 auto 24px" />' +
+        '<div style="width:44px;height:44px;border-radius:50%;border:3px solid #e3ecff;' +
+        'border-top-color:#2f6cff;animation:newdeeSpin .85s linear infinite;box-sizing:border-box"></div>' +
+        '<div style="margin:18px 0 6px;font-size:16px;font-weight:600;color:#172542">即将进入新小蝶工作空间…</div>' +
+        '<div style="font-size:13px;color:#536582">正在完成界面主题与插件加载</div>' +
+        '</div></div>'
+      : '<div style="position:fixed;inset:0;z-index:2147483646;background:#f7faff;' +
+        'display:flex;align-items:center;justify-content:center;' +
+        'transition:opacity .28s ease">' +
+        '<div style="display:flex;flex-direction:column;align-items:center;gap:14px">' +
+        '<img src="__LOGO__" width="68" height="68" alt="" ' +
+        'style="object-fit:contain" />' +
+        '<span style="color:#536582;font-size:13px;letter-spacing:.02em">正在加载</span>' +
+        '</div></div>';
 
     function mountGuard() {
       if (document.getElementById("newdee-boot-guard")) return;
@@ -363,13 +442,22 @@ pub const TOKEN_BRIDGE_SCRIPT: &str = r#"
       root.appendChild(host);
       var veil = host.firstChild;
 
-      // 撤除条件：品牌插件已实际接管 DOM（避免仅凭 prebrand 骨架提前撤除）
+      // 撤除条件：
+      //   1. 冷启动等待卡片已渲染且未进入重载中 → 立刻露出等待卡片，无需干等 3 秒；
+      //   2. 品牌插件已挂载且主题色已从官方橙切换完成 → 平滑淡出；
+      //   3. 最多等 5 秒兜底放行，避免异常情况一直盖着。
       var tries = 0;
+      var brandSeenTicks = 0;
       var timer = setInterval(function () {
         tries += 1;
-        var patched = !!document.querySelector('[data-newdee-brand]');
-        // 最多等 3s：插件没装或加载失败时也要放行，避免一直盖着
-        if (patched || tries > 60) {
+        var hasColdCard =
+          !isSeamlessBoot &&
+          !coldReloadInProgress &&
+          !!document.querySelector('[data-newdee-boot-card="1"]');
+        var brandMounted = !!document.querySelector('[data-newdee-brand]');
+        if (brandMounted) brandSeenTicks += 1;
+        var ready = hasColdCard || (brandMounted && (isThemeReady() || brandSeenTicks > 10));
+        if (ready || tries > 100) {
           clearInterval(timer);
           veil.style.opacity = "0";
           setTimeout(function () {
