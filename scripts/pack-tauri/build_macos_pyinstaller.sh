@@ -81,7 +81,7 @@ echo "== Step 1: Building Console Static Assets =="
 cd console
 npm ci
 echo "Generating Tauri icons..."
-npm exec -- tauri icon ../scripts/pack/assets/icon.svg
+npm exec -- tauri icon ../scripts/pack/assets/newdee/icon.png
 echo "Syncing Tauri version..."
 node ../scripts/pack-tauri/sync_tauri_version.mjs
 echo "Building console frontend..."
@@ -116,7 +116,8 @@ cd ..
 echo "Tauri app built"
 echo ""
 
-APP_PATH="${BUNDLE_DIR}/macos/QwenPaw Desktop.app"
+PRODUCT_NAME=$(node -e 'const fs = require("fs"); const cfg = JSON.parse(fs.readFileSync("console/src-tauri/tauri.conf.json", "utf8")); process.stdout.write(cfg.productName || "QwenPaw Desktop");')
+APP_PATH="${BUNDLE_DIR}/macos/${PRODUCT_NAME}.app"
 if [ ! -d "${APP_PATH}" ]; then
     echo "ERROR: No Tauri macOS app found at ${APP_PATH}"
     exit 1
@@ -151,8 +152,10 @@ cp -R "${APP_PATH}" "${DIST_DIR}/"
 STAGED_APP_PATH="${DIST_DIR}/$(basename "${APP_PATH}")"
 echo ".app copied to ${STAGED_APP_PATH}"
 
+ARTIFACT_PREFIX="${ARTIFACT_PREFIX:-QwenPaw-Tauri}"
+
 # Create ZIP archive
-ZIP_NAME="${DIST_ROOT}/QwenPaw-Tauri-${VERSION}-macOS.zip"
+ZIP_NAME="${DIST_ROOT}/${ARTIFACT_PREFIX}-${VERSION}-macOS.zip"
 if [ -f "${ZIP_NAME}" ]; then
     rm -f "${ZIP_NAME}"
 fi
@@ -173,7 +176,7 @@ else
 fi
 echo ""
 
-UPDATER_NAME="${DIST_ROOT}/QwenPaw-Tauri-${VERSION}-macOS.app.tar.gz"
+UPDATER_NAME="${DIST_ROOT}/${ARTIFACT_PREFIX}-${VERSION}-macOS.app.tar.gz"
 if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
     case "$(uname -m)" in
         arm64 | aarch64) UPDATER_TARGET="darwin-aarch64" ;;

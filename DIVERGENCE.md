@@ -22,6 +22,8 @@
 | console/src-tauri/tauri.conf.json | 个人版 `productName`/窗口标题改为“新小蝶个人版”、`identifier` 改为 `io.newdee.qwenpaw.desktop`、图标与 NSIS 图标指向 `assets/newdee/`，并将 `plugins.updater` 置 `null` 禁用官方更新源 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | console/src-tauri/src/updates.rs | 未配置更新源时安全短路桌面端检查与安装命令（`is_updater_enabled`） | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | scripts/pack-tauri/sync_tauri_version.mjs | 支持在未配置更新源/公钥时生成无官方更新源的 `tauri.version.conf.json` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| scripts/pack-tauri/build_macos_pyinstaller.sh | macOS 打包脚本图标源切换至 `newdee/icon.png`，按 `productName` 动态定位 `.app` 并支持 `ARTIFACT_PREFIX` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| scripts/pack-tauri/build_win_pyinstaller.ps1 | Windows 打包脚本图标源切换至 `newdee/icon.png` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | console/src-tauri/src/macos_dev_bundle.rs | 调试 `.app` 图标指向 `scripts/pack/assets/newdee/icon.icns` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | console/src-tauri/src/notification_delivery.rs | 桌面通知应用名与权限报错文案改为“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | console/src-tauri/src/notification_delivery/windows.rs | Windows Toast `DisplayName` 兜底改为“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
