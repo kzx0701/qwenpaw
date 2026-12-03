@@ -34,9 +34,13 @@
 | console/src-tauri/nsis-hooks.nsh | Windows 调试快捷方式名称引用 `${PRODUCTNAME}` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | console/src-tauri/src/backend.rs | 停止服务阻塞错误提示改为“新小蝶” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | console/src-tauri/src/backend/runtime.rs | 后台版本冲突及占用提示改为“新小蝶” / “新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
-| console/src-tauri/nsis-languages/SimpChinese.nsh | 安装器中文提示引用 `${PRODUCTNAME}` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
-| console/src-tauri/nsis-languages/English.nsh | 安装器英文提示引用 `${PRODUCTNAME}` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
-| console/tauri.html | 桌面端入口页 `<title>` 及首帧加载骨架改为“新小蝶个人版”蓝白风格 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/nsis-languages/SimpChinese.nsh | 安装器中文提示与命令行 PATH 页文案统一引用 `${PRODUCTNAME}` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/nsis-languages/English.nsh | 安装器英文提示与命令行 PATH 页文案统一引用 `${PRODUCTNAME}` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/nsis-languages/Indonesian.nsh | 安装器印尼语文案中的 QwenPaw / qwenpaw 替换为 `${PRODUCTNAME}` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/nsis-languages/Japanese.nsh | 安装器日语文案中的 QwenPaw / qwenpaw 替换为 `${PRODUCTNAME}` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/nsis-languages/PortugueseBR.nsh | 安装器巴西葡语文案中的 QwenPaw / qwenpaw 替换为 `${PRODUCTNAME}` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/nsis-languages/Russian.nsh | 安装器俄语文案中的 QwenPaw / qwenpaw 替换为 `${PRODUCTNAME}` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/tauri.html | 桌面端入口页 `<title>` 及首帧加载骨架改为“新小蝶个人版”蓝白风格，样式外链至 `src/tauri/boot.css` 以避免触发 Tauri CSP nonce 导致 `'unsafe-inline'` 失效 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | console/index.html | Web 控制台 `<title>`、favicon 与首帧加载骨架改为“新小蝶个人版”蓝白风格 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | console/src/tauri/DesktopClient.tsx | 桌面端启动等待页替换为 `newdee-hub-logo.png` 与“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | console/src/tauri/DesktopClient.module.less | 启动等待页浅色渐变改为新小蝶蓝白背景与蓝色焦点环 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
