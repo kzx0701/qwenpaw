@@ -29,6 +29,24 @@ use version::version_lte;
 pub(crate) use version::compare_pep440;
 pub(crate) use version::is_remote_update_newer;
 
+pub(crate) fn is_updater_enabled(config: &tauri::Config) -> bool {
+    let Some(updater) = config.plugins.0.get("updater").and_then(|v| v.as_object()) else {
+        return false;
+    };
+    let has_pubkey = updater
+        .get("pubkey")
+        .and_then(|v| v.as_str())
+        .is_some_and(|s| !s.trim().is_empty());
+    let has_endpoints = updater
+        .get("endpoints")
+        .and_then(|v| v.as_array())
+        .is_some_and(|arr| {
+            arr.iter()
+                .any(|entry| entry.as_str().is_some_and(|s| !s.trim().is_empty()))
+        });
+    has_pubkey && has_endpoints
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct DesktopUpdate {
@@ -39,6 +57,9 @@ pub(crate) struct DesktopUpdate {
 
 #[tauri::command]
 pub(crate) async fn check_desktop_update(app: AppHandle) -> Result<Option<DesktopUpdate>, String> {
+    if !is_updater_enabled(&app.config()) {
+        return Ok(None);
+    }
     let update = check_installable_update(&app)
         .await
         .map_err(|e| e.to_string())?;
@@ -52,6 +73,9 @@ pub(crate) async fn check_desktop_update(app: AppHandle) -> Result<Option<Deskto
 
 #[tauri::command]
 pub(crate) fn install_desktop_update(app: AppHandle) -> Result<(), String> {
+    if !is_updater_enabled(&app.config()) {
+        return Err("desktop updates are disabled in this build".into());
+    }
     let guard = begin_update(&app)?;
     tauri::async_runtime::spawn(async move {
         let _guard = guard;
@@ -80,6 +104,9 @@ async fn run_install(app: AppHandle) {
 
 #[tauri::command]
 pub(crate) fn download_desktop_update(app: AppHandle) -> Result<(), String> {
+    if !is_updater_enabled(&app.config()) {
+        return Err("desktop updates are disabled in this build".into());
+    }
     if !supports_cached_updates() {
         return Err("background update download is not supported on this platform".into());
     }
@@ -114,6 +141,9 @@ async fn run_background_download(app: AppHandle) {
 
 #[tauri::command]
 pub(crate) fn install_downloaded_update(app: AppHandle) -> Result<(), String> {
+    if !is_updater_enabled(&app.config()) {
+        return Err("desktop updates are disabled in this build".into());
+    }
     if !supports_cached_updates() {
         return Err("cached updates are not supported on this platform".into());
     }
@@ -260,7 +290,7 @@ fn install_windows(
 
 #[tauri::command]
 pub(crate) async fn check_cached_update(app: AppHandle) -> Result<Option<String>, String> {
-    if !supports_cached_updates() {
+    if !is_updater_enabled(&app.config()) || !supports_cached_updates() {
         return Ok(None);
     }
 
@@ -302,4 +332,30 @@ pub(crate) async fn check_cached_update(app: AppHandle) -> Result<Option<String>
     }
 
     Ok(Some(meta.version))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_updater_enabled;
+
+    #[test]
+    fn updater_disabled_when_null_or_missing_fields() {
+        let null_cfg: tauri::Config = serde_json::from_str(
+            r#"{"identifier":"io.newdee.test","plugins":{"updater":null}}"#,
+        )
+        .unwrap();
+        assert!(!is_updater_enabled(&null_cfg));
+
+        let partial_cfg: tauri::Config = serde_json::from_str(
+            r#"{"identifier":"io.newdee.test","plugins":{"updater":{"pubkey":"abc"}}}"#,
+        )
+        .unwrap();
+        assert!(!is_updater_enabled(&partial_cfg));
+
+        let valid_cfg: tauri::Config = serde_json::from_str(
+            r#"{"identifier":"io.newdee.test","plugins":{"updater":{"pubkey":"abc","endpoints":["https://example.com/latest.json"]}}}"#,
+        )
+        .unwrap();
+        assert!(is_updater_enabled(&valid_cfg));
+    }
 }

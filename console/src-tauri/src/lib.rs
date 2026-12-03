@@ -71,9 +71,9 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init());
 
-    // Hub 客户端锁定版本更新，不加载 tauri-plugin-updater（同时避免配置里
-    // 将 plugins.updater 置空时触发反序列化失败）。
-    if !is_hub_build {
+    // Hub 客户端或未配置自建更新源时跳过加载 tauri-plugin-updater，
+    // 既避免连接官方更新源，也避免 plugins.updater 为 null 时反序列化失败。
+    if !is_hub_build && updates::is_updater_enabled(context.config()) {
         builder = builder.plugin(
             tauri_plugin_updater::Builder::new()
                 .default_version_comparator(updates::is_remote_update_newer)
