@@ -2,6 +2,10 @@
 # test coverage
 coverage/
 
+# Tauri bootstrap build outputs
+dist-tauri/
+dist-tauri-hub/
+
 # ai related
 .wiki/
 graphify-out/

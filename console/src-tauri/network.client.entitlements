@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- 允许作为客户端发起网络连接。未签名（adhoc）的 app 在 macOS 14+
+	     默认没有 TCC 授权链路，声明此 entitlement 可避免被网络策略拦截。 -->
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<!-- 局域网访问（192.168.x.x）需要 -->
+	<key>com.apple.security.network.server</key>
+	<true/>
+</dict>
+</plist>

@@ -1,12 +1,8 @@
-import { Popover } from "antd";
+import { Popover, message } from "antd";
 import {
-  BookOpen,
   BrainCircuit,
   Check,
   ChevronRight,
-  CircleHelp,
-  FileText,
-  Info,
   Languages,
   ListCollapse,
   LogOut,
@@ -27,12 +23,13 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
 
-import { settingsApi } from "../api/modules/language";
+import { applyLanguagePreference } from "../utils/languagePreference";
 import { LANGUAGE_LIST } from "../constants/languageList";
 import { useTheme, type ThemeMode } from "../contexts/ThemeContext";
 import {
@@ -49,13 +46,10 @@ import {
   type AssistantMessageDisplayPreference,
   type ToolDisplayPreference,
 } from "../utils/chatDisplayPreference";
-import { openExternalLink } from "../utils/openExternalLink";
-import { getDocsUrl, getFaqUrl, getReleaseNotesUrl } from "./constants";
 import styles from "./sidebarSettingsPanel.module.less";
+import LocalAvatarPicker from "./LocalAvatarPicker";
 
 type ContentWidth = "standard" | "wide";
-
-const QWENPAW_WEBSITE_URL = "https://qwenpaw.agentscope.io/";
 
 const LANGUAGES = LANGUAGE_LIST.map(({ key, label }) => ({
   value: key,
@@ -125,7 +119,7 @@ function FlyoutItem({ icon, label, content }: FlyoutItemProps) {
           {content}
         </FlyoutContext.Provider>
       }
-      overlayClassName={styles.nestedPopover}
+      classNames={{ root: styles.nestedPopover }}
       destroyOnHidden
       mouseEnterDelay={0.06}
       mouseLeaveDelay={0.18}
@@ -184,7 +178,7 @@ function ChoicePanel<T extends string>({
 }
 
 export default function SidebarSettingsPanel({
-  version,
+  version: _version,
   onClose,
   onOpenDesktopMode,
   onOpenSettings,
@@ -193,6 +187,12 @@ export default function SidebarSettingsPanel({
   onLogout,
 }: SidebarSettingsPanelProps) {
   const { t, i18n } = useTranslation();
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    panelRef.current
+      ?.querySelector<HTMLButtonElement>("button:not(:disabled)")
+      ?.focus({ preventScroll: true });
+  }, []);
   const { themeMode, setThemeMode } = useTheme();
   const [wideMode, setWideMode] = useState(getChatWideModePreference);
   const [showThinking, setShowThinking] = useState(getShowThinkingPreference);
@@ -216,9 +216,10 @@ export default function SidebarSettingsPanel({
 
   const changeLanguage = (language: string) => {
     finishAction(() => {
-      void i18n.changeLanguage(language);
-      localStorage.setItem("language", language);
-      void settingsApi.updateLanguage(language).catch(() => {});
+      applyLanguagePreference(i18n, language, {
+        onPersistError: () =>
+          message.error(t("agentConfig.languageSaveFailed")),
+      });
     });
   };
 
@@ -254,10 +255,6 @@ export default function SidebarSettingsPanel({
       setAssistantMessageDisplayPreference(mode);
       setAssistantDisplayMode(mode);
     });
-  };
-
-  const openLink = (url: string) => {
-    finishAction(() => openExternalLink(url));
   };
 
   const languageChoices = (
@@ -407,7 +404,8 @@ export default function SidebarSettingsPanel({
   );
 
   return (
-    <div className={styles.panel}>
+    <div ref={panelRef} className={styles.panel}>
+      <LocalAvatarPicker />
       <FlyoutItem
         icon={<Palette size={16} />}
         label={t("sidebar.quickMenu.appearance", "Appearance")}
@@ -425,44 +423,6 @@ export default function SidebarSettingsPanel({
       >
         <Settings size={16} />
         <span>{t("sidebar.quickMenu.settings", "Settings")}</span>
-      </button>
-
-      <div className={styles.divider} />
-
-      <button
-        type="button"
-        className={styles.menuItem}
-        onClick={() => openLink(getDocsUrl(i18n.language))}
-      >
-        <BookOpen size={16} />
-        <span>{t("header.tutorial", "Tutorial")}</span>
-      </button>
-      <button
-        type="button"
-        className={styles.menuItem}
-        onClick={() => openLink(getReleaseNotesUrl(i18n.language))}
-      >
-        <FileText size={16} />
-        <span>{t("header.changelog", "Changelog")}</span>
-      </button>
-      <button
-        type="button"
-        className={styles.menuItem}
-        onClick={() => openLink(getFaqUrl(i18n.language))}
-      >
-        <CircleHelp size={16} />
-        <span>{t("header.faq", "FAQ")}</span>
-      </button>
-      <div className={styles.divider} />
-
-      <button
-        type="button"
-        className={styles.menuItem}
-        onClick={() => openLink(QWENPAW_WEBSITE_URL)}
-      >
-        <Info size={16} />
-        <span>{t("sidebar.quickMenu.about", "About QwenPaw")}</span>
-        {version && <span className={styles.menuMeta}>v{version}</span>}
       </button>
 
       {authEnabled && (

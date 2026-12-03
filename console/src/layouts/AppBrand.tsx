@@ -1,12 +1,12 @@
 import { Badge, message, Popover, Spin, Tooltip } from "antd";
 import {
-  CheckCircleOutlined,
-  CheckOutlined,
-  CopyOutlined,
-  ExclamationCircleOutlined,
-  SyncOutlined,
-  TagOutlined,
-} from "@ant-design/icons";
+  CircleCheck as CheckCircleOutlined,
+  Check as CheckOutlined,
+  Copy as CopyOutlined,
+  CircleAlert as ExclamationCircleOutlined,
+  RefreshCw as SyncOutlined,
+  Tag as TagOutlined,
+} from "lucide-react";
 import { Button, Modal } from "@agentscope-ai/design";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -14,21 +14,15 @@ import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
 import api from "../api";
 import { ExternalMarkdownLink } from "../components/Markdown/externalLinkComponents";
 import { useDesktopUpdate } from "../contexts/DesktopUpdateContext";
-import { useTheme } from "../contexts/ThemeContext";
 import { Slot } from "../plugins/registry/Slot";
 import { isDesktopApp } from "../tauri/backendRuntime";
 import { openExternalLink } from "../utils/openExternalLink";
-import {
-  compareVersions,
-  getReleaseNotesUrl,
-  isStableVersion,
-  ONE_HOUR_MS,
-  PYPI_URL,
-  UPDATE_MD,
-} from "./constants";
+import { getReleaseNotesUrl } from "./constants";
 import styles from "./index.module.less";
 
 function UpdateCodeBlock({ code }: { code: string }) {
@@ -51,7 +45,7 @@ function UpdateCodeBlock({ code }: { code: string }) {
         onClick={handleCopy}
         title="Copy"
       >
-        {copied ? <CheckOutlined /> : <CopyOutlined />}
+        {copied ? <CheckOutlined size="1em" /> : <CopyOutlined size="1em" />}
       </button>
     </div>
   );
@@ -69,12 +63,11 @@ export default function AppBrand({
   version: versionProp,
 }: AppBrandProps) {
   const { t, i18n } = useTranslation();
-  const { isDark } = useTheme();
   const desktop = useDesktopUpdate();
   const onDesktop = isDesktopApp();
   const [loadedVersion, setLoadedVersion] = useState("");
   const version = versionProp ?? loadedVersion;
-  const [latestVersion, setLatestVersion] = useState("");
+  const [latestVersion] = useState("");
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
   const [updateMarkdown, setUpdateMarkdown] = useState("");
   const logoClicksRef = useRef<number[]>([]);
@@ -87,57 +80,7 @@ export default function AppBrand({
       .catch(() => {});
   }, [versionProp]);
 
-  useEffect(() => {
-    if (onDesktop) return;
-
-    fetch(PYPI_URL)
-      .then((response) => response.json())
-      .then((data) => {
-        const releases = data?.releases ?? {};
-        const versionsWithTime = Object.entries(releases)
-          .filter(([candidate]) => isStableVersion(candidate))
-          .map(([candidate, files]) => {
-            const fileList = files as Array<{
-              upload_time_iso_8601?: string;
-            }>;
-            const latestUpload = fileList
-              .map((file) => file.upload_time_iso_8601)
-              .filter(Boolean)
-              .sort()
-              .pop();
-            return {
-              version: candidate,
-              uploadTime: latestUpload || "",
-            };
-          });
-
-        versionsWithTime.sort((left, right) => {
-          const timeDiff =
-            new Date(right.uploadTime).getTime() -
-            new Date(left.uploadTime).getTime();
-          return timeDiff !== 0
-            ? timeDiff
-            : compareVersions(right.version, left.version);
-        });
-
-        const latest =
-          versionsWithTime[0]?.version ?? data?.info?.version ?? "";
-        const releaseTime = versionsWithTime.find(
-          (item) => item.version === latest,
-        )?.uploadTime;
-        const isOldEnough =
-          !!releaseTime &&
-          new Date(releaseTime) <= new Date(Date.now() - ONE_HOUR_MS);
-        setLatestVersion(isOldEnough ? latest : "");
-      })
-      .catch(() => {});
-  }, [onDesktop]);
-
-  const hasUpdate = onDesktop
-    ? desktop.hasUpdate
-    : !!version &&
-      !!latestVersion &&
-      compareVersions(latestVersion, version) > 0;
+  const hasUpdate = onDesktop ? desktop.hasUpdate : false;
   const modalVersion = onDesktop ? desktop.version : latestVersion;
   const isBackgroundActive =
     onDesktop &&
@@ -162,42 +105,15 @@ export default function AppBrand({
     ? `${t("sidebar.updateModal.backgroundFailed")}: ${desktop.error.message}`
     : t("sidebar.updateModal.backgroundFailed");
   const handleOpenUpdateModal = () => {
+    if (!onDesktop) return;
     setUpdateMarkdown("");
     setUpdateModalOpen(true);
-    const language = i18n.language?.startsWith("zh")
-      ? "zh"
-      : i18n.language?.startsWith("ru")
-      ? "ru"
-      : "en";
-
-    if (onDesktop) {
-      setUpdateMarkdown(
-        desktop.body ||
-          t("sidebar.updateModal.desktopInstallHint", {
-            version: desktop.version,
-          }),
-      );
-      return;
-    }
-
-    const faqLanguage = language === "zh" ? "zh" : "en";
-    fetch(`https://qwenpaw.agentscope.io/docs/faq.${faqLanguage}.md`, {
-      cache: "no-cache",
-    })
-      .then((response) => (response.ok ? response.text() : Promise.reject()))
-      .then((text) => {
-        const zhPattern = /###\s*QwenPaw如何更新[\s\S]*?(?=\n###|$)/;
-        const enPattern = /###\s*How to update QwenPaw[\s\S]*?(?=\n###|$)/;
-        const match = text.match(faqLanguage === "zh" ? zhPattern : enPattern);
-        setUpdateMarkdown(
-          match && language !== "ru"
-            ? match[0].trim()
-            : UPDATE_MD[language] ?? UPDATE_MD.en,
-        );
-      })
-      .catch(() => {
-        setUpdateMarkdown(UPDATE_MD[language] ?? UPDATE_MD.en);
-      });
+    setUpdateMarkdown(
+      desktop.body ||
+        t("sidebar.updateModal.desktopInstallHint", {
+          version: desktop.version,
+        }),
+    );
   };
 
   const handleLogoClick = () => {
@@ -224,7 +140,7 @@ export default function AppBrand({
       {version && (
         <Badge
           dot={hasUpdate && !isReady && !isBackgroundActive}
-          color="rgba(255, 157, 77, 1)"
+          color="#2f6cff"
           offset={[3, 1]}
         >
           <span
@@ -239,7 +155,11 @@ export default function AppBrand({
       )}
       {isBackgroundActive && (
         <Tooltip title={backgroundDownloadTitle}>
-          <SyncOutlined spin className={styles.appBrandUpdateIcon} />
+          <SyncOutlined
+            size="1em"
+            data-spinning={true}
+            className={styles.appBrandUpdateIcon}
+          />
         </Tooltip>
       )}
       {isReady && (
@@ -265,13 +185,17 @@ export default function AppBrand({
           trigger="click"
         >
           <Tooltip title={t("sidebar.updateModal.readyToInstall")}>
-            <CheckCircleOutlined className={styles.appBrandReadyIcon} />
+            <CheckCircleOutlined
+              size="1em"
+              className={styles.appBrandReadyIcon}
+            />
           </Tooltip>
         </Popover>
       )}
       {isBackgroundFailed && (
         <Tooltip title={backgroundFailureTitle}>
           <ExclamationCircleOutlined
+            size="1em"
             className={styles.appBrandFailedIcon}
             onClick={() => void desktop.startBackgroundDownload()}
           />
@@ -285,11 +209,14 @@ export default function AppBrand({
       <div className={styles.appBrand} hidden={hidden}>
         <span className={styles.appBrandLogo} onClick={handleLogoClick}>
           <Slot name="header.logo" kind="replace">
-            <img
-              src={isDark ? "/logo-dark.svg" : "/logo-light.svg"}
-              alt="QwenPaw"
-              className={styles.logoImg}
-            />
+            <span className={styles.brandLockup}>
+              <img
+                src={`${import.meta.env.BASE_URL}newdee-hub-logo.png`}
+                alt="新小蝶"
+                className={styles.brandMark}
+              />
+              <span className={styles.brandName}>新小蝶</span>
+            </span>
           </Slot>
         </span>
         <span className={styles.logoDivider} />
@@ -347,7 +274,7 @@ export default function AppBrand({
         <div className={styles.updateModalBanner}>
           <div className={styles.updateModalBannerLeft}>
             <span className={styles.updateModalVersionTag}>
-              <TagOutlined />
+              <TagOutlined size="1em" />
               Version {modalVersion || version}
             </span>
             <div className={styles.updateModalBannerTitle}>
@@ -361,10 +288,11 @@ export default function AppBrand({
         <div className={styles.updateModalBody}>
           {updateMarkdown ? (
             <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
+              remarkPlugins={[remarkGfm, remarkMath]}
+              rehypePlugins={[rehypeKatex]}
               components={{
                 a: ExternalMarkdownLink,
-                code({ node, className, children, ...props }: any) {
+                code({ node, className, children, ...props }) {
                   const match = /language-(\w+)/.exec(className || "");
                   const isBlock =
                     node?.position?.start?.line !== node?.position?.end?.line ||

@@ -3,13 +3,11 @@
   "identifier": "default",
   "description": "enables the default permissions",
   "windows": ["main"],
-  "remote": {
-    "urls": ["http://127.0.0.1:*", "http://localhost:*"]
-  },
   "permissions": [
     "backend",
     "backend-download",
     "core:default",
+    "console-notifications",
     "core:webview:allow-internal-toggle-devtools",
     "desktop-updater-check",
     "desktop-updater-install",
@@ -26,6 +24,7 @@
     "core:window:allow-scale-factor",
     "core:window:allow-current-monitor",
     "core:window:allow-close",
-    "core:window:allow-destroy"
+    "core:window:allow-destroy",
+    "hub-client"
   ]
 }

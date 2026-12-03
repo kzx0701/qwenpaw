@@ -1,14 +1,7 @@
-import { Layout, Space, Tooltip, Dropdown } from "antd";
+import { Layout, message, Dropdown } from "antd";
 import type { MenuProps } from "antd";
 import { Button } from "@agentscope-ai/design";
-import {
-  DownOutlined,
-  FileTextOutlined,
-  GithubOutlined,
-  InfoCircleOutlined,
-  PlayCircleOutlined,
-  ReadOutlined,
-} from "@ant-design/icons";
+import { Info as InfoCircleOutlined } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import LanguageSwitcher, {
   LANGUAGE_LIST,
@@ -16,15 +9,8 @@ import LanguageSwitcher, {
 import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useTheme } from "../contexts/ThemeContext";
 import { Slot } from "../plugins/registry/Slot";
-import { openExternalLink } from "../utils/openExternalLink";
+import { applyLanguagePreference } from "../utils/languagePreference";
 import AppBrand from "./AppBrand";
-import {
-  GITHUB_URL,
-  getDocsUrl,
-  getFaqUrl,
-  getFeatureDemosUrl,
-  getReleaseNotesUrl,
-} from "./constants";
 import styles from "./index.module.less";
 
 const { Header: AntHeader } = Layout;
@@ -32,46 +18,6 @@ const { Header: AntHeader } = Layout;
 export default function Header({ showBrand = false }: { showBrand?: boolean }) {
   const { t, i18n } = useTranslation();
   const { setThemeMode } = useTheme();
-
-  const handleNavClick = (url: string) => {
-    openExternalLink(url);
-  };
-
-  const resourcesMenuItems: MenuProps["items"] = [
-    {
-      key: "tutorial",
-      icon: <ReadOutlined />,
-      label: t("header.tutorial"),
-      onClick: () => handleNavClick(getDocsUrl(i18n.language)),
-    },
-    {
-      key: "featureDemos",
-      icon: <PlayCircleOutlined />,
-      label: t("header.featureDemos"),
-      onClick: () => handleNavClick(getFeatureDemosUrl(i18n.language)),
-    },
-    {
-      key: "changelog",
-      icon: <FileTextOutlined />,
-      label: t("header.changelog"),
-      onClick: () => handleNavClick(getReleaseNotesUrl(i18n.language)),
-    },
-    {
-      key: "faq",
-      icon: <InfoCircleOutlined />,
-      label: t("header.faq"),
-      onClick: () => handleNavClick(getFaqUrl(i18n.language)),
-    },
-  ];
-
-  const githubMenuItem: MenuProps["items"] = [
-    {
-      key: "github",
-      icon: <GithubOutlined />,
-      label: t("header.github"),
-      onClick: () => handleNavClick(GITHUB_URL),
-    },
-  ];
 
   const mobileMenuItems: MenuProps["items"] = [
     {
@@ -81,8 +27,10 @@ export default function Header({ showBrand = false }: { showBrand?: boolean }) {
         key,
         label,
         onClick: () => {
-          i18n.changeLanguage(key);
-          localStorage.setItem("language", key);
+          applyLanguagePreference(i18n, key, {
+            onPersistError: () =>
+              message.error(t("agentConfig.languageSaveFailed")),
+          });
         },
       })),
     },
@@ -107,52 +55,41 @@ export default function Header({ showBrand = false }: { showBrand?: boolean }) {
         },
       ],
     },
-    { type: "divider" },
-    ...resourcesMenuItems,
-    ...githubMenuItem,
   ];
 
   return (
-    <AntHeader className={styles.header}>
+    <AntHeader
+      className={`${styles.header} ${
+        showBrand ? styles.headerWithBrand : styles.headerPluginOnly
+      }`}
+    >
       <div className={styles.headerPluginLeft}>
         {showBrand && <AppBrand />}
         <Slot name="header.left" kind="fill" />
       </div>
-      <Space size="middle">
+      <div className={styles.headerActions}>
         <Slot name="header.right" kind="fill" />
-        {resourcesMenuItems.length > 0 && (
-          <Dropdown menu={{ items: resourcesMenuItems }}>
-            <Button type="text" className={styles.hideOnMobile}>
-              {t("header.resources")} <DownOutlined />
-            </Button>
-          </Dropdown>
+        {showBrand && (
+          <>
+            <div className={styles.utilityGroup}>
+              <span className={styles.hideOnMobile}>
+                <LanguageSwitcher />
+              </span>
+              <span className={styles.hideOnMobile}>
+                <ThemeToggleButton />
+              </span>
+            </div>
+            <Dropdown menu={{ items: mobileMenuItems }} placement="bottomRight">
+              <Button
+                type="text"
+                icon={<InfoCircleOutlined size="1em" />}
+                className={styles.showOnMobile}
+                title={t("sidebar.quickMenu.settings", "Settings")}
+              />
+            </Dropdown>
+          </>
         )}
-        <Tooltip title={t("header.github")}>
-          <Button
-            type="text"
-            icon={<GithubOutlined />}
-            onClick={() => handleNavClick(GITHUB_URL)}
-            className={styles.hideOnMobile}
-          >
-            {t("header.github")}
-          </Button>
-        </Tooltip>
-        <div className={styles.headerDivider} />
-        <span className={styles.hideOnMobile}>
-          <LanguageSwitcher />
-        </span>
-        <span className={styles.hideOnMobile}>
-          <ThemeToggleButton />
-        </span>
-        <Dropdown menu={{ items: mobileMenuItems }} placement="bottomRight">
-          <Button
-            type="text"
-            icon={<InfoCircleOutlined />}
-            className={styles.showOnMobile}
-            title={t("header.resources")}
-          />
-        </Dropdown>
-      </Space>
+      </div>
     </AntHeader>
   );
 }

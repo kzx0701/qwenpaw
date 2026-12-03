@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -75,22 +75,20 @@ describe("AppBrand", () => {
     vi.unstubAllGlobals();
   });
 
-  it("keeps the shared logo, version, action, and update reminder together", async () => {
+  it("keeps the shared logo, version, and action without polling upstream PyPI", async () => {
     render(<AppBrand action={<button type="button">Collapse</button>} />);
 
-    expect(screen.getByRole("img", { name: "QwenPaw" })).toHaveAttribute(
+    expect(screen.getByRole("img", { name: "新小蝶" })).toHaveAttribute(
       "src",
-      "/logo-light.svg",
+      "/newdee-hub-logo.png",
     );
     expect(screen.getByRole("button", { name: "Collapse" })).toBeVisible();
     const version = await screen.findByText("v1.0.0");
-    await waitFor(() => {
-      expect(document.querySelector(".ant-badge-dot")).toBeInTheDocument();
-    });
+    expect(document.querySelector(".ant-badge-dot")).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
 
     fireEvent.click(version);
-
-    expect(await screen.findByText("Version 2.0.0")).toBeVisible();
+    expect(screen.queryByText("Version 2.0.0")).toBeNull();
   });
 
   it("uses a provided sidebar version without requesting it again", async () => {
@@ -103,12 +101,12 @@ describe("AppBrand", () => {
   it("stays mounted while its sidebar presentation is hidden", async () => {
     const { container, rerender } = render(<AppBrand version="1.2.3" />);
 
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText("v1.2.3")).toBeVisible();
     rerender(<AppBrand hidden version="1.2.3" />);
 
     expect(
-      container.querySelector('img[alt="QwenPaw"]')?.closest("div"),
+      container.querySelector('img[alt="新小蝶"]')?.closest("div"),
     ).toHaveAttribute("hidden");
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

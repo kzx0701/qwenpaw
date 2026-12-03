@@ -7,3 +7,62 @@
 | 上游文件 | 改动内容 / 原因 | 标记 | 负责人 | 日期 |
 |---|---|---|---|---|
 | （示例）console/src/layouts/MainLayout.tsx | 顶栏加入 Newdee 品牌入口 | `[NEWDEE]` | @xxx | 2026-09-30 |
+| console/package.json | 新增 Hub 客户端构建与打包脚本（`build:tauri-hub`、`bundle:tauri-hub*`） | `[NEWDEE]` | 寇子轩 | 2026-12-02 |
+| console/src-tauri/build.rs | 监听 `../dist-tauri-hub` 目录变更触发重编 | `[NEWDEE]` | 寇子轩 | 2026-12-02 |
+| console/src-tauri/capabilities/default.json | 增加 `hub-client` 权限集 | `[NEWDEE]` | 寇子轩 | 2026-12-02 |
+| console/src-tauri/src/lib.rs | 引入 `hub_client` 模块，Hub 模式及未配置更新源时跳过 updater，Hub 模式跳过本地后端；个人版默认名改为“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/src/tray.rs | 托盘 tooltip 动态读取配置 `product_name`，默认及退出拦截文案改为“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/locales/en.json | 增加 Hub 登录页品牌英文文案（`login.hubBrand` / `login.hubSignIn`） | `[NEWDEE]` | 寇子轩 | 2026-12-02 |
+| console/src/locales/zh.json | 增加 Hub 登录页品牌中文文案（`login.hubBrand` / `login.hubSignIn`） | `[NEWDEE]` | 寇子轩 | 2026-12-02 |
+| console/src/pages/Login/index.tsx | 改造 Hub 模式品牌登录页与语言切换/条款交互，标准登录页切换为 `newdee-hub-logo.png` 并保留 `.loginTitle`/`.loginHint` 排版类名 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/pages/Login/index.module.less | 适配 Hub 登录页样式并保留 `.loginTitle`/`.loginHint`/`.termsScroll` 字号语义 token | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/pages/Login/index.test.tsx | 同步更新 Hub 登录页单元测试断言 | `[NEWDEE]` | 寇子轩 | 2026-12-02 |
+| console/src/tauri/BackendLoadingPage.module.less | 调整 `.card`/`.logo` 居中布局 | `[NEWDEE]` | 寇子轩 | 2026-12-02 |
+| scripts/pack-tauri/finalize_tauri_bootstrap.mjs | 支持 `--dist` 参数区分 `dist-tauri` 与 `dist-tauri-hub` | `[NEWDEE]` | 寇子轩 | 2026-12-02 |
+| console/src-tauri/tauri.conf.json | 个人版 `productName`/窗口标题改为“新小蝶个人版”、`identifier` 改为 `io.newdee.qwenpaw.desktop`、图标与 NSIS 图标指向 `assets/newdee/`，并将 `plugins.updater` 置 `null` 禁用官方更新源 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/src/updates.rs | 未配置更新源时安全短路桌面端检查与安装命令（`is_updater_enabled`） | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| scripts/pack-tauri/sync_tauri_version.mjs | 支持在未配置更新源/公钥时生成无官方更新源的 `tauri.version.conf.json` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/src/macos_dev_bundle.rs | 调试 `.app` 图标指向 `scripts/pack/assets/newdee/icon.icns` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/src/notification_delivery.rs | 桌面通知应用名与权限报错文案改为“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/src/notification_delivery/windows.rs | Windows Toast `DisplayName` 兜底改为“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/src/startup_diagnostics.rs | 原生启动报错、更新提示弹窗标题与日志头改为“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/src/updates/coordination.rs | 更新协调提示与阻塞文案改为“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/src/updates/windows.rs | Windows 更新等待对话框标题与文案改为“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/src/updates/guard.rs | 多窗口并发更新锁提示改为“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/nsis-hooks.nsh | Windows 调试快捷方式名称引用 `${PRODUCTNAME}` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/src/backend.rs | 停止服务阻塞错误提示改为“新小蝶” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/src/backend/runtime.rs | 后台版本冲突及占用提示改为“新小蝶” / “新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/nsis-languages/SimpChinese.nsh | 安装器中文提示引用 `${PRODUCTNAME}` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/nsis-languages/English.nsh | 安装器英文提示引用 `${PRODUCTNAME}` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/tauri.html | 桌面端入口页 `<title>` 及首帧加载骨架改为“新小蝶个人版”蓝白风格 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/index.html | Web 控制台 `<title>`、favicon 与首帧加载骨架改为“新小蝶个人版”蓝白风格 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/tauri/DesktopClient.tsx | 桌面端启动等待页替换为 `newdee-hub-logo.png` 与“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/tauri/DesktopClient.module.less | 启动等待页浅色渐变改为新小蝶蓝白背景与蓝色焦点环 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/tauri/BackendLoadingPage.tsx | 加载页兜底 Logo 与 `alt` 替换为 `newdee-hub-logo.png` / “新小蝶” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/tauri/bootstrap.tsx | 桌面端首次启动锁定默认浅色（`light`）与默认中文（`zh`） | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/contexts/ThemeContext.tsx | 默认主题模式由 `system` 改为 `light` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/i18n.ts | 无缓存且非单测环境时默认初始化语言改为 `zh` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/styles/tokens.css | 主品牌强调色由官方橙 `#ff7f16` 切换为新小蝶蓝 `#2f6cff` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/App.tsx | `getAppThemeToken` 默认 `colorPrimary` 切换为 `#2f6cff`（深色 `#5b8cff`） | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/pages/Chat/OptionsPanel/defaultConfig.ts | 聊天默认主题主色改为 `#2f6cff`，`leftHeader.title` 改为“与新小蝶协作” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/pages/SettingsCenter/themePresets.ts | 新增并置顶“新小蝶蓝”作为默认主题预设 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/layouts/AppBrand.tsx | 侧栏品牌标识替换为 `newdee-hub-logo.png` 与“新小蝶”字样，更新角标改用 `#2f6cff`，并停用浏览器端对官方 PyPI 与 FAQ 的更新请求 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/layouts/index.module.less | 新增侧栏品牌锁合排版样式（`.brandLockup` / `.brandMark` / `.brandName`），更新弹窗横幅改用品牌蓝渐变背景 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/layouts/Header.tsx | 移除顶栏及移动菜单中的官方文档资料与 GitHub 外链入口及悬空分隔线 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/layouts/SidebarSettingsPanel.tsx | 隐藏左下角快捷菜单中的 6 项官方外链（教程/更新日志/常见问题/功能演示/GitHub/关于） | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/layouts/MainLayout/routeTitle.ts | 默认路由标题兜底改为“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/layouts/MainLayout/RouteDocumentTitle.tsx | 文档标题后缀改为 `· 新小蝶个人版` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/layouts/Sidebar.tsx | 侧栏身份头像 `alt` 与 Hub 模式小字替换为“新小蝶” / “新小蝶 Hub” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/pages/Chat/index.tsx | 默认对话助手昵称改为“新小蝶”，气泡头像改为 `newdee-avatar.png`，欢迎区独立使用 `newdee-hub-logo.png` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/pages/Chat/components/ChatWelcome.module.less | 欢迎区品牌图改为 `object-fit: contain` 不裁切圆形遮罩 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/stores/localAvatarStore.ts | 默认 `DEFAULT_AVATAR` 改为 `newdee-avatar.png` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/hooks/useSessionFavicon.ts | 会话运行/未读动态标签页图标由 `online.svg` 替换为新小蝶蓝色蝶标 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/pages/Hub/components/HubShell.tsx | Hub 管理侧栏品牌标识替换为“新小蝶 Hub” / “新” / “新小蝶” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/os/BootScreen.tsx | OS 启动页品牌名改为“新小蝶 OS” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/os/DesktopOS.tsx | OS 桌面水印图标与名称改为 `newdee-hub-logo.png` / “新小蝶 OS” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/os/MenuBar.tsx | OS 菜单栏图标与提示改为 `newdee-hub-logo.png` / “新小蝶” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/locales/zh.json | 批量替换 88 处用户可见中文品牌词条为“新小蝶” / “新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/locales/en.json | 批量替换 88 处用户可见英文品牌词条为“Newdee” / “Newdee Personal” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| src/qwenpaw/app/chats/utils.py | `build_env_context` 运行时身份改为新小蝶助手（Newdee），移除官方 GitHub 与文档链接 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| src/qwenpaw/runtime/prompt_contributors.py | 目录上下文提示中 `internal QwenPaw state` 改为 `internal platform state` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| src/qwenpaw/agents/md_files/ | 预置 `zh/en/ru/id` 默认 `PROFILE.md` 为新小蝶助手，更新 `qa/{zh,en,ru}/` 内置 QA 档案文案 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |

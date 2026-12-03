@@ -49,13 +49,7 @@ function toSemver(version) {
 
 function readBaseUpdaterConfig() {
   const config = JSON.parse(fs.readFileSync(tauriConfigFile, "utf8"));
-  const updater = config?.plugins?.updater ?? {};
-  if (!updater.pubkey) {
-    throw new Error(
-      `Could not read plugins.updater.pubkey from ${tauriConfigFile}`,
-    );
-  }
-  return updater;
+  return config?.plugins?.updater ?? {};
 }
 
 function readUpdaterEndpoints(baseUpdater) {
@@ -89,7 +83,8 @@ function writeTauriVersionConfig(file, version) {
   const baseUpdater = readBaseUpdaterConfig();
   const pubkey = process.env.TAURI_UPDATER_PUBKEY?.trim() || baseUpdater.pubkey;
   const endpoints = readUpdaterEndpoints(baseUpdater);
-  const createUpdaterArtifacts = shouldCreateUpdaterArtifacts();
+  const updaterEnabled = Boolean(pubkey && endpoints?.length);
+  const createUpdaterArtifacts = updaterEnabled && shouldCreateUpdaterArtifacts();
   const config = {
     version,
     ...(createUpdaterArtifacts
@@ -100,27 +95,33 @@ function writeTauriVersionConfig(file, version) {
         }
       : {}),
     plugins: {
-      updater: {
-        pubkey,
-        ...(endpoints?.length ? { endpoints } : {}),
-      },
+      updater: updaterEnabled
+        ? {
+            pubkey,
+            endpoints,
+          }
+        : null,
     },
   };
   fs.writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
-  console.log(
-    `Using updater pubkey from ${
-      process.env.TAURI_UPDATER_PUBKEY?.trim()
-        ? "TAURI_UPDATER_PUBKEY"
-        : "tauri.conf.json"
-    }`,
-  );
+  if (updaterEnabled) {
+    console.log(
+      `Using updater pubkey from ${
+        process.env.TAURI_UPDATER_PUBKEY?.trim()
+          ? "TAURI_UPDATER_PUBKEY"
+          : "tauri.conf.json"
+      }`,
+    );
+  } else {
+    console.log("Updater disabled: no updater pubkey/endpoints configured");
+  }
   if (process.env.TAURI_UPDATER_ENDPOINTS?.trim()) {
     console.log("Using updater endpoints from TAURI_UPDATER_ENDPOINTS");
   }
   console.log(
     createUpdaterArtifacts
       ? "Creating Tauri updater artifacts"
-      : "Skipping Tauri updater artifacts because TAURI_SIGNING_PRIVATE_KEY is not set",
+      : "Skipping Tauri updater artifacts",
   );
 }
 

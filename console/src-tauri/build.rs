@@ -5,6 +5,7 @@ fn main() {
     // than silently reusing a binary that embedded an older (or empty)
     // bootstrap directory.
     println!("cargo:rerun-if-changed=../dist-tauri");
+    println!("cargo:rerun-if-changed=../dist-tauri-hub");
     // `cargo check`/`cargo test` validate Tauri resources before the packaging
     // scripts have generated the PyInstaller sidecar. Keep release builds strict
     // while allowing local Rust checks to run in a clean checkout.

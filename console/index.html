@@ -1,18 +1,21 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/online.svg" />
+    <link rel="icon" type="image/png" href="/newdee-hub-logo.png" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <title>QwenPaw Console</title>
+    <title>新小蝶个人版</title>
     <style>
       .qwenpaw-boot {
         align-items: center;
-        background: #f7f7f5;
-        color: #1f1f1f;
+        background:
+          radial-gradient(ellipse at 0% 100%, #e2edff 0%, transparent 57%),
+          radial-gradient(ellipse at 100% 0%, #e9f3ff 0%, transparent 52%),
+          #f7faff;
+        color: #172542;
         display: flex;
         font-family:
           Inter,
@@ -37,10 +40,91 @@
         width: 68px;
       }
       .qwenpaw-boot__label {
-        color: #70706c;
+        color: #536582;
         font-size: 13px;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .qwenpaw-boot--error {
+        box-sizing: border-box;
+        overflow: auto;
+        padding: 24px;
+        -webkit-font-smoothing: antialiased;
+      }
+      .qwenpaw-boot--error .qwenpaw-boot__content {
+        margin: auto;
+        max-width: 640px;
+        width: 100%;
+      }
+      .qwenpaw-boot--error h1 {
+        font-size: 24px;
+        font-weight: 600;
+        margin: 0;
+        text-align: center;
+        text-wrap: balance;
+      }
+      .qwenpaw-boot--error p {
+        color: #70706c;
+        font-size: 14px;
+        line-height: 1.6;
+        margin: 0;
+        text-align: center;
+      }
+      .qwenpaw-boot--error details {
+        width: 100%;
+      }
+      .qwenpaw-boot--error summary {
+        cursor: pointer;
+        margin: 0 auto;
+        min-height: 40px;
+        padding: 10px 0;
+        box-sizing: border-box;
+        width: fit-content;
+      }
+      .qwenpaw-boot--error details p {
+        font-size: 12px;
+        margin: 8px 0;
+        text-align: left;
+      }
+      .qwenpaw-boot--error pre {
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.5;
+        max-height: 240px;
+        overflow: auto;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+      }
+      .qwenpaw-boot__actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        justify-content: center;
+      }
+      .qwenpaw-boot__actions button {
+        background: transparent;
+        border: 1px solid #d8d8d3;
+        border-radius: 10px;
+        color: inherit;
+        cursor: pointer;
+        font: inherit;
+        font-size: 14px;
+        min-height: 44px;
+        padding: 8px 16px;
+      }
+      .qwenpaw-boot__actions button:hover {
+        background: #ebebe7;
+      }
+      .qwenpaw-boot__actions button:focus-visible {
+        outline: 2px solid #ff7f16;
+        outline-offset: 3px;
+      }
+      .qwenpaw-boot__actions .qwenpaw-boot__reload {
+        background: #ff7f16;
+        border-color: #ff7f16;
+        color: #fff;
+      }
+      .qwenpaw-boot__actions .qwenpaw-boot__reload:hover {
+        background: #ed6f08;
       }
       @media (prefers-color-scheme: dark) {
         .qwenpaw-boot {
@@ -50,6 +134,15 @@
         .qwenpaw-boot__label {
           color: #a6a6a0;
         }
+        .qwenpaw-boot--error p {
+          color: #a6a6a0;
+        }
+        .qwenpaw-boot__actions button {
+          border-color: #4c4c48;
+        }
+        .qwenpaw-boot__actions button:hover {
+          background: #282826;
+        }
       }
     </style>
   </head>
@@ -57,8 +150,8 @@
     <div id="root">
       <div class="qwenpaw-boot" role="status" aria-live="polite">
         <div class="qwenpaw-boot__content">
-          <img class="qwenpaw-boot__logo" src="/qwenpaw.png" alt="QwenPaw" />
-          <span class="qwenpaw-boot__label">Loading Console</span>
+          <img class="qwenpaw-boot__logo" src="/newdee-hub-logo.png" alt="新小蝶" />
+          <span class="qwenpaw-boot__label">正在加载新小蝶…</span>
         </div>
       </div>
     </div>
