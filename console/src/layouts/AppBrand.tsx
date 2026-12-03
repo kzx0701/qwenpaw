@@ -224,7 +224,7 @@ export default function AppBrand({
       {version && (
         <Badge
           dot={hasUpdate && !isReady && !isBackgroundActive}
-          color="rgba(255, 157, 77, 1)"
+          color="#2f6cff"
           offset={[3, 1]}
         >
           <span
