@@ -216,13 +216,15 @@ export default function LoginPage() {
         ) : (
           <div className={styles.standardHeader}>
             <img
-              src={`${import.meta.env.BASE_URL}${
-                isDark ? "logo-dark.svg" : "logo-light.svg"
-              }`}
-              alt="QwenPaw"
+              src={`${import.meta.env.BASE_URL}newdee-hub-logo.png`}
+              alt="新小蝶"
             />
-            <h2>{isRegister ? t("login.registerTitle") : t("login.title")}</h2>
-            {!hasUsers && <p>{t("login.firstUserHint")}</p>}
+            <h2 className={styles.loginTitle}>
+              {isRegister ? t("login.registerTitle") : t("login.title")}
+            </h2>
+            {!hasUsers && (
+              <p className={styles.loginHint}>{t("login.firstUserHint")}</p>
+            )}
           </div>
         )}
 

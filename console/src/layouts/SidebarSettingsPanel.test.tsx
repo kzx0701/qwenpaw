@@ -48,7 +48,7 @@ describe("SidebarSettingsPanel", () => {
     ).toHaveFocus();
   });
 
-  it("keeps Settings as an action and displays the current version", async () => {
+  it("keeps Settings as an action and omits external resource links", async () => {
     const onClose = vi.fn();
     const onOpenSettings = vi.fn();
     renderWithProviders(
@@ -62,17 +62,10 @@ describe("SidebarSettingsPanel", () => {
       </ThemeProvider>,
     );
 
-    expect(screen.getByText("v2.2.0b3")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Settings" }));
     expect(onClose).toHaveBeenCalledOnce();
     expect(onOpenSettings).toHaveBeenCalledOnce();
-
-    await userEvent.click(
-      screen.getByRole("button", { name: /About QwenPaw/ }),
-    );
-    expect(mocks.openExternalLink).toHaveBeenCalledWith(
-      "https://qwenpaw.agentscope.io/",
-    );
+    expect(mocks.openExternalLink).not.toHaveBeenCalled();
   });
 
   it("uses cascading appearance controls without dropdowns", async () => {
@@ -205,7 +198,7 @@ describe("SidebarSettingsPanel", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it("shows the compact documentation links", () => {
+  it("hides external documentation, GitHub, and About links", () => {
     renderWithProviders(
       <ThemeProvider>
         <SidebarSettingsPanel
@@ -216,15 +209,18 @@ describe("SidebarSettingsPanel", () => {
       </ThemeProvider>,
     );
 
-    expect(screen.getByRole("button", { name: "Tutorial" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Changelog" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "FAQ" })).toBeVisible();
-    expect(
-      screen.queryByRole("button", { name: "Feature demos" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "GitHub" }),
-    ).not.toBeInTheDocument();
+    for (const label of [
+      "Tutorial",
+      "Changelog",
+      "FAQ",
+      "Feature demos",
+      "GitHub",
+      "About QwenPaw",
+    ]) {
+      expect(
+        screen.queryByRole("button", { name: new RegExp(label) }),
+      ).not.toBeInTheDocument();
+    }
   });
 
   it("shows account actions only when authentication is enabled", async () => {

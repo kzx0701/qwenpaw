@@ -67,15 +67,15 @@ export default function HubShell(props: Props) {
         </span>
         <div>
           <strong>
-            QwenPaw <b>Hub</b>
+            新小蝶 <b>Hub</b>
           </strong>
           <small>{t("hub.brand.controlPlane")}</small>
         </div>
       </div>
       <div className={styles.workspace}>
-        <span className={styles.workspaceMark}>Q</span>
+        <span className={styles.workspaceMark}>新</span>
         <span>
-          QwenPaw<small>{t("hub.overview.localIsolation")}</small>
+          新小蝶<small>{t("hub.overview.localIsolation")}</small>
         </span>
       </div>
       <nav

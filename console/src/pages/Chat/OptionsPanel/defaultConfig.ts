@@ -9,7 +9,7 @@ const defaultConfig = {
     prefix: "qwenpaw",
     leftHeader: {
       logo: "",
-      title: "Work with QwenPaw",
+      title: "与新小蝶协作",
     },
     bubbleList: {
       userMessageAnchors: {

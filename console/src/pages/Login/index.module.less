@@ -32,16 +32,18 @@
     height: 48px;
     margin-bottom: 12px;
   }
-  h2 {
-    margin: 0;
-    font-size: 20px;
-    font-weight: 600;
-  }
-  p {
-    margin: 8px 0 0;
-    color: var(--app-text-tertiary);
-    font-size: 13px;
-  }
+}
+
+.loginTitle {
+  margin: 0;
+  font-size: var(--app-font-title);
+  font-weight: 600;
+}
+
+.loginHint {
+  margin: 8px 0 0;
+  color: var(--app-text-tertiary);
+  font-size: var(--app-font-secondary);
 }
 
 .standardSubmit {
@@ -281,6 +283,7 @@
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
   color: #455570;
+  font-size: var(--app-font-secondary);
 
   &:focus-visible {
     outline: 2px solid #2f6cff;
@@ -296,7 +299,7 @@
   }
   p {
     margin: 0;
-    font-size: 13px;
+    font-size: inherit;
     line-height: 1.72;
   }
 }

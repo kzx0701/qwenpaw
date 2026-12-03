@@ -4067,8 +4067,8 @@ export default function ChatPage() {
       },
       welcome: {
         ...i18nConfig.welcome,
-        nick: extNick ?? "QwenPaw",
-        avatar: extAvatar ?? `${import.meta.env.BASE_URL}qwenpaw.png`,
+        nick: extNick ?? "新小蝶",
+        avatar: extAvatar ?? `${import.meta.env.BASE_URL}newdee-avatar.png`,
         ...(extGreeting !== undefined ? { greeting: extGreeting } : {}),
         ...(extDescription !== undefined
           ? { description: extDescription }
@@ -4084,7 +4084,12 @@ export default function ChatPage() {
             {wrappedWelcomeRender ? (
               wrappedWelcomeRender(props)
             ) : (
-              <ChatWelcome {...props} />
+              <ChatWelcome
+                {...props}
+                avatar={
+                  extAvatar ?? `${import.meta.env.BASE_URL}newdee-hub-logo.png`
+                }
+              />
             )}
           </ReadyChatWelcome>
         ),

@@ -19,7 +19,6 @@ import rehypeKatex from "rehype-katex";
 import api from "../api";
 import { ExternalMarkdownLink } from "../components/Markdown/externalLinkComponents";
 import { useDesktopUpdate } from "../contexts/DesktopUpdateContext";
-import { useTheme } from "../contexts/ThemeContext";
 import { Slot } from "../plugins/registry/Slot";
 import { isDesktopApp } from "../tauri/backendRuntime";
 import { openExternalLink } from "../utils/openExternalLink";
@@ -71,7 +70,6 @@ export default function AppBrand({
   version: versionProp,
 }: AppBrandProps) {
   const { t, i18n } = useTranslation();
-  const { isDark } = useTheme();
   const desktop = useDesktopUpdate();
   const onDesktop = isDesktopApp();
   const [loadedVersion, setLoadedVersion] = useState("");
@@ -295,13 +293,14 @@ export default function AppBrand({
       <div className={styles.appBrand} hidden={hidden}>
         <span className={styles.appBrandLogo} onClick={handleLogoClick}>
           <Slot name="header.logo" kind="replace">
-            <img
-              src={`${import.meta.env.BASE_URL}${
-                isDark ? "logo-dark.svg" : "logo-light.svg"
-              }`}
-              alt="QwenPaw"
-              className={styles.logoImg}
-            />
+            <span className={styles.brandLockup}>
+              <img
+                src={`${import.meta.env.BASE_URL}newdee-hub-logo.png`}
+                alt="新小蝶"
+                className={styles.brandMark}
+              />
+              <span className={styles.brandName}>新小蝶</span>
+            </span>
           </Slot>
         </span>
         <span className={styles.logoDivider} />

@@ -44,7 +44,7 @@ vi.mock("../components/LanguageSwitcher/index", async (importActual) => {
 import Header from "./Header";
 
 async function openMobileLanguageMenu() {
-  const trigger = screen.getByTitle("header.resources");
+  const trigger = screen.getByTitle("sidebar.quickMenu.settings");
   await userEvent.hover(trigger);
   const languageGroup = await screen.findByText("sidebar.settings.language");
   await userEvent.hover(languageGroup);

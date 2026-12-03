@@ -33,10 +33,10 @@ export function RouteDocumentTitle({
 
   useLayoutEffect(() => {
     const nextTitle = sessionName
-      ? `${sessionName} · QwenPaw`
-      : title === "QwenPaw"
+      ? `${sessionName} · 新小蝶个人版`
+      : title === "新小蝶个人版"
       ? title
-      : `${title} · QwenPaw`;
+      : `${title} · 新小蝶个人版`;
     document.title = nextTitle;
     document.dispatchEvent(
       new CustomEvent("qwenpaw:document-title-change", {

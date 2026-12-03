@@ -16,7 +16,7 @@ describe("defaultConfig static shape", () => {
     expect(defaultConfig.theme.prefix).toBe("qwenpaw");
     expect(defaultConfig.theme.leftHeader).toEqual({
       logo: "",
-      title: "Work with QwenPaw",
+      title: "与新小蝶协作",
     });
     expect(defaultConfig.theme.bubbleList.userMessageAnchors.variant).toBe(
       "navigator",
