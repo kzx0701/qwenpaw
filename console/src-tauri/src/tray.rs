@@ -84,16 +84,16 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
             approvals: approvals.clone(),
             quit: quit.clone(),
             stop_blocked:
-                "QwenPaw is still in use in other windows or apps. Close them before quitting completely."
+                "新小蝶个人版正在其他窗口或应用中运行，请先关闭后再完全退出。"
                     .into(),
         });
     }
 
-    let tooltip = if crate::hub_client::is_hub_client(&app.config()) {
-        "新小蝶 Hub"
-    } else {
-        "QwenPaw Desktop"
-    };
+    let tooltip = app
+        .config()
+        .product_name
+        .as_deref()
+        .unwrap_or("新小蝶个人版");
 
     let mut tray = TrayIconBuilder::new()
         .menu(&menu)

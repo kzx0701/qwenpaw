@@ -119,7 +119,7 @@ async fn show_linux(
     let body = body.to_owned();
     let handle = tauri::async_runtime::spawn_blocking(move || {
         Notification::new()
-            .appname("QwenPaw")
+            .appname("新小蝶个人版")
             .summary(&title)
             .body(&body)
             .action("default", &title)
@@ -238,7 +238,7 @@ impl fmt::Display for DeliveryError {
         match self {
             #[cfg(any(target_os = "macos", test))]
             Self::PermissionNotGranted => {
-                formatter.write_str("Notification permission has not been granted for QwenPaw")
+                formatter.write_str("Notification permission has not been granted for 新小蝶个人版")
             }
             Self::Transient(message) => formatter.write_str(message),
         }

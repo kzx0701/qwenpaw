@@ -101,7 +101,7 @@ pub(crate) fn setup(app: &tauri::AppHandle) -> Result<(), String> {
         .config()
         .product_name
         .as_deref()
-        .unwrap_or("QwenPaw Desktop");
+        .unwrap_or("新小蝶个人版");
     let executable = std::env::current_exe().map_err(|error| error.to_string())?;
     let clsid = format!("{{{ACTIVATOR_CLSID:?}}}");
     let root = RegKey::predef(HKEY_CURRENT_USER);

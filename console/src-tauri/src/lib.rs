@@ -47,7 +47,7 @@ pub fn run() {
             .config()
             .product_name
             .as_deref()
-            .unwrap_or("QwenPaw Desktop"),
+            .unwrap_or("新小蝶个人版"),
         env!("CARGO_PKG_VERSION"),
     ) {
         startup_diagnostics::report_fatal("Prepare macOS development bundle", &error);

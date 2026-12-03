@@ -271,8 +271,8 @@ fn show_waiting_notice(state: &NoticeState) -> Result<(), String> {
         return Ok(());
     }
     let wide = |text: &str| text.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
-    let title = wide("QwenPaw Desktop - Updating");
-    let instruction = wide("QwenPaw is updating. Please wait.");
+    let title = wide("新小蝶个人版 - 正在更新");
+    let instruction = wide("新小蝶个人版正在更新，请稍候。");
     let content = wide("It will open automatically when the update finishes.\n\nClosing this message does not cancel the update.");
     let button_text = wide("Close message");
     let button = TASKDIALOG_BUTTON {

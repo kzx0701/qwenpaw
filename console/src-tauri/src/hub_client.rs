@@ -599,9 +599,9 @@ fn normalize_base_url(raw: &str) -> Option<String> {
 pub fn is_hub_client(config: &tauri::Config) -> bool {
     // 两个判据取并集，覆盖两种运行形态：
     //   裸二进制（cargo run / CI）→ 拿不到 bundle identifier，但配置里 windows 为空
-    //   打包后的 .app           → identifier 为 io.newdee.*，但配置可能被主配置合并
+    //   打包后的 .app           → identifier 为 io.newdee.qwenpaw.hubclient，避免误匹配个人版 io.newdee.qwenpaw.desktop
     // 任一条成立即视为 Hub 客户端，避免误走桌面分支去启动不存在的 Python 后端。
-    config.app.windows.is_empty() || config.identifier.starts_with("io.newdee")
+    config.app.windows.is_empty() || config.identifier == "io.newdee.qwenpaw.hubclient"
 }
 
 /// Hub 模式启动：程序化创建主窗口，并挂上 token 桥接脚本。

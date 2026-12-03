@@ -10,8 +10,8 @@
 | console/package.json | 新增 Hub 客户端构建与打包脚本（`build:tauri-hub`、`bundle:tauri-hub*`） | `[NEWDEE]` | 寇子轩 | 2026-12-02 |
 | console/src-tauri/build.rs | 监听 `../dist-tauri-hub` 目录变更触发重编 | `[NEWDEE]` | 寇子轩 | 2026-12-02 |
 | console/src-tauri/capabilities/default.json | 增加 `hub-client` 权限集 | `[NEWDEE]` | 寇子轩 | 2026-12-02 |
-| console/src-tauri/src/lib.rs | 引入 `hub_client` 模块，Hub 模式跳过 `tauri_plugin_updater` 与本地后端 | `[NEWDEE]` | 寇子轩 | 2026-12-02 |
-| console/src-tauri/src/tray.rs | 按 `is_hub_client` 区分托盘提示文案（新小蝶 Hub / QwenPaw Desktop） | `[NEWDEE]` | 寇子轩 | 2026-12-02 |
+| console/src-tauri/src/lib.rs | 引入 `hub_client` 模块，Hub 模式跳过 updater 与本地后端；个人版默认名改为“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/src/tray.rs | 托盘 tooltip 动态读取配置 `product_name`，默认及退出拦截文案改为“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | console/src/locales/en.json | 增加 Hub 登录页品牌英文文案（`login.hubBrand` / `login.hubSignIn`） | `[NEWDEE]` | 寇子轩 | 2026-12-02 |
 | console/src/locales/zh.json | 增加 Hub 登录页品牌中文文案（`login.hubBrand` / `login.hubSignIn`） | `[NEWDEE]` | 寇子轩 | 2026-12-02 |
 | console/src/pages/Login/index.tsx | 改造 Hub 模式品牌登录页与语言切换/条款交互（保留标准登录路径） | `[NEWDEE]` | 寇子轩 | 2026-12-02 |
@@ -19,3 +19,15 @@
 | console/src/pages/Login/index.test.tsx | 同步更新 Hub 登录页单元测试断言 | `[NEWDEE]` | 寇子轩 | 2026-12-02 |
 | console/src/tauri/BackendLoadingPage.module.less | 调整 `.card`/`.logo` 居中布局 | `[NEWDEE]` | 寇子轩 | 2026-12-02 |
 | scripts/pack-tauri/finalize_tauri_bootstrap.mjs | 支持 `--dist` 参数区分 `dist-tauri` 与 `dist-tauri-hub` | `[NEWDEE]` | 寇子轩 | 2026-12-02 |
+| console/src-tauri/tauri.conf.json | 个人版 `productName`/窗口标题改为“新小蝶个人版”、`identifier` 改为 `io.newdee.qwenpaw.desktop`、图标与 NSIS 图标指向 `assets/newdee/` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/src/macos_dev_bundle.rs | 调试 `.app` 图标指向 `scripts/pack/assets/newdee/icon.icns` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/src/notification_delivery.rs | 桌面通知应用名与权限报错文案改为“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/src/notification_delivery/windows.rs | Windows Toast `DisplayName` 兜底改为“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/src/startup_diagnostics.rs | 原生启动报错、更新提示弹窗标题与日志头改为“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/src/updates/coordination.rs | 更新协调提示与阻塞文案改为“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/src/updates/windows.rs | Windows 更新等待对话框标题与文案改为“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/src/backend.rs | 停止服务阻塞错误提示改为“新小蝶” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/src/backend/runtime.rs | 后台版本冲突及占用提示改为“新小蝶” / “新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/nsis-languages/SimpChinese.nsh | 安装器中文提示引用 `${PRODUCTNAME}` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src-tauri/nsis-languages/English.nsh | 安装器英文提示引用 `${PRODUCTNAME}` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/tauri.html | 桌面端入口页 `<title>` 改为“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |

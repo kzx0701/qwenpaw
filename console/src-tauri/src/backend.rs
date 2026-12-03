@@ -20,7 +20,7 @@ mod status;
 use status::{Phase, Snapshot, Status};
 
 pub(crate) const OTHER_CLIENTS_ERROR: &str =
-    "Other clients are still using QwenPaw. Close them before stopping the service.";
+    "仍有其他客户端正在使用新小蝶，请先关闭后再停止服务。";
 
 #[derive(Default)]
 pub(crate) struct BackendState {

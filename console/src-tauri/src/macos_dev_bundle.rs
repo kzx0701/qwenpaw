@@ -95,8 +95,8 @@ pub(crate) fn relaunch_if_needed(
     fs::rename(&temporary, &binary).map_err(|error| error.to_string())?;
     let plist = info_plist(identifier, name, &file_name.to_string_lossy(), version);
     fs::write(contents.join("Info.plist"), plist).map_err(|error| error.to_string())?;
-    let icon =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../scripts/pack/assets/icon.icns");
+    let icon = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../scripts/pack/assets/newdee/icon.icns");
     if icon.is_file() {
         fs::copy(icon, resources.join("icon.icns")).map_err(|error| error.to_string())?;
     }

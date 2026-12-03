@@ -281,15 +281,13 @@ pub(super) async fn connect(
                             match ordering {
                                 std::cmp::Ordering::Greater => {
                                     return Err(format!(
-                                        "A newer QwenPaw backend ({version}) is already running. \
-                                         This desktop is {current}. Open or install the newer desktop version."
+                                        "已有更高版本的新小蝶后台 ({version}) 正在运行，当前客户端为 {current}，请打开或安装新版客户端。"
                                     ));
                                 }
                                 std::cmp::Ordering::Less => {
                                     if launched {
                                         return Err(format!(
-                                            "The bundled backend ({version}) does not match this desktop ({current}). \
-                                             Reinstall QwenPaw and retry."
+                                            "内置后台 ({version}) 与当前客户端 ({current}) 不匹配，请重新安装新小蝶个人版后再试。"
                                         ));
                                     }
                                     log::info!(
@@ -314,7 +312,7 @@ pub(super) async fn connect(
                 }
             } else if !launched {
                 return Err(
-                    "Cannot read the running backend version. Quit the old QwenPaw service and retry."
+                    "无法读取当前运行中的后台版本，请退出旧版新小蝶服务后重试。"
                         .into(),
                 );
             }
@@ -458,7 +456,7 @@ impl Runtime {
             .any(|c| c.client != "desktop" || c.installation != installation)
         {
             return Err(
-                "QwenPaw is connected to another app. Disconnect it before updating.".into(),
+                "新小蝶后台正被其他应用占用，请先断开后再执行更新。".into(),
             );
         }
         Ok(())
