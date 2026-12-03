@@ -15,7 +15,7 @@ pub(super) fn begin_update(app: &AppHandle) -> Result<InFlightGuard, String> {
     let lease = super::coordination::open_lock(&directory.join("update.lock"))?;
     lease
         .try_lock_exclusive()
-        .map_err(|_| "Another QwenPaw window is already updating. Please wait.".to_string())?;
+        .map_err(|_| "Another 新小蝶个人版 window is already updating. Please wait.".to_string())?;
     super::coordination::check_installers(&directory)?;
     Ok(InFlightGuard { _lease: lease })
 }
