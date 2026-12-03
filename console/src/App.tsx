@@ -87,7 +87,7 @@ export function getAppThemeToken(
     colorPrimary:
       userTheme.dark?.accent && isDark
         ? userTheme.dark.accent
-        : userTheme.accent ?? (isDark ? "#FF9D4D" : "#FF7F16"),
+        : userTheme.accent ?? (isDark ? "#5b8cff" : "#2f6cff"),
     borderRadius: 10,
     borderRadiusLG: 16,
     fontFamily:

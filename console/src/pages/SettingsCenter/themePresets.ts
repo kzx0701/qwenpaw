@@ -8,6 +8,20 @@ export interface ThemePreset {
 
 export const THEME_PRESETS: readonly ThemePreset[] = [
   {
+    id: "newdee",
+    name: "新小蝶蓝",
+    theme: {
+      accent: "#2f6cff",
+      accent_hover: "#1f56d9",
+      accent_bg: "rgba(47, 108, 255, 0.1)",
+      dark: {
+        accent: "#5b8cff",
+        accent_bg: "rgba(91, 140, 255, 0.16)",
+        surface: "#1f1f1f",
+      },
+    },
+  },
+  {
     id: "qwenpaw",
     name: "QwenPaw",
     theme: {

@@ -50,7 +50,8 @@ function getInitialMode(): ThemeMode {
   } catch {
     // ignore storage errors
   }
-  return "system";
+  // [NEWDEE] 默认浅色主题，替代随系统深色切换。
+  return "light";
 }
 
 function resolveIsDark(mode: ThemeMode): boolean {

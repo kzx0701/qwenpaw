@@ -49,8 +49,8 @@ export default function BackendLoadingPage({
     <div className={styles.page}>
       <div className={styles.card}>
         <img
-          src={`${import.meta.env.BASE_URL}qwenpaw.png`}
-          alt="QwenPaw"
+          src={`${import.meta.env.BASE_URL}newdee-hub-logo.png`}
+          alt="新小蝶"
           className={styles.logo}
         />
 

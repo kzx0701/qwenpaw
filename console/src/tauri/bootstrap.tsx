@@ -1,4 +1,17 @@
 import { createRoot } from "react-dom/client";
+
+// [NEWDEE] 桌面个人版首次启动默认浅色外观与简体中文，用户手动切换后不再覆盖。
+try {
+  if (!localStorage.getItem("qwenpaw-theme")) {
+    localStorage.setItem("qwenpaw-theme", "light");
+  }
+  if (!localStorage.getItem("language")) {
+    localStorage.setItem("language", "zh");
+  }
+} catch {
+  // ignore storage errors
+}
+
 import "../i18n";
 import "../styles/tokens.css";
 import DesktopClient from "./DesktopClient";

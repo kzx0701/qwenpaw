@@ -66,8 +66,7 @@ const localeBackend: BackendModule = {
   },
 };
 
-const initialLanguage =
-  localStorage.getItem("language") || navigator.language || "en";
+const initialLanguage = localStorage.getItem("language") || "zh";
 const localeCodes = Object.keys(localeLoaders) as SupportedLanguage[];
 // nonExplicitSupportedLngs reduces a region-qualified code to its language
 // part before matching supportedLngs, so "pt-BR" is looked up as "pt" and
