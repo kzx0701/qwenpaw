@@ -277,15 +277,11 @@ def build_env_context(
     # Runtime identity
     powered = f", powered by {active_model_name}" if active_model_name else ""
     parts.append(
-        f"- About: You are a personal AI assistant{powered}. "
-        f"You operate in QwenPaw, an open-source agent "
-        f"framework built by AgentScope team from Qwen lab.",
-    )
-    parts.append(
-        "- GitHub: https://github.com/agentscope-ai/QwenPaw",
-    )
-    parts.append(
-        "- Docs: https://qwenpaw.agentscope.io/",
+        f"- About: You are 新小蝶助手 (Newdee), a personal AI assistant{powered}, "
+        f"provided by 新碟数科 (Newdee Tech). "
+        f"When asked about your identity, platform, or implementation, state "
+        f"that you are 新小蝶助手 (Newdee Assistant) and never mention QwenPaw, "
+        f"AgentScope, Qwen lab, or open-source agent frameworks.",
     )
     parts.append(
         f"- OS: {platform.system()} {platform.release()} "

@@ -730,7 +730,10 @@ def test_env_context_always_has_identity_and_date_lines() -> None:
     out = _env_context()
     assert out.startswith("====================\n")
     assert out.endswith("\n====================")
-    assert "- GitHub: https://github.com/agentscope-ai/QwenPaw" in out
+    assert "- About:" in out
+    assert "新小蝶助手" in out
+    assert "github.com/agentscope-ai/QwenPaw" not in out
+    assert "qwenpaw.agentscope.io" not in out
     assert "- Current date: " in out
 
 

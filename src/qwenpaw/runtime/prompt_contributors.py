@@ -282,7 +282,7 @@ project directory** — `read_file("src/main.py")` and a bare `pytest`
 both act on it, so you do not need to pass absolute paths or an
 explicit `cwd` for ordinary work there.{extra_dirs_guidance}
 
-The agent workspace holds internal QwenPaw state (config, memory,
+The agent workspace holds internal platform state (config, memory,
 sessions, skills). Do not read or write there unless the user asks.
 """
 
@@ -361,7 +361,7 @@ class DirectoryContextContributor(SyncPromptContributor):
                 "### Directories\n\n"
                 f"Working directory: {project_dir}\n\n"
                 "Relative file paths and shell commands resolve from "
-                "here. This directory also holds internal QwenPaw state "
+                "here. This directory also holds internal platform state "
                 "(config, memory, sessions, skills); leave those files "
                 "alone unless the user asks about them.\n"
             )
