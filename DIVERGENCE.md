@@ -30,4 +30,15 @@
 | console/src-tauri/src/backend/runtime.rs | 后台版本冲突及占用提示改为“新小蝶” / “新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | console/src-tauri/nsis-languages/SimpChinese.nsh | 安装器中文提示引用 `${PRODUCTNAME}` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | console/src-tauri/nsis-languages/English.nsh | 安装器英文提示引用 `${PRODUCTNAME}` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
-| console/tauri.html | 桌面端入口页 `<title>` 改为“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/tauri.html | 桌面端入口页 `<title>` 及首帧加载骨架改为“新小蝶个人版”蓝白风格 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/index.html | Web 控制台 `<title>`、favicon 与首帧加载骨架改为“新小蝶个人版”蓝白风格 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/tauri/DesktopClient.tsx | 桌面端启动等待页替换为 `newdee-hub-logo.png` 与“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/tauri/DesktopClient.module.less | 启动等待页浅色渐变改为新小蝶蓝白背景与蓝色焦点环 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/tauri/BackendLoadingPage.tsx | 加载页兜底 Logo 与 `alt` 替换为 `newdee-hub-logo.png` / “新小蝶” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/tauri/bootstrap.tsx | 桌面端首次启动锁定默认浅色（`light`）与默认中文（`zh`） | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/contexts/ThemeContext.tsx | 默认主题模式由 `system` 改为 `light` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/i18n.ts | 无缓存时默认初始化语言改为 `zh` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/styles/tokens.css | 主品牌强调色由官方橙 `#ff7f16` 切换为新小蝶蓝 `#2f6cff` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/App.tsx | `getAppThemeToken` 默认 `colorPrimary` 切换为 `#2f6cff`（深色 `#5b8cff`） | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/pages/Chat/OptionsPanel/defaultConfig.ts | 聊天默认主题主色改为 `#2f6cff` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/pages/SettingsCenter/themePresets.ts | 新增并置顶“新小蝶蓝”作为默认主题预设 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
