@@ -38,6 +38,7 @@ export default function LoginPage() {
   const [isRegister, setIsRegister] = useState(false);
   const [hasUsers, setHasUsers] = useState(true);
   const [registrationEnabled, setRegistrationEnabled] = useState(false);
+  const [invitationEnabled, setInvitationEnabled] = useState(false);
   const [isHub, setIsHub] = useState<boolean | null>(null);
   const [disclaimerAccepted, setDisclaimerAccepted] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
@@ -46,6 +47,7 @@ export default function LoginPage() {
   const [pendingCredentials, setPendingCredentials] = useState<{
     username: string;
     password: string;
+    invite_code?: string;
   } | null>(null);
   const { message } = useAppMessage();
   const rawRedirect = searchParams.get("redirect") || "/chat";
@@ -77,6 +79,7 @@ export default function LoginPage() {
         setHasUsers(res.has_users);
         setRegistrationEnabled(Boolean(res.registration_enabled));
         setIsHub(res.mode === "hub");
+        setInvitationEnabled(res.registration_mode === "invite");
         if (!res.has_users) {
           setIsRegister(true);
         }
@@ -87,11 +90,16 @@ export default function LoginPage() {
   const submitCredentials = async (values: {
     username: string;
     password: string;
+    invite_code?: string;
   }) => {
     setLoading(true);
     try {
       if (isRegister) {
-        const res = await authApi.register(values.username, values.password);
+        const res = await authApi.register(
+          values.username,
+          values.password,
+          values.invite_code,
+        );
         if (res.token) {
           setAuthToken(res.token);
           message.success(t("login.registerSuccess"));
@@ -124,7 +132,11 @@ export default function LoginPage() {
     }
   };
 
-  const onFinish = async (values: { username: string; password: string }) => {
+  const onFinish = async (values: {
+    username: string;
+    password: string;
+    invite_code?: string;
+  }) => {
     if (isHub && !disclaimerAccepted) {
       setPendingCredentials(values);
       openTerms();
@@ -204,7 +216,9 @@ export default function LoginPage() {
         ) : (
           <div className={styles.standardHeader}>
             <img
-              src={isDark ? "/logo-dark.svg" : "/logo-light.svg"}
+              src={`${import.meta.env.BASE_URL}${
+                isDark ? "logo-dark.svg" : "logo-light.svg"
+              }`}
               alt="QwenPaw"
             />
             <h2>{isRegister ? t("login.registerTitle") : t("login.title")}</h2>
@@ -266,6 +280,15 @@ export default function LoginPage() {
             />
           </Form.Item>
 
+          {isRegister && hasUsers && invitationEnabled && (
+            <Form.Item name="invite_code" rules={[{ required: true }]}>
+              <Input
+                autoComplete="off"
+                maxLength={128}
+                placeholder={t("login.invitationCode")}
+              />
+            </Form.Item>
+          )}
           {isHub && (
             <div className={styles.consent}>
               <Checkbox
@@ -295,7 +318,7 @@ export default function LoginPage() {
               block
               className={isHub ? styles.hubSubmit : styles.standardSubmit}
             >
-              {isRegister ? t("login.register") : t("login.submit")}
+              {t(isRegister ? "login.register" : "login.submit")}
             </Button>
           </Form.Item>
         </Form>
