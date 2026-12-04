@@ -42,14 +42,16 @@
 | console/src-tauri/nsis-languages/Russian.nsh | 安装器俄语文案中的 QwenPaw / qwenpaw 替换为 `${PRODUCTNAME}` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | console/tauri.html | 桌面端入口页 `<title>` 及首帧加载骨架改为“新小蝶个人版”蓝白风格，样式外链至 `src/tauri/boot.css` 以避免触发 Tauri CSP nonce 导致 `'unsafe-inline'` 失效 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | console/index.html | Web 控制台 `<title>`、favicon 与首帧加载骨架改为“新小蝶个人版”蓝白风格 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/vite.config.ts | 桌面端开发服务器对 `node_modules` 下真实存在的 `.svg?import` 预置 `safeModulePaths` 放行并将 `/node_modules/.vite/deps/` 设为 `no-cache`，防止 WKWebView 抢跑或复用旧依赖缓存导致 SVG 返回 `image/svg+xml` | `[NEWDEE]` | 寇子轩 | 2026-12-04 |
 | console/src/tauri/DesktopClient.tsx | 桌面端启动等待页替换为 `newdee-hub-logo.png` 与“新小蝶个人版” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
-| console/src/tauri/DesktopClient.module.less | 启动等待页浅色渐变改为新小蝶蓝白背景与蓝色焦点环 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/tauri/DesktopClient.module.less | 启动等待页浅色渐变改为新小蝶蓝白背景与蓝色焦点环，`.shell` 增加 `display: flow-root` 防止过渡帧外边距塌陷 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | console/src/tauri/BackendLoadingPage.tsx | 加载页兜底 Logo 与 `alt` 替换为 `newdee-hub-logo.png` / “新小蝶” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | console/src/tauri/bootstrap.tsx | 桌面端首次启动锁定默认浅色（`light`）与默认中文（`zh`） | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | console/src/contexts/ThemeContext.tsx | 默认主题模式由 `system` 改为 `light` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | console/src/i18n.ts | 无缓存且非单测环境时默认初始化语言改为 `zh` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | console/src/styles/tokens.css | 主品牌强调色由官方橙 `#ff7f16` 切换为新小蝶蓝 `#2f6cff` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
-| console/src/App.tsx | `getAppThemeToken` 默认 `colorPrimary` 切换为 `#2f6cff`（深色 `#5b8cff`） | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/App.tsx | `getAppThemeToken` 默认 `colorPrimary` 切换为 `#2f6cff`（深色 `#5b8cff`）并显式设置 `colorTextLightSolid: "#ffffff"` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| console/src/styles/workspace.css | 补全非禁用实心主按钮的 `--qwenpaw-color-text-on-primary` 与白色文字前景色，避免主按钮退化为黑色文字 | `[NEWDEE]` | 寇子轩 | 2026-12-04 |
 | console/src/pages/Chat/OptionsPanel/defaultConfig.ts | 聊天默认主题主色改为 `#2f6cff`，`leftHeader.title` 改为“与新小蝶协作” | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | console/src/pages/SettingsCenter/themePresets.ts | 新增并置顶“新小蝶蓝”作为默认主题预设 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | console/src/layouts/AppBrand.tsx | 侧栏品牌标识替换为 `newdee-hub-logo.png` 与“新小蝶”字样，更新角标改用 `#2f6cff`，并停用浏览器端对官方 PyPI 与 FAQ 的更新请求 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
