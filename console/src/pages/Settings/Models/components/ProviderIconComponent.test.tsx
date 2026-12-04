@@ -37,4 +37,12 @@ describe("ProviderIcon", () => {
     expect(image).toHaveAttribute("loading", "lazy");
     expect(image).toHaveAttribute("decoding", "async");
   });
+
+  it("renders the Newdee logo without cropping for qwenpaw-local", () => {
+    render(<ProviderIcon providerId="qwenpaw-local" size={36} />);
+
+    const image = screen.getByRole("img", { name: "qwenpaw-local" });
+    expect(image).toHaveAttribute("src", "/newdee-hub-logo.png");
+    expect(getComputedStyle(image).objectFit).toBe("contain");
+  });
 });

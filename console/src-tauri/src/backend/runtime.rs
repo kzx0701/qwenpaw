@@ -287,7 +287,7 @@ pub(super) async fn connect(
                                 std::cmp::Ordering::Less => {
                                     if launched {
                                         return Err(format!(
-                                            "内置后台 ({version}) 与当前客户端 ({current}) 不匹配，请重新安装新小蝶个人版后再试。"
+                                            "内置后台 ({version}) 与当前客户端 ({current}) 不匹配，请重新安装新小蝶桌面端后再试。"
                                         ));
                                     }
                                     log::info!(

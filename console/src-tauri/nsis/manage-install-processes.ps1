@@ -157,6 +157,7 @@ function Test-IsQwenPawInstall {
 
     $evidence = 0
     foreach ($path in @(
+        (Join-Path $Root "newdee-desktop.exe"),
         (Join-Path $Root "qwenpaw-desktop.exe"),
         (Join-Path $Root "binaries\qwenpaw-backend\qwenpaw-backend.exe"),
         (Join-Path $Root "binaries\python-runtime\python\python.exe")
@@ -210,7 +211,8 @@ function Test-IsAutomaticProcess {
     )
 
     $relative = $Process.ExecutablePath.Substring($Root.Length).TrimStart("\")
-    if ($relative -ieq "qwenpaw-desktop.exe" -or
+    if ($relative -ieq "newdee-desktop.exe" -or
+        $relative -ieq "qwenpaw-desktop.exe" -or
         $relative -ieq "binaries\qwenpaw-backend\qwenpaw-backend.exe" -or
         $relative -ieq "binaries\qwenpaw-backend\qwenpaw.exe" -or
         $relative -ieq "binaries\qwenpaw-backend\qwenpaw.exe.qwenpaw-maintenance") {

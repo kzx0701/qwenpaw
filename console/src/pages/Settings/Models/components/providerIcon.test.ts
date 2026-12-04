@@ -25,6 +25,10 @@ describe("providerIcon", () => {
     expect(providerIcon("")).toBe(FALLBACK);
   });
 
+  it("returns the local Newdee logo path for qwenpaw-local", () => {
+    expect(providerIcon("qwenpaw-local")).toBe("/newdee-hub-logo.png");
+  });
+
   it("always returns a non-empty https url for every supported provider", () => {
     const known = [
       "modelscope",
@@ -42,7 +46,6 @@ describe("providerIcon", () => {
       "lmstudio",
       "siliconflow-cn",
       "siliconflow-intl",
-      "qwenpaw-local",
       "zhipu-cn",
       "zhipu-intl",
       "zhipu-cn-codingplan",

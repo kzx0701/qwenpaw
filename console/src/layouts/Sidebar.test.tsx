@@ -162,4 +162,10 @@ describe("Sidebar navigation — A#84552933 应用导航入口", () => {
     expect(ids).toContain("core.inbox");
     expect(ids).toContain("core.marketplace");
   });
+
+  it("hides the community entry from builtin settings navigation", () => {
+    expect(
+      BUILTIN_MENU.find((item) => item.id === "core.community"),
+    ).toBeUndefined();
+  });
 });

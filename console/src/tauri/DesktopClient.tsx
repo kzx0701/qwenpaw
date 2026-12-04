@@ -78,7 +78,7 @@ function LoadingAvatar({ active }: { active: boolean }) {
       <img
         ref={image}
         src={`${import.meta.env.BASE_URL}newdee-hub-logo.png`}
-        alt="新小蝶个人版"
+        alt="新小蝶桌面端"
         width={88}
         height={88}
       />
@@ -189,7 +189,7 @@ function DesktopContent({
   const connection = (
     <section className={styles.connection} aria-live="polite">
       <LoadingAvatar active={!failed} />
-      <h1>新小蝶个人版</h1>
+      <h1>新小蝶桌面端</h1>
       <p className={styles.hint}>{status}</p>
       {(host.error || error) && (
         <details>
@@ -214,7 +214,7 @@ function DesktopContent({
     return (
       <main className={styles.shell} data-desktop-client="ready">
         <header>
-          <span>新小蝶个人版</span>
+          <span>新小蝶桌面端</span>
           <nav aria-label={t("desktop.host.controls")}>{controls}</nav>
         </header>
         {connection}
@@ -229,7 +229,7 @@ function DesktopContent({
         fallback={(reason) => (
           <main className={styles.shell}>
             <header>
-              <span>新小蝶个人版</span>
+              <span>新小蝶桌面端</span>
               {controls}
             </header>
             <section className={styles.connection} role="alert">

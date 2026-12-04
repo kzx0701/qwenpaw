@@ -98,6 +98,11 @@ describe("MarketplacePage", () => {
     expect(screen.getByText("apps-content")).toBeInTheDocument();
   });
 
+  it("falls back to apps when tab=community is requested", () => {
+    renderMarketplace("/market?tab=community");
+    expect(screen.getByText("apps-content")).toBeInTheDocument();
+  });
+
   it("shows plugins from the shared market route", () => {
     renderMarketplace("/market?tab=plugins");
     expect(screen.getByText("plugins-content")).toBeInTheDocument();

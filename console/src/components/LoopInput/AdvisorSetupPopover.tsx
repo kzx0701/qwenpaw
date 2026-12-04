@@ -10,6 +10,7 @@ import {
   type Slot,
 } from "../../api/modules/advisorMode";
 import { useEligibleProviders } from "../../pages/Chat/ModelSelector/useEligibleProviders";
+import { getProviderDisplayName } from "../../pages/Settings/Models/utils";
 import { useAdvisorMode } from "../../stores/advisorModeStore";
 import { useSyncAdvisorMode } from "../../stores/useSyncAdvisorMode";
 import styles from "./index.module.less";
@@ -49,11 +50,13 @@ export function AdvisorSetupPopover({
       (providers ?? []).flatMap((provider) =>
         provider.models.map((model) => ({
           value: slotKey({ provider_id: provider.id, model: model.id }),
-          label: `${provider.name} / ${model.name || model.id}`,
+          label: `${getProviderDisplayName(provider, t)} / ${
+            model.name || model.id
+          }`,
           slot: { provider_id: provider.id, model: model.id },
         })),
       ),
-    [providers],
+    [providers, t],
   );
   const slotByKey = useMemo(
     () => new Map(options.map((option) => [option.value, option.slot])),

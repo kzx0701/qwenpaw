@@ -3,6 +3,7 @@ import type { ProviderInfo } from "@/api/types/provider";
 import {
   countConfiguredProviders,
   getIsConfigured,
+  getProviderDisplayName,
   groupProviders,
 } from "./utils";
 
@@ -166,5 +167,25 @@ describe("groupProviders", () => {
     ]);
     expect(result.grouped).toEqual([]);
     expect(result.ungrouped.map((p) => p.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("getProviderDisplayName", () => {
+  it("maps qwenpaw-local to the Newdee Local display name", () => {
+    const localProvider = provider({
+      id: "qwenpaw-local",
+      name: "QwenPaw Local",
+    });
+    expect(getProviderDisplayName(localProvider)).toBe("Newdee Local");
+    expect(
+      getProviderDisplayName(localProvider, ((key: string) =>
+        key === "models.localProviderName" ? "新小蝶 Local" : key) as never),
+    ).toBe("新小蝶 Local");
+  });
+
+  it("keeps other provider names unchanged", () => {
+    expect(
+      getProviderDisplayName(provider({ id: "ollama", name: "Ollama" })),
+    ).toBe("Ollama");
   });
 });

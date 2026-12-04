@@ -20,7 +20,6 @@ import {
   Download,
   Gauge,
   Globe,
-  MessagesSquare,
   HeartPulse,
   Mic,
   Plug,
@@ -114,6 +113,8 @@ interface SettingsGroupDefinition {
   fallback: string;
   pages: SettingsPageDefinition[];
 }
+
+const HIDDEN_SETTINGS_ROUTE_IDS = new Set(["core.community"]);
 
 const SETTINGS_GROUPS: SettingsGroupDefinition[] = [
   {
@@ -270,15 +271,6 @@ const SETTINGS_GROUPS: SettingsGroupDefinition[] = [
         descriptionFallback: "Runtime variables and secrets",
         routeId: "core.environments",
         Icon: Globe,
-      },
-      {
-        key: "community",
-        labelKey: "community.title",
-        fallback: "Community",
-        descriptionKey: "community.settingsDescription",
-        descriptionFallback: "Community account and inbox sync",
-        routeId: "core.community",
-        Icon: MessagesSquare,
       },
       {
         key: "security",
@@ -478,7 +470,14 @@ export default function SettingsCenter({
     const extensionPages = flattenMenu(rawSettingsMenu, routes, 16).flatMap(
       (entry): SettingsPageDefinition[] => {
         const item = findMenuItem(rawSettingsMenu, entry.key);
-        if (item?.route && representedRoutes.has(item.route)) return [];
+        if (
+          HIDDEN_SETTINGS_ROUTE_IDS.has(entry.key) ||
+          (item?.route &&
+            (representedRoutes.has(item.route) ||
+              HIDDEN_SETTINGS_ROUTE_IDS.has(item.route)))
+        ) {
+          return [];
+        }
         if (!entry.path && !entry.href) return [];
         return [
           {
@@ -503,6 +502,7 @@ export default function SettingsCenter({
       if (
         !route ||
         representedRoutes.has(item.routeId) ||
+        HIDDEN_SETTINGS_ROUTE_IDS.has(item.routeId) ||
         extensionRouteIds.has(item.routeId)
       )
         continue;

@@ -1145,4 +1145,36 @@ describe("SettingsCenter", () => {
       "example.settings.menu",
     );
   });
+
+  it("hides the community settings entry from navigation", () => {
+    registry.routes = [
+      {
+        id: "core.community",
+        path: "/community-settings",
+        Component: () => <div>Community page</div>,
+      },
+      {
+        id: "core.security",
+        path: "/security",
+        Component: () => <div>Security page</div>,
+      },
+    ];
+    registry.settingsMenu = [
+      {
+        id: "core.community",
+        location: "primary.settings",
+        label: "Community",
+        route: "core.community",
+      },
+    ];
+
+    renderWithProviders(<SettingsCenter />, {
+      initialEntries: ["/settings/general"],
+    });
+
+    expect(
+      screen.queryByRole("button", { name: /Community/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Security" })).toBeVisible();
+  });
 });

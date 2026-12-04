@@ -149,7 +149,7 @@ impl Diagnostics {
             interactive,
             started: Instant::now(),
             header: format!(
-                "新小蝶个人版 startup diagnostics\ncargo_version={} pid={} mode={} os={} started_unix_ms={}\n",
+                "新小蝶桌面端 startup diagnostics\ncargo_version={} pid={} mode={} os={} started_unix_ms={}\n",
                 env!("CARGO_PKG_VERSION"),
                 std::process::id(),
                 mode.name(),
@@ -206,8 +206,8 @@ impl Diagnostics {
     fn show_update_with(&self, mut display: impl FnMut(&str)) {
         // Updating is normal, not a fatal error. Do not capture a failure stack
         // or use the fatal-report deduplication flag for this information box.
-        let message = "新小蝶个人版 is preparing an update. Please complete or cancel the update \
-                       in the existing 新小蝶个人版 window, then try opening it again.";
+        let message = "新小蝶桌面端 is preparing an update. Please complete or cancel the update \
+                       in the existing 新小蝶桌面端 window, then try opening it again.";
         self.record("Update in progress", message);
         if self.mode == Mode::Desktop
             && self.interactive
@@ -249,7 +249,7 @@ impl Diagnostics {
             ),
         };
         let message = format!(
-            "新小蝶个人版 could not start.\n\nStage: {stage}\n\nReason:\n{}\n\n{location}",
+            "新小蝶桌面端 could not start.\n\nStage: {stage}\n\nReason:\n{}\n\n{location}",
             shorten(error, 1200),
         );
         // Do not hold the log mutex while the dialog waits for the user, and never
@@ -403,7 +403,7 @@ fn sync_log(file: &mut File) -> io::Result<()> {
 fn stderr_message(message: &str) {
     // stderr itself may be closed or failing; never panic and mask the original failure.
     let text = bounded_bytes(message, 4096);
-    let _ = writeln!(io::stderr().lock(), "[新小蝶个人版] {text}");
+    let _ = writeln!(io::stderr().lock(), "[新小蝶桌面端] {text}");
 }
 
 fn timestamp() -> u128 {
@@ -532,14 +532,14 @@ fn desktop_session_available() -> bool {
     }
 }
 
-const DIALOG_TITLE: &str = "新小蝶个人版 - Startup failed";
+const DIALOG_TITLE: &str = "新小蝶桌面端 - Startup failed";
 
 fn show_dialog(message: &str) {
     show_native_dialog(message, DIALOG_TITLE, true);
 }
 
 fn show_update_dialog(message: &str) {
-    show_native_dialog(message, "新小蝶个人版 - Updating", false);
+    show_native_dialog(message, "新小蝶桌面端 - Updating", false);
 }
 
 #[cfg(windows)]

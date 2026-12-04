@@ -394,7 +394,7 @@
       "title": "发现新版本 v{{version}}",
       "viewReleases": "查看 Releases",
       "installDesktopUpdate": "现在更新",
-      "desktopInstallHint": "新小蝶个人版 {{version}} 已准备好安装，更新后应用将自动重启。",
+      "desktopInstallHint": "新小蝶桌面端 {{version}} 已准备好安装，更新后应用将自动重启。",
       "checking": "检查更新中…",
       "checkingHint": "正在确认最新版本",
       "downloading": "正在下载更新",
@@ -411,7 +411,7 @@
       "errors": {
         "network": "连接不上更新服务器，请检查网络后重试。",
         "signature": "更新文件签名校验失败，请重新尝试下载。",
-        "appLocation": "新小蝶 正在从 macOS 只读位置运行。请先将 新小蝶个人版.app 移动到“应用程序”文件夹，从那里启动后再重试更新。",
+        "appLocation": "新小蝶 正在从 macOS 只读位置运行。请先将 新小蝶桌面端.app 移动到“应用程序”文件夹，从那里启动后再重试更新。",
         "other": "更新失败。"
       },
       "updateLater": "后台下载",
@@ -2715,6 +2715,7 @@
     "discovered": "可用模型：",
     "add": "添加",
     "local": "本地",
+    "localProviderName": "新小蝶 Local",
     "localType": "类型",
     "localEmbedded": "嵌入式（进程内）",
     "localDownloadFirst": "未启动模型服务",

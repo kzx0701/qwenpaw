@@ -4,6 +4,7 @@ import React from "react";
 import type { ProviderInfo } from "../../../../../api/types";
 import { useTranslation } from "react-i18next";
 import styles from "../../index.module.less";
+import { getProviderDisplayName } from "../../utils";
 import { ProviderIcon } from "../ProviderIconComponent";
 
 interface LocalProviderCardProps {
@@ -29,7 +30,9 @@ export const LocalProviderCard = React.memo(function LocalProviderCard({
       {/* Header - same layout as GroupCard */}
       <div className={styles.groupCardHeader}>
         <ProviderIcon providerId={provider.id} size={36} />
-        <span className={styles.groupCardName}>{provider.name}</span>
+        <span className={styles.groupCardName}>
+          {getProviderDisplayName(provider, t)}
+        </span>
       </div>
       <ProviderCardStatus
         configured={statusReady}

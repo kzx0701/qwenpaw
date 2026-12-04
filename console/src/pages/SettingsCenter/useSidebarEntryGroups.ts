@@ -9,6 +9,8 @@ import { partitionSidebarEntries } from "@/layouts/registry/sidebarEntries";
 import { useMenuItems, useRoutes } from "@/plugins/registry/hooks";
 import { useAgentStore } from "@/stores/agentStore";
 
+const HIDDEN_SETTINGS_MENU_IDS = new Set(["core.community"]);
+
 export function useSidebarEntryGroups() {
   const routes = useRoutes();
   const rawAgentMenu = useMenuItems("primary.agentScoped");
@@ -24,7 +26,9 @@ export function useSidebarEntryGroups() {
         routes,
         18,
       ),
-      flattenMenu(rawSettingsMenu, routes, 18),
+      flattenMenu(rawSettingsMenu, routes, 18).filter(
+        (entry) => !HIDDEN_SETTINGS_MENU_IDS.has(entry.key),
+      ),
     );
   }, [currentAgent, rawAgentMenu, rawSettingsMenu, routes]);
 }

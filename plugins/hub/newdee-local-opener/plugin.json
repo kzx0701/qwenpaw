@@ -1,0 +1,23 @@
+{
+  "id": "newdee-local-opener",
+  "name": "【新小蝶】本地文件打开",
+  "version": "1.0.1",
+  "type": "general",
+  "author": "寇子轩",
+  "description": "在文件预览抽屉和工作区编辑器中增加「本地打开」与「在文件夹中显示」按钮，直接用本机默认程序打开文件或定位所在目录。仅在本地/个人版生效，卸载即还原。",
+  "description_i18n": {
+    "zh-CN": "在文件预览抽屉和工作区编辑器中增加「本地打开」与「在文件夹中显示」按钮，直接用本机默认程序打开文件或定位所在目录。仅在本地/个人版生效，卸载即还原。",
+    "en-US": "Add 'Open Locally' and 'Reveal in Folder' buttons to the file preview drawer and workspace editor to open local files directly in your default OS app or reveal them in Finder/Explorer. Active in local/personal mode only; restores cleanly on uninstall."
+  },
+  "entry": {
+    "backend": "plugin.py",
+    "frontend": "opener.js"
+  },
+  "dependencies": [],
+  "qwenpaw_version": {
+    "min": "1.1.11"
+  },
+  "meta": {
+    "local_opener": true
+  }
+}

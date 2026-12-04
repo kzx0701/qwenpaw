@@ -87,14 +87,14 @@ describe("RouteDocumentTitle", () => {
       });
     });
     await act(() => vi.advanceTimersByTimeAsync(30800));
-    expect(document.title).toBe("Project plan · 新小蝶个人版");
+    expect(document.title).toBe("Project plan · 新小蝶桌面端");
 
     vi.spyOn(document, "hidden", "get").mockReturnValue(false);
     vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
     act(() => document.dispatchEvent(new Event("visibilitychange")));
-    expect(document.title).toBe("Project plan · 新小蝶个人版");
+    expect(document.title).toBe("Project plan · 新小蝶桌面端");
     await act(() => vi.advanceTimersByTimeAsync(1600));
-    expect(document.title).toBe("Project plan · 新小蝶个人版");
+    expect(document.title).toBe("Project plan · 新小蝶桌面端");
   });
 
   it("keeps completion in the favicon until the current tab becomes visible", () => {
@@ -115,7 +115,7 @@ describe("RouteDocumentTitle", () => {
         sessions: [{ ...initial, lastFinishedAt: "2026-11-09T10:00:00Z" }],
       });
     });
-    expect(document.title).toBe("Project plan · 新小蝶个人版");
+    expect(document.title).toBe("Project plan · 新小蝶桌面端");
     expect(
       decodeURIComponent(
         document.querySelector<HTMLLinkElement>('link[rel="icon"]')!.href,
@@ -124,7 +124,7 @@ describe("RouteDocumentTitle", () => {
 
     vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
     act(() => document.dispatchEvent(new Event("visibilitychange")));
-    expect(document.title).toBe("Project plan · 新小蝶个人版");
+    expect(document.title).toBe("Project plan · 新小蝶桌面端");
     const agentId = useAgentStore.getState().selectedAgent;
     expect(
       useSessionAttentionStore.getState().seenFinishedAt[`${agentId}:chat-a`],
@@ -132,7 +132,7 @@ describe("RouteDocumentTitle", () => {
 
     vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
     act(() => document.dispatchEvent(new Event("visibilitychange")));
-    expect(document.title).toBe("Project plan · 新小蝶个人版");
+    expect(document.title).toBe("Project plan · 新小蝶桌面端");
   });
 
   it("refreshes a hidden current chat after successful completion", async () => {
@@ -163,7 +163,7 @@ describe("RouteDocumentTitle", () => {
     await waitFor(() =>
       expect(sessionListMocks.getSessionList).toHaveBeenCalledOnce(),
     );
-    expect(document.title).toBe("Project plan · 新小蝶个人版");
+    expect(document.title).toBe("Project plan · 新小蝶桌面端");
 
     currentSessions = [completed];
     await act(async () => {
@@ -181,7 +181,7 @@ describe("RouteDocumentTitle", () => {
     vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
     vi.spyOn(document, "hidden", "get").mockReturnValue(false);
     act(() => document.dispatchEvent(new Event("visibilitychange")));
-    expect(document.title).toBe("Project plan · 新小蝶个人版");
+    expect(document.title).toBe("Project plan · 新小蝶桌面端");
   });
 
   it.each(["idle", "running"])(
@@ -199,16 +199,16 @@ describe("RouteDocumentTitle", () => {
       act(() => {
         useSessionListStore.setState({ sessions: [{ ...initial, status }] });
       });
-      expect(document.title).toBe("Project plan · 新小蝶个人版");
+      expect(document.title).toBe("Project plan · 新小蝶桌面端");
     },
   );
 
   it("updates the browser title when the active route changes", () => {
     const { rerender } = render(<RouteDocumentTitle title="Chat" />);
-    expect(document.title).toBe("Chat · 新小蝶个人版");
+    expect(document.title).toBe("Chat · 新小蝶桌面端");
 
     rerender(<RouteDocumentTitle title="Models" />);
-    expect(document.title).toBe("Models · 新小蝶个人版");
+    expect(document.title).toBe("Models · 新小蝶桌面端");
   });
 
   it.each(["chat-a", "local-a", "runtime-a"])(
@@ -228,7 +228,7 @@ describe("RouteDocumentTitle", () => {
 
       render(<RouteDocumentTitle title="Chat" sessionId={sessionId} />);
 
-      expect(document.title).toBe("Project plan · 新小蝶个人版");
+      expect(document.title).toBe("Project plan · 新小蝶桌面端");
     },
   );
 
@@ -250,7 +250,7 @@ describe("RouteDocumentTitle", () => {
 
       render(<RouteDocumentTitle title="Chat" sessionId="chat-b" />);
 
-      expect(document.title).toBe("Conversation B · 新小蝶个人版");
+      expect(document.title).toBe("Conversation B · 新小蝶桌面端");
     },
   );
 
@@ -274,7 +274,7 @@ describe("RouteDocumentTitle", () => {
 
     render(<RouteDocumentTitle title="Chat" sessionId="local-b" />);
 
-    expect(document.title).toBe("Conversation B · 新小蝶个人版");
+    expect(document.title).toBe("Conversation B · 新小蝶桌面端");
   });
 
   it("uses the route title for an ambiguous runtime alias", () => {
@@ -287,7 +287,7 @@ describe("RouteDocumentTitle", () => {
 
     render(<RouteDocumentTitle title="Chat" sessionId="shared" />);
 
-    expect(document.title).toBe("Chat · 新小蝶个人版");
+    expect(document.title).toBe("Chat · 新小蝶桌面端");
   });
 
   it("updates the title when switching sessions or leaving chat", () => {
@@ -300,42 +300,42 @@ describe("RouteDocumentTitle", () => {
     const { rerender } = render(
       <RouteDocumentTitle title="Chat" sessionId="chat-a" />,
     );
-    expect(document.title).toBe("Project plan · 新小蝶个人版");
+    expect(document.title).toBe("Project plan · 新小蝶桌面端");
 
     rerender(<RouteDocumentTitle title="Chat" sessionId="chat-b" />);
-    expect(document.title).toBe("Release notes · 新小蝶个人版");
+    expect(document.title).toBe("Release notes · 新小蝶桌面端");
 
     rerender(<RouteDocumentTitle title="Models" />);
-    expect(document.title).toBe("Models · 新小蝶个人版");
+    expect(document.title).toBe("Models · 新小蝶桌面端");
 
     act(() => {
       useSessionListStore.setState({
         sessions: [{ id: "chat-b", name: "Renamed chat", messages: [] }],
       });
     });
-    expect(document.title).toBe("Models · 新小蝶个人版");
+    expect(document.title).toBe("Models · 新小蝶桌面端");
   });
 
   it("tracks session loading, renaming, and removal through the shared store", () => {
     render(<RouteDocumentTitle title="Chat" sessionId="chat-a" />);
-    expect(document.title).toBe("Chat · 新小蝶个人版");
+    expect(document.title).toBe("Chat · 新小蝶桌面端");
 
     act(() => {
       useSessionListStore.setState({
         sessions: [{ id: "chat-a", name: "Project plan", messages: [] }],
       });
     });
-    expect(document.title).toBe("Project plan · 新小蝶个人版");
+    expect(document.title).toBe("Project plan · 新小蝶桌面端");
 
     act(() => {
       useSessionListStore.setState({
         sessions: [{ id: "chat-a", name: "Release notes", messages: [] }],
       });
     });
-    expect(document.title).toBe("Release notes · 新小蝶个人版");
+    expect(document.title).toBe("Release notes · 新小蝶桌面端");
 
     act(() => useSessionListStore.setState({ sessions: [] }));
-    expect(document.title).toBe("Chat · 新小蝶个人版");
+    expect(document.title).toBe("Chat · 新小蝶桌面端");
   });
 
   it.each(["", "   "])(
@@ -347,7 +347,7 @@ describe("RouteDocumentTitle", () => {
 
       render(<RouteDocumentTitle title="聊天" sessionId="chat-a" />);
 
-      expect(document.title).toBe("聊天 · 新小蝶个人版");
+      expect(document.title).toBe("聊天 · 新小蝶桌面端");
     },
   );
 
@@ -363,7 +363,7 @@ describe("RouteDocumentTitle", () => {
 
       render(<RouteDocumentTitle title="Chat" sessionId={sessionId} />);
 
-      expect(document.title).toBe("Chat · 新小蝶个人版");
+      expect(document.title).toBe("Chat · 新小蝶桌面端");
     },
   );
 
@@ -378,7 +378,7 @@ describe("RouteDocumentTitle", () => {
       render(<RouteDocumentTitle title="Chat" sessionId="chat-a" />);
 
       expect(onTitleChange).toHaveBeenLastCalledWith(
-        expect.objectContaining({ detail: "Project plan · 新小蝶个人版" }),
+        expect.objectContaining({ detail: "Project plan · 新小蝶桌面端" }),
       );
 
       act(() => {
@@ -387,7 +387,7 @@ describe("RouteDocumentTitle", () => {
         });
       });
       expect(onTitleChange).toHaveBeenLastCalledWith(
-        expect.objectContaining({ detail: "Release notes · 新小蝶个人版" }),
+        expect.objectContaining({ detail: "Release notes · 新小蝶桌面端" }),
       );
     } finally {
       document.removeEventListener(
@@ -398,8 +398,8 @@ describe("RouteDocumentTitle", () => {
   });
 
   it("keeps the brand title unchanged when no route is selected", () => {
-    render(<RouteDocumentTitle title="新小蝶个人版" />);
-    expect(document.title).toBe("新小蝶个人版");
+    render(<RouteDocumentTitle title="新小蝶桌面端" />);
+    expect(document.title).toBe("新小蝶桌面端");
   });
 });
 

@@ -18,7 +18,7 @@ use crate::{
     startup_diagnostics,
 };
 
-pub(crate) const UPDATING: &str = "新小蝶个人版正在更新中，请等待更新完成。";
+pub(crate) const UPDATING: &str = "新小蝶桌面端正在更新中，请等待更新完成。";
 
 pub(crate) fn installation(app: &tauri::AppHandle) -> Result<String, String> {
     Ok(installation_directory(&app.config().identifier)?
@@ -354,7 +354,7 @@ impl Installation {
             }
             if start.elapsed() > Duration::from_secs(15) {
                 return Err(
-                    "部分新小蝶个人版窗口未能关闭，请手动关闭后重试更新。"
+                    "部分新小蝶桌面端窗口未能关闭，请手动关闭后重试更新。"
                         .into(),
                 );
             }

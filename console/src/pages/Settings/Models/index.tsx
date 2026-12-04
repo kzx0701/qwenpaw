@@ -35,6 +35,7 @@ import type { ProviderInfo } from "../../../api/types/provider";
 import {
   countConfiguredProviders,
   getIsConfigured,
+  getProviderDisplayName,
   groupProviders,
 } from "./utils";
 import { ProviderIcon } from "./components/ProviderIconComponent";
@@ -258,6 +259,7 @@ function ModelsPage() {
 
     const matchProvider = (p: ProviderInfo) =>
       p.name.toLowerCase().includes(query) ||
+      getProviderDisplayName(p, t).toLowerCase().includes(query) ||
       (p.provider_group_name || "").toLowerCase().includes(query) ||
       (p.provider_variant || "").toLowerCase().includes(query);
 
@@ -285,7 +287,7 @@ function ModelsPage() {
           g.providers.some(matchProvider),
       ),
     };
-  }, [providers, deferredSearchQuery]);
+  }, [providers, deferredSearchQuery, t]);
 
   const configuredCloudProviderCount = useMemo(
     () =>
@@ -597,7 +599,7 @@ function ModelsPage() {
                               loading="lazy"
                             />
                             <span className={styles.availableItemName}>
-                              {provider.name}
+                              {getProviderDisplayName(provider, t)}
                             </span>
                             <span className={styles.availableItemAction}>
                               {t("models.configureAction")}

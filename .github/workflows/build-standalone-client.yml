@@ -93,7 +93,7 @@ jobs:
         shell: pwsh
         run: |
           $version = "${{ steps.version.outputs.version }}"
-          $output = "dist/新小蝶个人版-$version-Windows-setup.exe"
+          $output = "dist/newdee-desktop-$version-Windows-setup.exe"
           $installer = Get-ChildItem `
             "console/src-tauri/target/release/bundle/nsis/*-setup.exe" |
             Select-Object -First 1
@@ -109,8 +109,8 @@ jobs:
         with:
           name: newdee-standalone-windows-${{ steps.version.outputs.version }}
           path: |
-            dist/新小蝶个人版-*-Windows-setup.exe
-            dist/新小蝶个人版-*-Windows-setup.exe.sha256
+            dist/newdee-desktop-*-Windows-setup.exe
+            dist/newdee-desktop-*-Windows-setup.exe.sha256
           if-no-files-found: error
 
   build-macos:
@@ -168,7 +168,7 @@ jobs:
 
       - name: Build Tauri macOS package
         env:
-          ARTIFACT_PREFIX: "新小蝶个人版"
+          ARTIFACT_PREFIX: "newdee-desktop"
           NODE_OPTIONS: "--max-old-space-size=8192"
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -182,14 +182,14 @@ jobs:
       - name: Package macOS DMG and checksums
         run: |
           VERSION="${{ steps.version.outputs.version }}"
-          APP_BUNDLE="dist/tauri-macos/新小蝶个人版.app"
+          APP_BUNDLE="dist/tauri-macos/新小蝶桌面端.app"
           DMG_ROOT="dist/dmg-root"
-          DMG_FILE="dist/新小蝶个人版-${VERSION}-macOS.dmg"
-          ZIP_FILE="dist/新小蝶个人版-${VERSION}-macOS.zip"
+          DMG_FILE="dist/newdee-desktop-${VERSION}-macOS.dmg"
+          ZIP_FILE="dist/newdee-desktop-${VERSION}-macOS.zip"
           rm -rf "$DMG_ROOT" && mkdir -p "$DMG_ROOT"
           cp -R "$APP_BUNDLE" "$DMG_ROOT/"
           ln -s /Applications "$DMG_ROOT/Applications"
-          hdiutil create -volname "新小蝶个人版" -srcfolder "$DMG_ROOT" \
+          hdiutil create -volname "新小蝶桌面端" -srcfolder "$DMG_ROOT" \
             -ov -format UDZO "$DMG_FILE"
           rm -rf "$DMG_ROOT"
           (
@@ -203,10 +203,10 @@ jobs:
         with:
           name: newdee-standalone-macos-${{ steps.version.outputs.version }}
           path: |
-            dist/新小蝶个人版-*-macOS.dmg
-            dist/新小蝶个人版-*-macOS.dmg.sha256
-            dist/新小蝶个人版-*-macOS.zip
-            dist/新小蝶个人版-*-macOS.zip.sha256
+            dist/newdee-desktop-*-macOS.dmg
+            dist/newdee-desktop-*-macOS.dmg.sha256
+            dist/newdee-desktop-*-macOS.zip
+            dist/newdee-desktop-*-macOS.zip.sha256
           if-no-files-found: error
 
   release:

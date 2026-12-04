@@ -6,6 +6,7 @@ import {
   buildEligibleProviders,
   type EligibleProvider,
 } from "../../../Chat/ModelSelector/modelSelectorModels";
+import { getProviderDisplayName } from "../../../Settings/Models/utils";
 
 interface ModelSlot {
   provider_id: string;
@@ -60,7 +61,7 @@ export function ExecutionModelSelect({ value, onChange, id }: Props) {
     { value: "", label: t("cronJobs.executionModelDefault") },
     ...providers.map((provider) => ({
       value: provider.id,
-      label: provider.name,
+      label: getProviderDisplayName(provider, t),
     })),
   ];
   if (providerId && !selectedProvider) {
