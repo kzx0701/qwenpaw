@@ -94,6 +94,7 @@ describe("getAppThemeToken", () => {
     const token = getAppThemeToken({}, false);
 
     expect(token.colorPrimary).toBe("#2f6cff");
+    expect(token.colorTextLightSolid).toBe("#ffffff");
     expect(token.borderRadius).toBe(10);
   });
 

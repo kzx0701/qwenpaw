@@ -88,6 +88,8 @@ export function getAppThemeToken(
       userTheme.dark?.accent && isDark
         ? userTheme.dark.accent
         : userTheme.accent ?? (isDark ? "#5b8cff" : "#2f6cff"),
+    // [NEWDEE] Keep solid primary button text white instead of falling back to black.
+    colorTextLightSolid: "#ffffff",
     borderRadius: 10,
     borderRadiusLG: 16,
     fontFamily:
