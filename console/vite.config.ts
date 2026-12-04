@@ -1,6 +1,7 @@
 /// <reference types="vitest" />
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import fs from "fs";
 import path from "path";
 import { startupMonitorPlugin } from "./scripts/startup-monitor-plugin";
 import { normalizeConsoleBasename } from "./src/utils/consoleBasename";
@@ -52,6 +53,50 @@ export default defineConfig(({ command, mode }) => {
             {
               name: "desktop-document",
               configureServer(server) {
+                const nodeModulesDir = path.resolve(
+                  server.config.root,
+                  "node_modules",
+                );
+                // [NEWDEE] Ensure node_modules SVG/asset module imports (e.g. ?import)
+                // stay in Vite's safeModulePaths even when WebKit requests them
+                // from cached dep chunks before Vite transforms the importer.
+                server.middlewares.use((req, res, next) => {
+                  const rawUrl = req.url ?? "";
+                  const [pathname, query = ""] = rawUrl.split("?");
+                  if (
+                    pathname.startsWith("/node_modules/") &&
+                    /\.svg$/i.test(pathname) &&
+                    /(?:^|&)(?:import|url|raw|inline)(?:=|&|$)/.test(query)
+                  ) {
+                    const resolved = path.resolve(
+                      server.config.root,
+                      pathname.slice(1),
+                    );
+                    if (
+                      resolved.startsWith(nodeModulesDir + path.sep) &&
+                      fs.existsSync(resolved)
+                    ) {
+                      const configWithSafePaths =
+                        server.config as typeof server.config & {
+                          safeModulePaths?: Set<string>;
+                        };
+                      configWithSafePaths.safeModulePaths?.add(
+                        path.posix.normalize(pathname),
+                      );
+                    }
+                  }
+                  if (rawUrl.startsWith("/node_modules/.vite/deps/")) {
+                    const setHeader = res.setHeader.bind(res);
+                    res.setHeader = ((name, value) =>
+                      setHeader(
+                        name,
+                        name.toLowerCase() === "cache-control"
+                          ? "no-cache"
+                          : value,
+                      )) as typeof res.setHeader;
+                  }
+                  next();
+                });
                 server.middlewares.use((req, _res, next) => {
                   // Keep reloads and login redirects in the desktop client in dev.
                   if (
