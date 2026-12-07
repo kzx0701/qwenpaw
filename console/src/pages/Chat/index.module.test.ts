@@ -61,6 +61,27 @@ describe("Chat message markdown layout styles", () => {
     expect(rule).toMatch(/white-space:\s*normal/);
     expect(rule).not.toMatch(/white-space:\s*pre-wrap/);
   });
+
+  it("bounds desktop bubbles and lets markdown table cells wrap", () => {
+    const marker = "/* Keep desktop chat bubbles bounded";
+    const markerIndex = stylesSource.indexOf(marker);
+    const rule = stylesSource.slice(
+      markerIndex,
+      stylesSource.indexOf("/* End desktop bubble containment */", markerIndex),
+    );
+
+    expect(markerIndex).toBeGreaterThanOrEqual(0);
+    expect(rule).toContain(".qwenpaw-bubble,");
+    expect(rule).toContain('[class*="bubble-content-wrapper"]');
+    expect(rule).toContain('[class*="bubble-content-wrapper"] > *');
+    expect(rule).toContain('[class*="bubble-content"]');
+    expect(rule).toMatch(/min-width:\s*0/);
+    expect(rule).toMatch(/max-width:\s*100%/);
+    expect(rule).toContain(".qwenpaw-bubble .x-markdown table th");
+    expect(rule).toContain(".qwenpaw-bubble .x-markdown table td");
+    expect(rule).toMatch(/white-space:\s*normal/);
+    expect(rule).toMatch(/overflow-wrap:\s*break-word/);
+  });
 });
 
 describe("Chat attachment preview styles", () => {

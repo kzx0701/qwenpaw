@@ -739,6 +739,26 @@
 }
 /* End #6852 */
 
+/* Keep desktop chat bubbles bounded to the list column width and allow
+ * Markdown table cells to wrap instead of stretching the whole bubble. */
+.chatMessagesArea :global {
+  .qwenpaw-bubble,
+  [class*="bubble-content-wrapper"],
+  [class*="bubble-content-wrapper"] > *,
+  [class*="bubble-content"] {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .qwenpaw-bubble .x-markdown table th,
+  .qwenpaw-bubble .x-markdown table td {
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+}
+/* End desktop bubble containment */
+
 /* Fix #6583: Keep enough attachment cards visible to verify a multi-file
  * selection, while bounding very large drops to three scrollable rows. */
 .chatMessagesArea :global {
