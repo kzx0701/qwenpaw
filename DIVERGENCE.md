@@ -107,3 +107,14 @@
 | src/qwenpaw/app/chats/utils.py | `build_env_context` 运行时身份改为新小蝶助手（Newdee），移除官方 GitHub 与文档链接 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | src/qwenpaw/runtime/prompt_contributors.py | 目录上下文提示中 `internal QwenPaw state` 改为 `internal platform state` | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
 | src/qwenpaw/agents/md_files/ | 预置 `zh/en/ru/id` 默认 `PROFILE.md` 为新小蝶助手，更新 `qa/{zh,en,ru}/` 内置 QA 档案文案 | `[NEWDEE]` | 寇子轩 | 2026-12-03 |
+| src/qwenpaw/app/_app.py | 新增 `app.state.plugins_ready` 事件，在 Phase 2 插件加载与 `activate_all_loaded()` 全量激活完成后才置位 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| src/qwenpaw/app/routers/healthz.py | `/api/healthz` 返回 payload 增加 `plugins_ready` 就绪状态字段 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| src/qwenpaw/app/routers/frontend_plugin.py | `GET /api/frontend_plugin` 在 `plugins_ready` 未就绪时返回 `503`，防止向前端吐出未含 Phase 2 插件的半成品列表 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| console/src/plugins/pluginRuntimeCleanup.ts | 新增 `executedPluginVersions` 记录已执行前端插件版本并在 `removePluginRuntime` 时清理 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| console/src/plugins/usePluginLoader.ts | `fetchFrontendPlugins` 遇到 `503` 时按退避策略重试直到后端插件就绪，并跳过重复执行同版本脚本 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| console/src/plugins/PluginContext.tsx | `PluginProvider` 向 `loadAllPlugins` 传入 `AbortController.signal`，在卸载时取消未完成的启动重试 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| console/src/plugins/usePluginLoader.test.ts | 补充 `503` 重试与幂等防重前端插件加载单测 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| tests/unit/app/routers/test_plugins_router_lifecycle.py | 补充 `/api/frontend_plugin` 在 `plugins_ready` 未置位时返回 `503` 的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| tests/unit/app/routers/test_healthz.py | 补充 `/api/healthz` 返回 `plugins_ready` 字段的断言 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| console/src/pages/Chat/index.module.less | 在桌面端全局收紧 `.qwenpaw-bubble`、`bubble-content-wrapper` 及其直接子项与 `bubble-content` 的 `min-width: 0; max-width: 100%`，并允许 Markdown 表格单元格 `white-space: normal` 自动换行，防止宽代码块或表格撑爆整条气泡导致右侧内容截断 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| console/src/pages/Chat/index.module.test.ts | 补充桌面端气泡防撑宽与 Markdown 表格换行样式单测断言 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
