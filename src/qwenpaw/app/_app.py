@@ -458,6 +458,7 @@ async def lifespan(  # pylint: disable=too-many-statements,too-many-branches
 
     app.state.startup_ready = asyncio.Event()
     app.state.market_ready = asyncio.Event()
+    app.state.plugins_ready = asyncio.Event()
     app.state.market_startup_failed = False
     app.state.startup_time = startup_start_time
     from ..browser.execution.kernel import get_default_kernel_manager
@@ -665,6 +666,7 @@ async def lifespan(  # pylint: disable=too-many-statements,too-many-branches
 
             logger.debug("Activating loaded plugins...")
             await plugin_loader.activate_all_loaded()
+            app.state.plugins_ready.set()
 
             # ---- Approval Service ----
             try:
@@ -734,6 +736,8 @@ async def lifespan(  # pylint: disable=too-many-statements,too-many-branches
             if not app.state.market_ready.is_set():
                 app.state.market_startup_failed = True
                 app.state.market_ready.set()
+            if not app.state.plugins_ready.is_set():
+                app.state.plugins_ready.set()
 
     from .community_connection import CommunityConnectionService
 

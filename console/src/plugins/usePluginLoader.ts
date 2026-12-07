@@ -1,7 +1,10 @@
 /** Frontend plugin loading utilities. */
 
 import { getApiToken, getApiUrl } from "../api/config";
-import { removePluginRuntime } from "./pluginRuntimeCleanup";
+import {
+  executedPluginVersions,
+  removePluginRuntime,
+} from "./pluginRuntimeCleanup";
 import { routeRegistry } from "./registry/store";
 import { subscribeToPluginChanges } from "../utils/pluginChangeEvents";
 import { harnessRegistry, refreshHarnessCatalog } from "./harnesses";
@@ -10,6 +13,7 @@ import { loadHostUiDependencies } from "./hostUiDependencies";
 interface FrontendPluginInfo {
   id: string;
   name: string;
+  version?: string;
   plugin_type?: string;
   frontend_entry?: string;
   enabled?: boolean;
@@ -65,14 +69,48 @@ function resolveUrl(pluginId: string, apiPath: string): string {
   return getApiUrl(`frontend_plugin/${pluginId}/files/${apiPath}`);
 }
 
-async function fetchFrontendPlugins(): Promise<FrontendPluginInfo[]> {
-  const response = await fetch(getApiUrl("/frontend_plugin"), {
-    headers: authHeaders(),
-  });
-  if (!response.ok) {
-    throw new Error(`Failed to list frontend plugins (${response.status})`);
+const STARTUP_RETRY_INITIAL_MS = 300;
+const STARTUP_RETRY_MAX_MS = 1000;
+const STARTUP_RETRY_TIMEOUT_MS = 90_000;
+
+function sleepWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) {
+    return Promise.reject(new DOMException("Aborted", "AbortError"));
   }
-  return response.json();
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      reject(new DOMException("Aborted", "AbortError"));
+    };
+    const timer = window.setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+async function fetchFrontendPlugins(
+  signal?: AbortSignal,
+): Promise<FrontendPluginInfo[]> {
+  const deadline = Date.now() + STARTUP_RETRY_TIMEOUT_MS;
+  let delayMs = STARTUP_RETRY_INITIAL_MS;
+
+  while (true) {
+    const response = await fetch(getApiUrl("/frontend_plugin"), {
+      headers: authHeaders(),
+      signal,
+    });
+    if (response.status === 503 && Date.now() < deadline && !signal?.aborted) {
+      await sleepWithAbort(delayMs, signal);
+      delayMs = Math.min(Math.round(delayMs * 1.5), STARTUP_RETRY_MAX_MS);
+      continue;
+    }
+    if (!response.ok) {
+      throw new Error(`Failed to list frontend plugins (${response.status})`);
+    }
+    return response.json();
+  }
 }
 
 function canExecute(plugin: FrontendPluginInfo): boolean {
@@ -127,25 +165,34 @@ async function executePluginScript(plugin: FrontendPluginInfo): Promise<void> {
   );
   try {
     await import(/* @vite-ignore */ blobUrl);
+    executedPluginVersions.set(plugin.id, plugin.version ?? "");
   } finally {
     URL.revokeObjectURL(blobUrl);
   }
 }
 
 /** Load every installed frontend plugin during Console startup. */
-export async function loadAllPlugins(): Promise<PluginLoadSummary> {
+export async function loadAllPlugins(
+  signal?: AbortSignal,
+): Promise<PluginLoadSummary> {
   watchChanges();
   let plugins: FrontendPluginInfo[];
   try {
-    plugins = await fetchFrontendPlugins();
+    plugins = await fetchFrontendPlugins(signal);
   } catch (error) {
+    if (signal?.aborted) return { loaded: 0, failed: [] };
     console.warn("[PluginLoader] failed to fetch plugin list:", error);
     return { loaded: 0, failed: [] };
   }
 
   // SDK Harness entries require the authoritative active owner snapshot.
   await refreshHarnessCatalog().catch(() => {});
-  const loadable = plugins.filter(canExecute);
+  if (signal?.aborted) return { loaded: 0, failed: [] };
+  const loadable = plugins.filter(
+    (plugin) =>
+      canExecute(plugin) &&
+      executedPluginVersions.get(plugin.id) !== (plugin.version ?? ""),
+  );
   const results = await Promise.allSettled(
     loadable.map((plugin) => executePluginScript(plugin)),
   );
@@ -273,6 +320,7 @@ export function reloadFrontendPlugin(pluginId: string): Promise<boolean> {
 /** Reset pending loads between unit tests. */
 export function resetPawAppLoaderForTests(): void {
   loadingPlugins.clear();
+  executedPluginVersions.clear();
   stopChanges?.();
   stopChanges = undefined;
   revision = 0;

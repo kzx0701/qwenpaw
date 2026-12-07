@@ -27,8 +27,10 @@ async def get_healthz(request: Request):
     agents = registry.list_loaded_agents() if registry else []
     start_time = getattr(state, "startup_time", None)
     uptime = round(time.time() - start_time, 2) if start_time else None
+    plugins_ready: asyncio.Event = getattr(state, "plugins_ready", None)
     return {
         "status": "ok",
         "agents_loaded": agents,
         "uptime_seconds": uptime,
+        "plugins_ready": bool(plugins_ready and plugins_ready.is_set()),
     }

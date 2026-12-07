@@ -1619,6 +1619,23 @@ class TestPublicPluginAndFileContracts:
             assert isinstance(item.get("id"), str) and item["id"]
             assert isinstance(item.get("name"), str) and item["name"]
 
+    def test_frontend_list_returns_503_until_plugins_ready(self):
+        import asyncio
+
+        loader = _loader_stub([], record=_record())
+        client = _client(loader)
+        ready = asyncio.Event()
+        client.app.state.plugins_ready = ready
+
+        pending = client.get("/api/frontend_plugin")
+        assert pending.status_code == 503
+        assert pending.headers.get("Retry-After") == "1"
+
+        ready.set()
+        done = client.get("/api/frontend_plugin")
+        assert done.status_code == 200
+        assert len(done.json()) == 1
+
     @pytest.mark.parametrize("endpoint", ["plugins", "frontend_plugin"])
     def test_unknown_plugin_file_is_404(self, endpoint):
         response = _client(_loader_stub([])).get(
