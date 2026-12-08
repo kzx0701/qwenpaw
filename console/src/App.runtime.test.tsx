@@ -1,4 +1,5 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hubHealth } from "./test/hubFixtures";
 
@@ -7,9 +8,19 @@ const hubApiMock = vi.hoisted(() => ({
   restartOwnRuntime: vi.fn(),
 }));
 
+const enterpriseHubApiMock = vi.hoisted(() => ({
+  getStatus: vi.fn(),
+}));
+
 vi.mock("./api/modules/hub", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./api/modules/hub")>();
   return { ...actual, hubApi: hubApiMock };
+});
+
+vi.mock("./api/modules/enterpriseHub", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("./api/modules/enterpriseHub")>();
+  return { ...actual, enterpriseHubApi: enterpriseHubApiMock };
 });
 
 vi.mock("./tauri/BackendLoadingPage", () => ({
@@ -27,10 +38,12 @@ vi.mock("./tauri/BackendLoadingPage", () => ({
 }));
 
 import {
+  EnterpriseHubGuard,
   getAppComponentTokens,
   getAppThemeToken,
   RuntimeAvailabilityGuard,
 } from "./App";
+import { emitEnterpriseHubStatusChanged } from "./api/modules/enterpriseHub";
 import { getUiFontScale } from "./utils/uiFontSizePreference";
 
 afterEach(() => {
@@ -143,5 +156,82 @@ describe("getAppComponentTokens", () => {
     const base = { Alert: { fontSize: 12 } };
 
     expect(getAppComponentTokens(base, 20)).toBe(base);
+  });
+});
+
+describe("EnterpriseHubGuard", () => {
+  it("redirects to /enterprise-hub/connect when disconnected", async () => {
+    enterpriseHubApiMock.getStatus.mockResolvedValue({
+      connected: false,
+      baseUrl: null,
+      username: null,
+      usage: null,
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/chat"]}>
+        <Routes>
+          <Route
+            path="/enterprise-hub/connect"
+            element={<div>enterprise connect page</div>}
+          />
+          <Route
+            path="/*"
+            element={
+              <EnterpriseHubGuard enabled>
+                <div>main console</div>
+              </EnterpriseHubGuard>
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await act(async () => {});
+
+    expect(screen.getByText("enterprise connect page")).toBeInTheDocument();
+    expect(screen.queryByText("main console")).not.toBeInTheDocument();
+  });
+
+  it("mounts children when connected and redirects on disconnect event", async () => {
+    enterpriseHubApiMock.getStatus.mockResolvedValue({
+      connected: true,
+      baseUrl: "https://hub.example.com",
+      username: "alice",
+      usage: null,
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/chat"]}>
+        <Routes>
+          <Route
+            path="/enterprise-hub/connect"
+            element={<div>enterprise connect page</div>}
+          />
+          <Route
+            path="/*"
+            element={
+              <EnterpriseHubGuard enabled>
+                <div>main console</div>
+              </EnterpriseHubGuard>
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await act(async () => {});
+
+    expect(screen.getByText("main console")).toBeInTheDocument();
+
+    act(() => {
+      emitEnterpriseHubStatusChanged({
+        connected: false,
+        baseUrl: null,
+        username: null,
+        usage: null,
+      });
+    });
+
+    expect(screen.getByText("enterprise connect page")).toBeInTheDocument();
+    expect(screen.queryByText("main console")).not.toBeInTheDocument();
   });
 });

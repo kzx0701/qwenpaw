@@ -256,7 +256,12 @@ class HubClient:
             usage=usage,
         )
 
-    async def usage(self, connection: HubConnection) -> dict[str, Any] | None:
+    async def usage(
+        self,
+        connection: HubConnection,
+        *,
+        raise_on_auth: bool = False,
+    ) -> dict[str, Any] | None:
         try:
             async with httpx.AsyncClient(
                 timeout=self._timeout,
@@ -266,7 +271,10 @@ class HubClient:
                     http,
                     connection.base_url,
                     connection.session_token,
+                    raise_on_auth=raise_on_auth,
                 )
+        except HubError:
+            raise
         except (httpx.HTTPError, OSError):
             return None
 
@@ -275,11 +283,15 @@ class HubClient:
         http: httpx.AsyncClient,
         base_url: str,
         session_token: str,
+        *,
+        raise_on_auth: bool = False,
     ) -> dict[str, Any] | None:
         response = await http.get(
             f"{base_url}/api/hub/me/usage",
             headers={"Authorization": f"Bearer {session_token}"},
         )
+        if raise_on_auth and response.status_code in (401, 403):
+            raise HubError("unauthorized")
         if response.status_code != 200:
             return None
         try:
@@ -599,6 +611,8 @@ async def refresh_catalog() -> None:
                 origin + "/api/hub/model-runtime/catalog",
                 headers={"Authorization": f"Bearer {provider.api_key}"},
             )
+            if response.status_code in (401, 403):
+                raise HubError("unauthorized")
             response.raise_for_status()
             payload = response.json()
             models = models_from_catalog(payload)
@@ -671,6 +685,15 @@ def safe_status_payload(
     }
 
 
+async def _clear_expired_connection() -> None:
+    global catalog_identity
+    result = await disconnect_hub()
+    if result is None:
+        delete_connection()
+        catalog_identity = {}
+        turn_scopes.clear()
+
+
 async def get_status() -> dict[str, Any]:
     connection = load_connection()
     prefs = load_saved_preferences()
@@ -680,13 +703,39 @@ async def get_status() -> dict[str, Any]:
             last_account=load_last_account(),
             preferences=prefs,
         )
+    auth_invalid = False
     try:
         await refresh_catalog()
+    except HubError as exc:
+        if str(exc) == "unauthorized":
+            auth_invalid = True
+        else:
+            logger.warning("Enterprise model catalog refresh unavailable")
     except Exception:
         logger.warning("Enterprise model catalog refresh unavailable")
+
+    usage: dict[str, Any] | None = None
+    if not auth_invalid:
+        try:
+            usage = await client.usage(connection, raise_on_auth=True)
+        except HubError as exc:
+            if str(exc) == "unauthorized":
+                auth_invalid = True
+
+    if auth_invalid:
+        logger.warning(
+            "Enterprise Hub session unauthorized; clearing connection",
+        )
+        await _clear_expired_connection()
+        return safe_status_payload(
+            None,
+            last_account=load_last_account(),
+            preferences=load_saved_preferences(),
+        )
+
     return safe_status_payload(
         connection,
-        await client.usage(connection),
+        usage,
         preferences=prefs,
     )
 

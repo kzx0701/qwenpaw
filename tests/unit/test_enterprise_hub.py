@@ -427,3 +427,56 @@ def test_saved_profiles_remember_url_account_and_encrypted_password(
     assert prefs3.profiles[0].username == ""
     assert prefs3.profiles[0].password == ""
     assert not last_path.exists()
+
+
+@pytest.mark.asyncio
+async def test_get_status_clears_connection_on_unauthorized(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(401, json={"detail": "unauthorized"})
+
+    disconnected = False
+
+    async def fake_refresh_catalog() -> None:
+        return None
+
+    async def fake_disconnect_hub() -> dict[str, Any]:
+        nonlocal disconnected
+        disconnected = True
+        return {"ok": True}
+
+    monkeypatch.setattr(
+        enterprise_hub,
+        "load_connection",
+        lambda: enterprise_hub.HubConnection(
+            "https://hub.example.com",
+            "alice",
+            "expired-token",
+        ),
+    )
+    monkeypatch.setattr(
+        enterprise_hub,
+        "load_last_account",
+        lambda: enterprise_hub.LastAccount("https://hub.example.com", "alice"),
+    )
+    monkeypatch.setattr(
+        enterprise_hub,
+        "load_saved_preferences",
+        lambda: enterprise_hub.SavedHubPreferences(),
+    )
+    monkeypatch.setattr(enterprise_hub, "refresh_catalog", fake_refresh_catalog)
+    monkeypatch.setattr(enterprise_hub, "disconnect_hub", fake_disconnect_hub)
+    monkeypatch.setattr(
+        enterprise_hub,
+        "client",
+        enterprise_hub.EnterpriseHubClient(
+            transport=httpx.MockTransport(handler),
+        ),
+    )
+
+    status = await enterprise_hub.get_status()
+    assert disconnected is True
+    assert status["connected"] is False
+    assert status["baseUrl"] is None
+    assert status["username"] is None

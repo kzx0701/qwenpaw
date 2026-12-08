@@ -43,6 +43,7 @@ import SidebarSettingsPanel from "./SidebarSettingsPanel";
 import { clearAuthToken, getApiToken } from "../api/config";
 import { authApi } from "../api/modules/auth";
 import {
+  emitEnterpriseHubStatusChanged,
   ENTERPRISE_HUB_STATUS_EVENT,
   enterpriseHubApi,
   type HubStatus,
@@ -316,7 +317,11 @@ export default function Sidebar({
     void enterpriseHubApi
       .getStatus()
       .then((res) => {
-        if (!cancelled) setEnterpriseStatus(res);
+        if (cancelled) return;
+        setEnterpriseStatus(res);
+        if (!res.connected) {
+          emitEnterpriseHubStatusChanged(res);
+        }
       })
       .catch(() => {});
 

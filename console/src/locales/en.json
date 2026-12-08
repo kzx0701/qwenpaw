@@ -380,7 +380,7 @@
     "localWorkspace": "Local workspace",
     "localMode": "This device",
     "connectEnterpriseHub": "Click to connect Enterprise Hub",
-    "enterpriseHubConnected": "Enterprise Hub",
+    "enterpriseHubConnected": "Hub connected",
     "enterpriseHubExhausted": "Enterprise Hub · Exhausted",
     "consoleAccount": "Console account",
     "weeklyUsage": "Last 7 days",

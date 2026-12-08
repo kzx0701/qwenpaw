@@ -11,6 +11,421 @@
   background: transparent;
 }
 
+.shellStandalone {
+  min-height: 100vh;
+  width: 100%;
+  padding: 0;
+  background: var(--neh-bg-canvas, var(--neh-bg));
+}
+
+.loginSplit {
+  min-height: 100vh;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(420px, 1.08fr) minmax(420px, 0.92fr);
+}
+
+.loginShowcase {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  padding: 36px 48px;
+  background:
+    linear-gradient(
+      155deg,
+      rgba(47, 108, 255, 0.06) 0%,
+      rgba(99, 102, 241, 0.04) 50%,
+      transparent 100%
+    ),
+    var(--neh-bg-canvas, #f6f8fc);
+  border-right: 1px solid var(--neh-line);
+}
+
+.showcaseOrbs {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.orb {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(72px);
+  opacity: 0.48;
+  will-change: transform;
+}
+
+.orbPrimary {
+  width: 420px;
+  height: 420px;
+  top: -110px;
+  left: -80px;
+  background: radial-gradient(
+    circle,
+    rgba(47, 108, 255, 0.28) 0%,
+    rgba(47, 108, 255, 0) 70%
+  );
+  animation: orbDriftA 18s ease-in-out infinite alternate;
+}
+
+.orbSecondary {
+  width: 380px;
+  height: 380px;
+  bottom: -120px;
+  right: -60px;
+  background: radial-gradient(
+    circle,
+    rgba(56, 189, 248, 0.22) 0%,
+    rgba(99, 102, 241, 0) 72%
+  );
+  animation: orbDriftB 22s ease-in-out infinite alternate;
+}
+
+@keyframes orbDriftA {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(56px, 42px, 0) scale(1.12);
+  }
+}
+
+@keyframes orbDriftB {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(-48px, -36px, 0) scale(1.08);
+  }
+}
+
+.showcaseGrid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--neh-text) 14%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 24px 24px;
+  mask-image: radial-gradient(
+    ellipse 78% 72% at 45% 48%,
+    rgba(0, 0, 0, 0.55) 0%,
+    transparent 80%
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse 78% 72% at 45% 48%,
+    rgba(0, 0, 0, 0.55) 0%,
+    transparent 80%
+  );
+}
+
+.showcaseMinimal {
+  position: relative;
+  z-index: 1;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 20px;
+}
+
+.brandStage {
+  position: relative;
+  width: 216px;
+  height: 216px;
+  display: grid;
+  place-items: center;
+  animation: fadeUp 0.55s var(--neh-ease) 0.04s both;
+}
+
+.brandAura {
+  position: absolute;
+  width: 176px;
+  height: 176px;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle,
+    rgba(47, 108, 255, 0.24) 0%,
+    rgba(56, 189, 248, 0.1) 50%,
+    transparent 74%
+  );
+  filter: blur(18px);
+  pointer-events: none;
+  animation: auraBreath 4.6s ease-in-out infinite;
+}
+
+.brandWave {
+  position: absolute;
+  width: 136px;
+  height: 136px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--neh-brand) 22%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  animation: haloWave 4.8s var(--neh-ease) infinite;
+}
+
+.brandWaveDelay {
+  animation-delay: 2.4s;
+}
+
+.brandHeroLogo {
+  position: relative;
+  z-index: 1;
+  width: 124px;
+  height: 124px;
+  object-fit: contain;
+  filter: drop-shadow(0 20px 34px rgba(47, 108, 255, 0.24));
+  animation: logoFloat 5s ease-in-out infinite;
+}
+
+.brandStageActive .brandAura {
+  animation-duration: 1.8s;
+}
+
+.brandStageActive .brandWave {
+  animation-duration: 2s;
+  border-color: color-mix(in srgb, var(--neh-brand) 38%, transparent);
+}
+
+.brandStageActive .brandWaveDelay {
+  animation-delay: 1s;
+}
+
+@keyframes logoFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes auraBreath {
+  0%,
+  100% {
+    transform: scale(0.92);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 0.9;
+  }
+}
+
+@keyframes haloWave {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.78);
+    opacity: 0;
+  }
+}
+
+.showcaseBrandBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  animation: fadeUp 0.55s var(--neh-ease) 0.12s both;
+}
+
+.showcaseTitleRow {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.showcaseTitle {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: var(--neh-text);
+}
+
+.showcaseEdition {
+  position: absolute;
+  left: calc(100% + 7px);
+  bottom: 3px;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  color: var(--neh-muted);
+  background: color-mix(in srgb, var(--neh-text) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--neh-text) 8%, transparent);
+}
+
+.showcaseSub {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--neh-faint);
+}
+
+.loginWorkspace {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 36px;
+  background: var(--neh-bg-elevated);
+}
+
+.workspaceBackdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.workspaceGlow {
+  position: absolute;
+  right: -90px;
+  bottom: -90px;
+  width: 360px;
+  height: 360px;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle,
+    rgba(47, 108, 255, 0.09) 0%,
+    rgba(56, 189, 248, 0.035) 48%,
+    transparent 74%
+  );
+  filter: blur(26px);
+}
+
+.workspaceMascot {
+  position: absolute;
+  right: -14px;
+  bottom: -14px;
+  width: 240px;
+  height: 240px;
+  object-fit: contain;
+  opacity: 0.22;
+  filter: saturate(0.95) drop-shadow(0 12px 24px rgba(47, 108, 255, 0.08));
+  mask-image: radial-gradient(
+    circle at 66% 66%,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.85) 54%,
+    transparent 86%
+  );
+  -webkit-mask-image: radial-gradient(
+    circle at 66% 66%,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.85) 54%,
+    transparent 86%
+  );
+  animation: mascotFloat 7s ease-in-out infinite;
+}
+
+@keyframes mascotFloat {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(-1.5deg);
+  }
+}
+
+.loginFormShell {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 380px;
+}
+
+.loginMobileBrand {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 24px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--neh-text);
+}
+
+.loginHeader {
+  margin-bottom: 26px;
+  animation: fadeUp 0.45s var(--neh-ease) 0.05s both;
+}
+
+.loginHeaderError {
+  animation: shake 0.38s var(--neh-ease);
+}
+
+.loginWelcome {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--neh-text);
+  line-height: 1.25;
+}
+
+.loginLead {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--neh-muted);
+}
+
+.loginErrorBanner {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--neh-danger) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--neh-danger) 24%, transparent);
+  color: var(--neh-danger);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.loginFormAnimated {
+  animation: fadeUp 0.5s var(--neh-ease) 0.12s both;
+}
+
+@media (max-width: 920px) {
+  .loginSplit {
+    grid-template-columns: 1fr;
+  }
+  .loginShowcase {
+    display: none;
+  }
+  .loginWorkspace {
+    background:
+      radial-gradient(
+        800px 440px at 50% -10%,
+        var(--neh-brand-soft, rgba(47, 108, 255, 0.1)) 0%,
+        transparent 60%
+      ),
+      var(--neh-bg-canvas, var(--neh-bg));
+  }
+  .loginMobileBrand {
+    display: flex;
+  }
+}
+
 @keyframes fadeUp {
   from {
     opacity: 0;
@@ -150,12 +565,80 @@
 .connectCard {
   background: var(--neh-bg-elevated);
   border: 1px solid var(--neh-line);
-  border-radius: 18px;
-  padding: 24px 28px;
-  box-shadow: 0 6px 24px -8px rgba(15, 23, 42, 0.06);
+  border-radius: 20px;
+  padding: 32px 30px 28px;
+  box-shadow:
+    0 12px 36px -12px rgba(15, 23, 42, 0.08),
+    0 2px 8px -2px rgba(15, 23, 42, 0.04);
   transition:
     border-color 0.3s var(--neh-ease),
     box-shadow 0.3s var(--neh-ease);
+}
+
+.loginBrand {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.loginBrandError {
+  animation: shake 0.38s var(--neh-ease);
+}
+
+.loginLogoWrap {
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid var(--neh-line);
+  display: grid;
+  place-items: center;
+  box-shadow:
+    0 8px 20px -6px rgba(47, 108, 255, 0.22),
+    0 2px 6px rgba(15, 23, 42, 0.05);
+  transition:
+    transform 0.3s var(--neh-spring),
+    box-shadow 0.3s var(--neh-ease);
+}
+
+.loginBrandConnecting .loginLogoWrap {
+  animation: logoPulse 1.6s ease-in-out infinite;
+}
+
+.loginLogo {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  display: block;
+}
+
+@keyframes logoPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 8px 20px -6px rgba(47, 108, 255, 0.24),
+      0 0 0 0 rgba(47, 108, 255, 0.18);
+  }
+  50% {
+    box-shadow:
+      0 10px 24px -6px rgba(47, 108, 255, 0.34),
+      0 0 0 6px rgba(47, 108, 255, 0);
+  }
+}
+
+.loginTitle {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--neh-text);
+  margin: 0;
+}
+
+.loginSubtitle {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--neh-muted);
 }
 
 .connStage {
@@ -486,13 +969,12 @@
 .shell button.btnPrimary:not(.btnPrimaryConnecting):not(:disabled):hover {
   background: var(--neh-brand-hover) !important;
   border-color: var(--neh-brand-hover) !important;
-  transform: translateY(-1.5px);
   box-shadow: 0 10px 26px -7px
     color-mix(in srgb, var(--neh-brand) 62%, transparent);
 }
 
 .shell button.btnPrimary:not(.btnPrimaryConnecting):not(:disabled):active {
-  transform: translateY(0) scale(0.982);
+  transform: scale(0.988);
   box-shadow: 0 4px 12px -4px
     color-mix(in srgb, var(--neh-brand) 48%, transparent);
 }
@@ -536,23 +1018,21 @@
 .dashboard {
   position: relative;
   width: 100%;
-  max-width: 840px;
+  max-width: 1040px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 
 .connBar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 16px;
   flex-wrap: wrap;
-  padding: 14px 18px;
-  border-radius: 16px;
-  background: var(--neh-bg-elevated);
-  border: 1px solid var(--neh-line);
+  padding: 4px 2px 12px;
+  border-bottom: 1px solid var(--neh-line);
 }
 
 .connBarLeft {
@@ -698,7 +1178,14 @@ button.metaChipInteractive:hover {
 .dashboardStack {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+}
+
+.bentoHeroGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
 }
 
 .alert {
@@ -707,12 +1194,81 @@ button.metaChipInteractive:hover {
 
 .heroCard {
   position: relative;
-  padding: 22px 24px 20px;
-  border-radius: 18px;
+  padding: 22px 24px;
+  border-radius: 16px;
   background: var(--neh-bg-elevated);
   border: 1px solid var(--neh-line);
-  box-shadow: 0 10px 28px -18px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 8px 24px -18px rgba(15, 23, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
   overflow: hidden;
+}
+
+.heroTop {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gaugeCard {
+  padding: 22px 24px;
+  border-radius: 16px;
+  background: var(--neh-bg-elevated);
+  border: 1px solid var(--neh-line);
+  box-shadow: 0 8px 24px -18px rgba(15, 23, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.gaugeCardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.gaugeCardBody {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.gaugeStats {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gaugeStatRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.gaugeStatLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--neh-muted);
+}
+
+.gaugeStatVal {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--neh-text);
+}
+
+@media (max-width: 820px) {
+  .bentoHeroGrid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .heroCard::before {

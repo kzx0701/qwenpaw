@@ -8,7 +8,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -36,15 +36,16 @@ import {
   Globe,
   HelpCircle,
   KeyRound,
-  Laptop,
-  Link2,
   Loader2,
+  LogIn,
+  LogOut,
   RefreshCw,
   ShieldCheck,
-  Unlink,
   User,
   type LucideIcon,
 } from "lucide-react";
+
+import logoUrl from "../../tauri-hub/logo.png";
 
 import {
   emitEnterpriseHubStatusChanged,
@@ -55,6 +56,8 @@ import {
   type HubUsage,
 } from "../../api/modules/enterpriseHub";
 import { HubModeContext } from "../../contexts/HubModeContext";
+import { DEFAULT_AVATAR } from "../../stores/localAvatarStore";
+import { getPostLoginHref } from "../../utils/navigationMode";
 import {
   creditMicros,
   creditProgress,
@@ -114,14 +117,21 @@ function saveRememberedAccount(
 }
 
 const zhCopy = {
-  title: "企业 Hub",
-  disconnected: "尚未关联",
-  connectingBadge: "正在连接…",
-  connected: "已关联",
-  server: "Hub 地址",
+  title: "新小蝶桌面端",
+  dashboardTitle: "账号与额度",
+  quotaOverview: "配额分布",
+  brandName: "新小蝶",
+  brandEdition: "桌面端",
+  loginWelcome: "欢迎登录",
+  loginSubtitle: "使用企业账号进入工作空间",
+  heroTag: "NEWDEE DESKTOP",
+  disconnected: "尚未登录",
+  connectingBadge: "正在登录…",
+  connected: "已登录",
+  server: "企业Hub 地址",
   serverExample:
     "支持域名（https://hub.example.com）或内网 IP（http://192.168.1.10:8000）",
-  username: "企业账号",
+  username: "账号",
   usernamePlaceholder: "输入企业用户名",
   password: "密码",
   passwordPlaceholder: "输入登录密码",
@@ -131,23 +141,23 @@ const zhCopy = {
   securityBadge: "凭证加密存储",
   securityRule1: "密码默认不保存；勾选记住密码后由宿主密钥加密存储",
   securityRule2: "模型与会话凭证由宿主密钥体系加密存储",
-  securityRule3: "重新关联将自动轮换当前设备凭证",
-  connect: "关联",
-  connecting: "关联中…",
+  securityRule3: "重新登录将自动轮换当前设备凭证",
+  connect: "登录",
+  connecting: "登录中…",
   refresh: "刷新",
-  disconnect: "解除关联",
-  disconnecting: "解除中…",
-  disconnectConfirmTitle: "解除当前企业关联？",
-  disconnectConfirmDesc: "将清除本机企业模型与加密凭证",
-  disconnectConfirmOk: "解除",
+  disconnect: "退出登录",
+  disconnecting: "退出中…",
+  disconnectConfirmTitle: "退出当前企业账号？",
+  disconnectConfirmDesc: "退出后将清除本机企业模型与加密凭证，并返回登录页",
+  disconnectConfirmOk: "退出登录",
   cancel: "取消",
   copyUrl: "点击复制完整地址",
-  copiedUrl: "已复制 Hub 地址",
+  copiedUrl: "已复制服务器地址",
   staleBadge: "缓存数据",
-  staleTip: "暂时无法连上 Hub，当前展示最近一次成功数据",
-  unavailable: "账号已关联，暂未获取到积分数据",
+  staleTip: "暂时无法连接服务器，当前展示最近一次成功数据",
+  unavailable: "账号已登录，暂未获取到积分数据",
   retry: "重试",
-  invalidCredits: "Hub 返回的积分格式异常",
+  invalidCredits: "服务器返回的积分格式异常",
   monthlyRemaining: "本月可用积分",
   unlimited: "不限额",
   charged: "本月已扣",
@@ -162,28 +172,35 @@ const zhCopy = {
   organizationBlocked: "企业总积分已用尽，模型请求将暂停",
   memberBlocked: "个人积分已用尽，请联系管理员调整额度",
   legacyTag: "Token 模式",
-  legacyTip: "当前 Hub 未启用积分字段，按 Token 展示",
+  legacyTip: "当前服务未启用积分字段，按 Token 展示",
   tokens: "Token",
   tokenRemainingLabel: "本月剩余 Token",
   tokenLimit: "月度额度",
   tokenUsed: "已扣用量",
   tokenReserved: "在途预留",
-  connectedToast: "企业 Hub 已关联",
-  disconnectedToast: "已解除关联",
-  invalidUrl: "Hub 地址格式无效",
-  unreachable: "无法连接 Hub，请检查地址或网络",
+  connectedToast: "登录成功",
+  disconnectedToast: "已退出登录",
+  invalidUrl: "服务器地址格式无效",
+  unreachable: "无法连接服务器，请检查地址或网络",
   invalidCredentials: "企业账号或密码错误",
-  byocDisabled: "该 Hub 未开放桌面端接入，请联系管理员",
-  serverError: "Hub 返回错误",
-  unknownError: "关联失败，请重试",
+  byocDisabled: "该服务端未开放桌面端接入，请联系管理员",
+  serverError: "服务器返回错误",
+  unknownError: "登录失败，请重试",
 };
 
 const enCopy: typeof zhCopy = {
-  title: "Enterprise Hub",
-  disconnected: "Not connected",
-  connectingBadge: "Connecting…",
-  connected: "Connected",
-  server: "Hub address",
+  title: "Newdee Desktop",
+  dashboardTitle: "Account & Usage",
+  quotaOverview: "Quota Distribution",
+  brandName: "Newdee",
+  brandEdition: "Desktop",
+  loginWelcome: "Welcome back",
+  loginSubtitle: "Access your enterprise workspace",
+  heroTag: "NEWDEE DESKTOP",
+  disconnected: "Signed out",
+  connectingBadge: "Signing in…",
+  connected: "Signed in",
+  server: "Enterprise Hub URL",
   serverExample:
     "HTTPS domain (https://hub.example.com) or LAN IP (http://192.168.1.10:8000)",
   username: "Account",
@@ -193,28 +210,29 @@ const enCopy: typeof zhCopy = {
   rememberAccount: "Remember account",
   rememberPassword: "Remember password",
   passwordTip:
-    "Used once for login by default; stored encrypted on this device only if you tick Remember password",
+    "Used once for sign-in by default; stored encrypted on this device only if you tick Remember password",
   securityBadge: "Encrypted credentials",
   securityRule1:
     "Password is not saved unless you tick Remember password (then encrypted)",
   securityRule2: "Credentials are encrypted by host secret store",
-  securityRule3: "Reconnecting rotates this device's model key",
-  connect: "Connect",
-  connecting: "Connecting…",
+  securityRule3: "Signing in again rotates this device's model key",
+  connect: "Sign in",
+  connecting: "Signing in…",
   refresh: "Refresh",
-  disconnect: "Disconnect",
-  disconnecting: "Disconnecting…",
-  disconnectConfirmTitle: "Disconnect enterprise account?",
-  disconnectConfirmDesc: "Local enterprise models and credentials will be cleared",
-  disconnectConfirmOk: "Disconnect",
+  disconnect: "Sign out",
+  disconnecting: "Signing out…",
+  disconnectConfirmTitle: "Sign out of enterprise account?",
+  disconnectConfirmDesc:
+    "Local enterprise models and credentials will be cleared and you will return to sign-in",
+  disconnectConfirmOk: "Sign out",
   cancel: "Cancel",
   copyUrl: "Click to copy full URL",
-  copiedUrl: "Hub URL copied",
+  copiedUrl: "Server URL copied",
   staleBadge: "Cached",
-  staleTip: "Hub unreachable right now; showing last successful snapshot",
-  unavailable: "Connected, but credit details are unavailable",
+  staleTip: "Server unreachable right now; showing last successful snapshot",
+  unavailable: "Signed in, but credit details are unavailable",
   retry: "Retry",
-  invalidCredits: "Hub returned an invalid credit balance",
+  invalidCredits: "Server returned an invalid credit balance",
   monthlyRemaining: "Credits available",
   unlimited: "Unlimited",
   charged: "Charged",
@@ -229,20 +247,20 @@ const enCopy: typeof zhCopy = {
   organizationBlocked: "Organization credits exhausted; requests paused",
   memberBlocked: "Personal credits exhausted; contact your admin",
   legacyTag: "Token mode",
-  legacyTip: "This Hub reports token allowance instead of credits",
+  legacyTip: "This server reports token allowance instead of credits",
   tokens: "tokens",
   tokenRemainingLabel: "Tokens available",
   tokenLimit: "Allowance",
   tokenUsed: "Charged",
   tokenReserved: "Reserved",
-  connectedToast: "Enterprise Hub connected",
-  disconnectedToast: "Enterprise account disconnected",
-  invalidUrl: "Invalid Hub address",
-  unreachable: "Hub unreachable; check URL or network",
+  connectedToast: "Signed in",
+  disconnectedToast: "Signed out",
+  invalidUrl: "Invalid server URL",
+  unreachable: "Server unreachable; check URL or network",
   invalidCredentials: "Incorrect account or password",
-  byocDisabled: "Desktop access is disabled on this Hub",
-  serverError: "Hub error",
-  unknownError: "Connection failed",
+  byocDisabled: "Desktop access is disabled on this server",
+  serverError: "Server error",
+  unknownError: "Sign-in failed",
 };
 
 function errorCode(error: unknown): string {
@@ -570,9 +588,9 @@ function CreditLedger({
         />
       ) : null}
 
-      <section className={heroClass} aria-label={text.monthlyRemaining}>
-        <div className={styles.heroMain}>
-          <div className={styles.heroLeft}>
+      <div className={styles.bentoHeroGrid}>
+        <section className={heroClass} aria-label={text.monthlyRemaining}>
+          <div className={styles.heroTop}>
             <div className={styles.heroKickerRow}>
               <span className={styles.heroKicker}>{text.monthlyRemaining}</span>
               <span className={chipClass}>
@@ -592,50 +610,88 @@ function CreditLedger({
             </div>
           </div>
 
-          <CreditRing
-            percentRemaining={remainingPct}
-            tone={tone}
-            unlimited={balance.remaining === null}
-          />
-        </div>
-
-        {shares !== null && (
-          <div className={styles.stackMeter}>
-            <div
-              className={styles.stackBar}
-              role="progressbar"
-              aria-valuenow={Math.round(usedProgress ?? 0)}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
+          {shares !== null && (
+            <div className={styles.stackMeter}>
               <div
-                className={`${styles.barSeg} ${styles.barSegCharged}`}
-                style={{ width: `${shares.chargedPct}%` }}
-              />
-              <div
-                className={`${styles.barSeg} ${styles.barSegReserved}`}
-                style={{ width: `${shares.reservedPct}%` }}
-              />
-            </div>
-            <div className={styles.stackLegend}>
-              <span>
-                <i className={`${styles.dot} ${styles.dotCharged}`} />
-                {text.charged} {shares.chargedPct.toFixed(0)}%
-              </span>
-              <Tooltip title={text.reservedTip}>
-                <span className={styles.legendInteractive}>
-                  <i className={`${styles.dot} ${styles.dotReserved}`} />
-                  {text.reserved} {shares.reservedPct.toFixed(0)}%
+                className={styles.stackBar}
+                role="progressbar"
+                aria-valuenow={Math.round(usedProgress ?? 0)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div
+                  className={`${styles.barSeg} ${styles.barSegCharged}`}
+                  style={{ width: `${shares.chargedPct}%` }}
+                />
+                <div
+                  className={`${styles.barSeg} ${styles.barSegReserved}`}
+                  style={{ width: `${shares.reservedPct}%` }}
+                />
+              </div>
+              <div className={styles.stackLegend}>
+                <span>
+                  <i className={`${styles.dot} ${styles.dotCharged}`} />
+                  {text.charged} {shares.chargedPct.toFixed(0)}%
                 </span>
-              </Tooltip>
-              <span>
-                <i className={`${styles.dot} ${styles.dotRemaining}`} />
-                {text.remainingLegend} {shares.remainingPct.toFixed(0)}%
-              </span>
+                <Tooltip title={text.reservedTip}>
+                  <span className={styles.legendInteractive}>
+                    <i className={`${styles.dot} ${styles.dotReserved}`} />
+                    {text.reserved} {shares.reservedPct.toFixed(0)}%
+                  </span>
+                </Tooltip>
+                <span>
+                  <i className={`${styles.dot} ${styles.dotRemaining}`} />
+                  {text.remainingLegend} {shares.remainingPct.toFixed(0)}%
+                </span>
+              </div>
+            </div>
+          )}
+        </section>
+
+        <section className={styles.gaugeCard} aria-label={text.quotaOverview}>
+          <div className={styles.gaugeCardHead}>
+            <span className={styles.heroKicker}>{text.quotaOverview}</span>
+          </div>
+          <div className={styles.gaugeCardBody}>
+            <CreditRing
+              percentRemaining={remainingPct}
+              tone={tone}
+              unlimited={balance.remaining === null}
+            />
+            <div className={styles.gaugeStats}>
+              <div className={styles.gaugeStatRow}>
+                <span className={styles.gaugeStatLabel}>
+                  <i className={`${styles.dot} ${styles.dotRemaining}`} />
+                  {text.remainingLegend}
+                </span>
+                <strong className={styles.gaugeStatVal}>
+                  {balance.remaining === null
+                    ? text.unlimited
+                    : format(balance.remaining)}
+                </strong>
+              </div>
+              <div className={styles.gaugeStatRow}>
+                <span className={styles.gaugeStatLabel}>
+                  <i className={`${styles.dot} ${styles.dotCharged}`} />
+                  {text.charged}
+                </span>
+                <strong className={styles.gaugeStatVal}>
+                  {format(balance.charged)}
+                </strong>
+              </div>
+              <div className={styles.gaugeStatRow}>
+                <span className={styles.gaugeStatLabel}>
+                  <i className={`${styles.dot} ${styles.dotReserved}`} />
+                  {text.reserved}
+                </span>
+                <strong className={styles.gaugeStatVal}>
+                  {format(balance.reserved)}
+                </strong>
+              </div>
             </div>
           </div>
-        )}
-      </section>
+        </section>
+      </div>
 
       <div className={styles.bentoGrid}>
         <MetricTile
@@ -841,12 +897,35 @@ function UsagePanel({
   return <LegacyUsage usage={usage} locale={locale} text={text} />;
 }
 
-export default function EnterpriseHubPage() {
+export default function EnterpriseHubPage({
+  standalone = false,
+}: {
+  standalone?: boolean;
+} = {}) {
   const hubMode = useContext(HubModeContext);
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { i18n } = useTranslation();
   const locale = i18n.language || "zh-CN";
   const text = locale.startsWith("zh") ? zhCopy : enCopy;
   const { token } = theme.useToken();
+
+  const rawRedirect = searchParams.get("redirect") || "/chat";
+  const redirectTarget =
+    rawRedirect.startsWith("/") &&
+    !rawRedirect.startsWith("//") &&
+    !rawRedirect.startsWith("/enterprise-hub/connect")
+      ? rawRedirect
+      : "/chat";
+
+  const finishStandaloneNavigation = useCallback(() => {
+    const osHref = getPostLoginHref(window.location.pathname, redirectTarget);
+    if (osHref) {
+      window.location.replace(osHref);
+      return;
+    }
+    navigate(redirectTarget, { replace: true });
+  }, [navigate, redirectTarget]);
 
   const [form] = Form.useForm<ConnectValues>();
   const [status, setStatus] = useState<HubStatus | null>(null);
@@ -961,10 +1040,19 @@ export default function EnterpriseHubPage() {
     }
   }, [loading, status?.connected]);
 
+  useEffect(() => {
+    if (!standalone || hubMode || loading || !status?.connected) return;
+    finishStandaloneNavigation();
+  }, [finishStandaloneNavigation, hubMode, loading, standalone, status?.connected]);
+
   const urlValid = useMemo(() => looksLikeUrl(watchedUrl), [watchedUrl]);
 
   if (hubMode) {
     return <Navigate to="/chat" replace />;
+  }
+
+  if (standalone && !loading && status?.connected) {
+    return null;
   }
 
   const connect = async (values: ConnectValues) => {
@@ -1082,6 +1170,7 @@ export default function EnterpriseHubPage() {
 
   const pageStyle = {
     "--neh-bg": token.colorBgContainer || "#ffffff",
+    "--neh-bg-canvas": token.colorBgLayout || token.colorBgContainer || "#f5f7fb",
     "--neh-bg-elevated":
       token.colorBgElevated || token.colorBgContainer || "#ffffff",
     "--neh-bg-soft": token.colorFillTertiary || "rgba(15, 23, 42, 0.03)",
@@ -1116,7 +1205,10 @@ export default function EnterpriseHubPage() {
   );
 
   return (
-    <main className={styles.shell} style={pageStyle}>
+    <main
+      className={`${styles.shell} ${standalone ? styles.shellStandalone : ""}`}
+      style={pageStyle}
+    >
       {loading ? (
         <div className={`${styles.loading} ${styles.fadeUp}`}>
           <div className={styles.loadingOrb}>
@@ -1127,23 +1219,9 @@ export default function EnterpriseHubPage() {
         <div key="connected" className={`${styles.dashboard} ${styles.fadeUp}`}>
           <header className={styles.connBar}>
             <div className={styles.connBarLeft}>
-              <div className={styles.liveBadge} aria-hidden="true">
-                <span className={styles.liveRing} />
-                <span
-                  className={`${styles.liveRing} ${styles.liveRingDelayed}`}
-                />
-                <span className={styles.liveCore}>
-                  <Building2 size={17} strokeWidth={1.8} />
-                </span>
-              </div>
-
               <div className={styles.connIdentity}>
                 <div className={styles.connTitleRow}>
-                  <h1>{text.title}</h1>
-                  <span className={`${styles.pill} ${styles.pillOnline}`}>
-                    <span className={styles.statusDot} />
-                    {text.connected}
-                  </span>
+                  <h1>{text.dashboardTitle}</h1>
                   {stale && (
                     <Tooltip title={text.staleTip}>
                       <span className={`${styles.pill} ${styles.pillStale}`}>
@@ -1169,15 +1247,6 @@ export default function EnterpriseHubPage() {
                       {copied ? <Check size={11} /> : <Copy size={11} />}
                     </button>
                   </Tooltip>
-                  {lastUpdated && (
-                    <span className={styles.syncTime}>
-                      {new Intl.DateTimeFormat(locale, {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        second: "2-digit",
-                      }).format(lastUpdated)}
-                    </span>
-                  )}
                 </div>
               </div>
             </div>
@@ -1212,7 +1281,7 @@ export default function EnterpriseHubPage() {
                     disconnecting ? (
                       <Loader2 size={15} className={styles.spin} />
                     ) : (
-                      <Unlink size={15} />
+                      <LogOut size={15} />
                     )
                   }
                   disabled={refreshing || disconnecting}
@@ -1245,18 +1314,288 @@ export default function EnterpriseHubPage() {
             </section>
           )}
         </div>
+      ) : standalone ? (
+        <div key="standalone-login" className={styles.loginSplit}>
+          <aside className={styles.loginShowcase} aria-hidden="true">
+            <div className={styles.showcaseOrbs}>
+              <span className={`${styles.orb} ${styles.orbPrimary}`} />
+              <span className={`${styles.orb} ${styles.orbSecondary}`} />
+            </div>
+            <div className={styles.showcaseGrid} />
+
+            <div className={styles.showcaseMinimal}>
+              <div
+                className={`${styles.brandStage} ${
+                  stageState === "connecting" ? styles.brandStageActive : ""
+                }`}
+              >
+                <span className={styles.brandAura} />
+                <img
+                  src={logoUrl}
+                  alt={text.brandName}
+                  className={styles.brandHeroLogo}
+                  draggable={false}
+                />
+              </div>
+
+              <div className={styles.showcaseBrandBlock}>
+                <div className={styles.showcaseTitleRow}>
+                  <h2 className={styles.showcaseTitle}>{text.brandName}</h2>
+                  <span className={styles.showcaseEdition}>
+                    {text.brandEdition}
+                  </span>
+                </div>
+                <span className={styles.showcaseSub}>{text.heroTag}</span>
+              </div>
+            </div>
+          </aside>
+
+          <section className={styles.loginWorkspace}>
+            <div className={styles.workspaceBackdrop} aria-hidden="true">
+              <span className={styles.workspaceGlow} />
+              <img
+                src={DEFAULT_AVATAR}
+                alt=""
+                className={styles.workspaceMascot}
+                draggable={false}
+              />
+            </div>
+
+            <div className={styles.loginFormShell}>
+              <div className={styles.loginMobileBrand}>
+                <div className={styles.loginLogoWrap}>
+                  <img
+                    src={logoUrl}
+                    alt={text.title}
+                    className={styles.loginLogo}
+                    draggable={false}
+                  />
+                </div>
+                <span>{text.title}</span>
+              </div>
+
+              <header
+                key={stageState === "error" ? `head-err-${shakeKey}` : "head"}
+                className={`${styles.loginHeader} ${
+                  stageState === "error" ? styles.loginHeaderError : ""
+                }`}
+              >
+                <h1 className={styles.loginWelcome}>{text.loginWelcome}</h1>
+                {stageState === "error" && connectError ? (
+                  <div className={styles.loginErrorBanner} role="alert">
+                    <AlertCircle size={15} />
+                    <span>{connectError}</span>
+                  </div>
+                ) : (
+                  <p className={styles.loginLead}>{text.loginSubtitle}</p>
+                )}
+              </header>
+
+              <Form
+                form={form}
+                layout="vertical"
+                className={`${styles.form} ${styles.loginFormAnimated}`}
+                requiredMark={false}
+                initialValues={{
+                  baseUrl: remembered.baseUrl || DEFAULT_HUB_URL,
+                  username: remembered.username,
+                  password: rememberPassword
+                    ? (savedProfiles.find(
+                        (item) => item.baseUrl === remembered.baseUrl,
+                      )?.password ?? "")
+                    : "",
+                }}
+                onValuesChange={(changed: Partial<ConnectValues>) => {
+                  if (typeof changed.baseUrl === "string") {
+                    setWatchedUrl(changed.baseUrl);
+                    const typed = changed.baseUrl.trim().replace(/\/+$/, "").toLowerCase();
+                    const matched = savedProfiles.find(
+                      (item) => item.baseUrl.toLowerCase() === typed,
+                    );
+                    if (matched) {
+                      if (rememberAccount && matched.username) {
+                        form.setFieldValue("username", matched.username);
+                      }
+                      if (rememberPassword && matched.password) {
+                        form.setFieldValue("password", matched.password);
+                      }
+                    }
+                  }
+                  if (connectError) setConnectError("");
+                }}
+                onFinish={(values: ConnectValues) => void connect(values)}
+              >
+                <Form.Item
+                  name="baseUrl"
+                  label={
+                    <span className={styles.fieldLabel}>
+                      <span>{text.server}</span>
+                      <Tooltip title={text.serverExample}>
+                        <span className={styles.tipTrigger} tabIndex={0}>
+                          <HelpCircle size={12} />
+                        </span>
+                      </Tooltip>
+                    </span>
+                  }
+                  rules={[
+                    { required: true, whitespace: true, message: text.invalidUrl },
+                  ]}
+                >
+                  <AutoComplete
+                    size="large"
+                    disabled={connecting}
+                    className={styles.hubUrlSelect}
+                    popupClassName={styles.hubUrlPopup}
+                    options={savedProfiles.map((item) => ({
+                      value: item.baseUrl,
+                      label: (
+                        <span className={styles.hubOption}>
+                          <Globe size={13} />
+                          <span className={styles.hubOptionUrl}>{item.baseUrl}</span>
+                        </span>
+                      ),
+                    }))}
+                    filterOption={(input, option) =>
+                      !input ||
+                      String(option?.value ?? "")
+                        .toLowerCase()
+                        .includes(input.trim().toLowerCase())
+                    }
+                  >
+                    <Input
+                      size="large"
+                      placeholder="https://hub.example.com"
+                      autoComplete="off"
+                      prefix={<Globe size={16} className={styles.inputIcon} />}
+                      suffix={
+                        <span
+                          className={`${styles.urlDot} ${
+                            urlValid ? styles.urlDotOk : styles.urlDotBad
+                          }`}
+                          aria-hidden="true"
+                        />
+                      }
+                    />
+                  </AutoComplete>
+                </Form.Item>
+
+                <Form.Item
+                  name="username"
+                  label={<span className={styles.fieldLabel}>{text.username}</span>}
+                  rules={[
+                    {
+                      required: true,
+                      whitespace: true,
+                      message: text.usernamePlaceholder,
+                    },
+                  ]}
+                >
+                  <Input
+                    size="large"
+                    disabled={connecting}
+                    placeholder={text.usernamePlaceholder}
+                    autoComplete="username"
+                    prefix={<User size={16} className={styles.inputIcon} />}
+                  />
+                </Form.Item>
+
+                <Form.Item
+                  name="password"
+                  label={
+                    <span className={styles.fieldLabel}>
+                      <span>{text.password}</span>
+                      <Tooltip title={text.passwordTip}>
+                        <span className={styles.inlineShield} tabIndex={0}>
+                          <ShieldCheck size={13} />
+                        </span>
+                      </Tooltip>
+                    </span>
+                  }
+                  rules={[{ required: true, message: text.passwordPlaceholder }]}
+                >
+                  <Input.Password
+                    ref={passwordInputRef}
+                    size="large"
+                    disabled={connecting}
+                    placeholder={text.passwordPlaceholder}
+                    autoComplete="current-password"
+                    prefix={<KeyRound size={16} className={styles.inputIcon} />}
+                  />
+                </Form.Item>
+
+                <div className={styles.rememberRow}>
+                  <Checkbox
+                    checked={rememberAccount}
+                    disabled={connecting}
+                    onChange={(event) => {
+                      setRememberAccount(event.target.checked);
+                      if (!event.target.checked) setRememberPassword(false);
+                    }}
+                  >
+                    {text.rememberAccount}
+                  </Checkbox>
+                  <Checkbox
+                    checked={rememberPassword}
+                    disabled={connecting}
+                    onChange={(event) => {
+                      setRememberPassword(event.target.checked);
+                      if (event.target.checked) setRememberAccount(true);
+                    }}
+                  >
+                    {text.rememberPassword}
+                  </Checkbox>
+                </div>
+
+                <Button
+                  type="primary"
+                  size="large"
+                  block
+                  htmlType="submit"
+                  disabled={false}
+                  autoInsertSpace={false}
+                  className={`${styles.btnPrimary} ${styles.submitBtn} ${
+                    connecting ? styles.btnPrimaryConnecting : ""
+                  }`}
+                  icon={
+                    connecting ? (
+                      <Loader2 size={16} className={styles.spin} />
+                    ) : (
+                      <LogIn size={16} />
+                    )
+                  }
+                >
+                  {connecting ? text.connecting : text.connect}
+                </Button>
+              </Form>
+            </div>
+          </section>
+        </div>
       ) : (
         <div
           key="disconnected"
           className={`${styles.centerStage} ${styles.fadeUp}`}
         >
           <section className={styles.connectCard}>
-            <ConnectionStage state={stageState} shakeKey={shakeKey} />
+            <div
+              key={stageState === "error" ? `brand-err-${shakeKey}` : "brand"}
+              className={`${styles.loginBrand} ${
+                stageState === "connecting" ? styles.loginBrandConnecting : ""
+              } ${stageState === "error" ? styles.loginBrandError : ""}`}
+            >
+              <div className={styles.loginLogoWrap}>
+                <img
+                  src={logoUrl}
+                  alt={text.title}
+                  className={styles.loginLogo}
+                  draggable={false}
+                />
+              </div>
+            </div>
 
             <div className={styles.connectHead}>
-              <h1>{text.title}</h1>
-              <div className={styles.badgeStrip}>
-                {stageState === "error" && connectError ? (
+              <h1 className={styles.loginTitle}>{text.title}</h1>
+              {stageState === "error" && connectError ? (
+                <div className={styles.badgeStrip}>
                   <Tooltip title={connectError}>
                     <span
                       key={`err-${shakeKey}`}
@@ -1267,33 +1606,10 @@ export default function EnterpriseHubPage() {
                       <span className={styles.pillText}>{connectError}</span>
                     </span>
                   </Tooltip>
-                ) : (
-                  <>
-                    <span
-                      key={stageState}
-                      className={`${styles.pill} ${
-                        stageState === "connecting" ? styles.pillConnecting : ""
-                      } ${styles.pillSwap}`}
-                    >
-                      <span className={styles.statusDot} />
-                      {connecting ? text.connectingBadge : text.disconnected}
-                    </span>
-                    <Popover
-                      content={securityContent}
-                      placement="bottom"
-                      trigger={["hover", "click"]}
-                    >
-                      <button
-                        type="button"
-                        className={`${styles.pill} ${styles.pillSecurity}`}
-                      >
-                        <ShieldCheck size={13} />
-                        <span>{text.securityBadge}</span>
-                      </button>
-                    </Popover>
-                  </>
-                )}
-              </div>
+                </div>
+              ) : (
+                <p className={styles.loginSubtitle}>{text.loginSubtitle}</p>
+              )}
             </div>
 
             <Form
@@ -1357,9 +1673,6 @@ export default function EnterpriseHubPage() {
                       <span className={styles.hubOption}>
                         <Globe size={13} />
                         <span className={styles.hubOptionUrl}>{item.baseUrl}</span>
-                        {item.username ? (
-                          <small className={styles.hubOptionUser}>{item.username}</small>
-                        ) : null}
                       </span>
                     ),
                   }))}
@@ -1468,7 +1781,7 @@ export default function EnterpriseHubPage() {
                   connecting ? (
                     <Loader2 size={16} className={styles.spin} />
                   ) : (
-                    <Link2 size={16} />
+                    <LogIn size={16} />
                   )
                 }
               >
