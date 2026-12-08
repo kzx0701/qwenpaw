@@ -38,6 +38,7 @@ export const providerIcon = (provider: string) => {
     case "siliconflow-intl":
       return "https://img.alicdn.com/imgextra/i1/O1CN01TUkzVC1clAoPa2ix8_!!6000000003640-2-tps-520-520.png";
     case "qwenpaw-local":
+    case "newdee-enterprise-hub":
       return `${import.meta.env.BASE_URL}newdee-hub-logo.png`;
     case "zhipu-cn":
     case "zhipu-intl":

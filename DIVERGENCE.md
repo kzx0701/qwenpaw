@@ -118,3 +118,32 @@
 | tests/unit/app/routers/test_healthz.py | 补充 `/api/healthz` 返回 `plugins_ready` 字段的断言 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
 | console/src/pages/Chat/index.module.less | 在桌面端全局收紧 `.qwenpaw-bubble`、`bubble-content-wrapper` 及其直接子项与 `bubble-content` 的 `min-width: 0; max-width: 100%`，并允许 Markdown 表格单元格 `white-space: normal` 自动换行，防止宽代码块或表格撑爆整条气泡导致右侧内容截断 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
 | console/src/pages/Chat/index.module.test.ts | 补充桌面端气泡防撑宽与 Markdown 表格换行样式单测断言 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| src/qwenpaw/providers/model_info.py | 为 `ModelInfo` 增加 `effective_credit_multiplier` 字段以承接企业 Hub 积分倍率目录字段 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| src/qwenpaw/providers/provider_catalog.py | 注册内置 `PROVIDER_ENTERPRISE_HUB`（`id="newdee-enterprise-hub"`）至 `BUILTIN_PROVIDERS` | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| src/qwenpaw/providers/provider_discovery_policy.py | 为内置 `newdee-enterprise-hub` 注册发现策略（目录由企业 Hub 连接管理，禁用常规自动发现） | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| src/qwenpaw/providers/provider_manager_persistence.py | 增加 `_migrate_superseded_plugin_providers`，启动时将旧插件路径 `providers/plugin/newdee-enterprise-hub.json` 迁移到内置目录 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| src/qwenpaw/app/workspace/bootstrap_factory.py | 在内置生命周期 Hook 列表注册 `EnterpriseBeginTurnHook` 与 `EnterpriseEndTurnHook` | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| src/qwenpaw/plugins/loader.py | 声明 `BUILTIN_SUPPRESSED_PLUGIN_IDS` 并在插件发现阶段跳过已内建的 `newdee-enterprise-hub` 磁盘插件 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| src/qwenpaw/app/routers/plugins.py | `_list_plugins_from_disk` 同步跳过 `BUILTIN_SUPPRESSED_PLUGIN_IDS`，避免已安装页与前端插件加载器重复暴露 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| src/qwenpaw/app/_app.py | 挂载内置 `/api/newdee-enterprise-hub` 路由并在启动阶段异步触发企业 Hub 模型目录刷新 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| console/src/layouts/registry/sidebarEntries.ts | `partitionSidebarEntries` 的 `global` 组同样排除固定侧栏项，避免设置项勾选冲突 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| console/src/layouts/registry/builtinRoutes.tsx | 注册内置 `/enterprise-hub` 路由及 `/plugin/newdee-enterprise-hub` 兼容重定向路由 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| console/src/layouts/registry/builtinRoutes.test.tsx | 同步更新 `EXPECTED_ROUTES` 路由清单断言 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| console/src/layouts/Sidebar.tsx | 将左下角卡片拆分为左侧（头像+名称，标准模式跳转 `/enterprise-hub` 并动态显示企业账号与状态）和右侧设置按钮（弹出快捷菜单），并在 Hub 模式下保持设置交互 | `[NEWDEE]` | 寇子轩 | 2026-12-08 |
+| console/src/layouts/sidebarA.module.less | 适配左下角 `.identity` 左右分离热区（`.identityMain` / `.identitySettingsBtn`）及企业 Hub 连接状态点样式 | `[NEWDEE]` | 寇子轩 | 2026-12-08 |
+| console/src/layouts/Sidebar.render.test.tsx | 同步更新左下角设置触发按钮单测，补充 `/enterprise-hub` 跳转与企业账号状态实时刷新断言 | `[NEWDEE]` | 寇子轩 | 2026-12-08 |
+| console/src/pages/SettingsCenter/useSidebarEntryGroups.ts | 在 Hub 模式下从侧栏快捷方式设置组过滤 `core.enterprise-hub` | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| console/src/pages/SettingsCenter/index.tsx | 将企业 Hub 加入设置中心 `global` 分组并在 Hub 模式下隐藏 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| console/src/App.tsx | 按 `hubMode` 开关同步切换客户端 `usage_submission_id` 企业归因注入 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| console/src/pages/Settings/Models/components/providerIcon.ts | 将 `newdee-enterprise-hub` 厂商图标映射为本地 `newdee-hub-logo.png` | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| console/src/pages/Settings/Models/components/ProviderIconComponent.tsx | 对 `newdee-enterprise-hub` 使用 `object-fit: contain` 避免裁切徽标 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| console/src/pages/Settings/Models/components/providerLetterIcon.tsx | 新增 `newdee-enterprise-hub` 字母头像兜底品牌蓝 `#2F6CFF` | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| console/src/pages/Chat/chatPayload.ts | 发送请求变换管线末尾注入企业 Hub `usage_submission_id` | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| console/src/pages/Chat/HostBubbles.tsx | 在助手回复卡片底部原生挂载 `EnterpriseTurnCredits` 单轮积分结算组件 | `[NEWDEE]` | 寇子轩 | 2026-12-07 |
+| console/src/locales/zh.json | 新增 `nav.enterpriseHub`、`settingsCenter.descriptions.enterpriseHub` 及侧栏 `connectEnterpriseHub` / `enterpriseHubConnected` / `enterpriseHubExhausted` 中文文案 | `[NEWDEE]` | 寇子轩 | 2026-12-08 |
+| console/src/locales/en.json | 新增 `nav.enterpriseHub`、`settingsCenter.descriptions.enterpriseHub` 及侧栏 `connectEnterpriseHub` / `enterpriseHubConnected` / `enterpriseHubExhausted` 英文文案 | `[NEWDEE]` | 寇子轩 | 2026-12-08 |
+| console/src/pages/Settings/Agents/components/AgentGallery.tsx | 放开 `default` 智能体列表行内与详情弹窗中的编辑入口，保留禁用/删除/置顶/拖拽保护 | `[NEWDEE]` | 寇子轩 | 2026-12-08 |
+| console/src/pages/Settings/Agents/components/AgentBackendFields.tsx | 新增 `locked` 参数用于在编辑 `default` 智能体时隐藏引擎切换卡片并维持底层表单字段 | `[NEWDEE]` | 寇子轩 | 2026-12-08 |
+| console/src/pages/Settings/Agents/components/AgentModal.tsx | 编辑 `default` 智能体时对 `AgentBackendFields` 传入 `locked` | `[NEWDEE]` | 寇子轩 | 2026-12-08 |
+| console/src/pages/Settings/Agents/index.tsx | 支持对 `default` 智能体安全重命名，并在未改名时保留 `"Default Agent"` 占位符以维持多语言切换 | `[NEWDEE]` | 寇子轩 | 2026-12-08 |
+| console/src/pages/Settings/Agents/components/AgentGallery.test.tsx | 同步更新 `default` 智能体详情及编辑按钮可点击的单测断言 | `[NEWDEE]` | 寇子轩 | 2026-12-08 |

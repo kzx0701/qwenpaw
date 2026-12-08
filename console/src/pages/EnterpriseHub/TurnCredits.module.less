@@ -1,0 +1,65 @@
+@keyframes pulseDot {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.turnPill {
+  font-size: 12px;
+  color: var(--app-text-secondary, #667085);
+  padding: 6px 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.coinsIcon {
+  opacity: 0.72;
+  flex-shrink: 0;
+}
+
+.retryBtn {
+  border: 0;
+  background: none;
+  color: var(--app-accent, #2f6cff);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 2px;
+  font-size: 12px;
+}
+
+.summaryRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.stateTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.settlingDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--app-accent, #2f6cff);
+  display: inline-block;
+  animation: pulseDot 1.4s ease-in-out infinite;
+}
+
+.settledIcon {
+  color: #10b981;
+}

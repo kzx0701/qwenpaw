@@ -42,6 +42,15 @@ import { RunningGlow } from "../components/interaction/RunningGlow";
 import SidebarSettingsPanel from "./SidebarSettingsPanel";
 import { clearAuthToken, getApiToken } from "../api/config";
 import { authApi } from "../api/modules/auth";
+import {
+  ENTERPRISE_HUB_STATUS_EVENT,
+  enterpriseHubApi,
+  type HubStatus,
+} from "../api/modules/enterpriseHub";
+import {
+  creditMicros,
+  isCreditBalance,
+} from "../pages/EnterpriseHub/credits";
 import api from "../api";
 import { useSidebarStore } from "../stores/sidebarStore";
 import { buildChatPath } from "../utils/sessionRoute";
@@ -149,6 +158,9 @@ export default function Sidebar({
   const [hubAdmin, setHubAdmin] = useState(false);
   const [hubUsername, setHubUsername] = useState("");
   const [authUsername, setAuthUsername] = useState("");
+  const [enterpriseStatus, setEnterpriseStatus] = useState<HubStatus | null>(
+    null,
+  );
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [accountLoading, setAccountLoading] = useState(false);
   const [runtimeRestarting, setRuntimeRestarting] = useState(false);
@@ -253,8 +265,8 @@ export default function Sidebar({
         rawSettingsMenu,
         focusItemIdSet,
         hiddenPluginItemIdSet,
-      ),
-    [focusItemIdSet, hiddenPluginItemIdSet, rawSettingsMenu],
+      ).filter((item) => !hubMode || item.id !== "core.enterprise-hub"),
+    [focusItemIdSet, hiddenPluginItemIdSet, hubMode, rawSettingsMenu],
   );
 
   const selectedFlatNav = useMemo(() => {
@@ -294,6 +306,46 @@ export default function Sidebar({
       .then((response) => setVersion(response?.version ?? ""))
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (hubMode) {
+      setEnterpriseStatus(null);
+      return undefined;
+    }
+    let cancelled = false;
+    void enterpriseHubApi
+      .getStatus()
+      .then((res) => {
+        if (!cancelled) setEnterpriseStatus(res);
+      })
+      .catch(() => {});
+
+    const handleEnterpriseHubUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<HubStatus | undefined>).detail;
+      if (detail) {
+        setEnterpriseStatus(detail);
+        return;
+      }
+      void enterpriseHubApi
+        .getStatus()
+        .then((res) => {
+          if (!cancelled) setEnterpriseStatus(res);
+        })
+        .catch(() => {});
+    };
+
+    window.addEventListener(
+      ENTERPRISE_HUB_STATUS_EVENT,
+      handleEnterpriseHubUpdate,
+    );
+    return () => {
+      cancelled = true;
+      window.removeEventListener(
+        ENTERPRISE_HUB_STATUS_EVENT,
+        handleEnterpriseHubUpdate,
+      );
+    };
+  }, [hubMode]);
 
   useEffect(() => {
     authApi
@@ -1045,14 +1097,67 @@ export default function Sidebar({
           />
         )}
         <div className={styles.collapseToggleContainer}>
-          <Popover
-            open={settingsOpen}
-            onOpenChange={setSettingsOpen}
-            placement={collapsed ? "rightBottom" : "topRight"}
-            trigger="click"
-            classNames={{ root: styles.quickSettingsPopover }}
-            destroyOnHidden
-            content={
+          {(() => {
+            const enterpriseConnected = Boolean(
+              !hubMode && enterpriseStatus?.connected,
+            );
+            const credits = enterpriseStatus?.usage?.member?.credits;
+            const creditRemainingZero =
+              isCreditBalance(credits) &&
+              credits.remaining !== null &&
+              creditMicros(credits.remaining) === 0n;
+            const enterpriseExhausted = Boolean(
+              enterpriseConnected &&
+                (enterpriseStatus?.usage?.organization_blocked ||
+                  enterpriseStatus?.usage?.member?.remaining === 0 ||
+                  creditRemainingZero),
+            );
+            const identityPrimaryLabel =
+              enterpriseConnected && enterpriseStatus?.username
+                ? enterpriseStatus.username
+                : authUsername || t("sidebar.localWorkspace");
+            const identityTitle = hubMode
+              ? t("sidebar.quickMenu.settings", "Settings")
+              : enterpriseConnected
+              ? [
+                  t("nav.enterpriseHub", "Enterprise Hub"),
+                  enterpriseStatus?.username,
+                  enterpriseStatus?.baseUrl,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : t("sidebar.connectEnterpriseHub");
+            const identitySecondaryContent = hubUsername ? (
+              "新小蝶 Hub"
+            ) : enterpriseConnected ? (
+              <span className={skin.identityStatus}>
+                <span
+                  className={`${skin.identityDot} ${
+                    enterpriseExhausted
+                      ? skin.identityDotWarn
+                      : skin.identityDotOnline
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {enterpriseExhausted
+                    ? t("sidebar.enterpriseHubExhausted")
+                    : t("sidebar.enterpriseHubConnected")}
+                </span>
+              </span>
+            ) : authEnabled ? (
+              t("sidebar.consoleAccount")
+            ) : (
+              <span className={skin.identityStatus}>
+                <span
+                  className={`${skin.identityDot} ${skin.identityDotIdle}`}
+                  aria-hidden="true"
+                />
+                <span>{t("sidebar.connectEnterpriseHub")}</span>
+              </span>
+            );
+
+            const settingsPopoverContent = (
               <div
                 role="dialog"
                 aria-label={t("sidebar.quickMenu.settings", "Settings")}
@@ -1074,42 +1179,88 @@ export default function Sidebar({
                   onLogout={handleLogout}
                 />
               </div>
+            );
+
+            if (collapsed) {
+              return (
+                <Popover
+                  open={settingsOpen}
+                  onOpenChange={setSettingsOpen}
+                  placement="rightBottom"
+                  trigger="click"
+                  classNames={{ root: styles.quickSettingsPopover }}
+                  destroyOnHidden
+                  content={settingsPopoverContent}
+                >
+                  <button
+                    ref={settingsTriggerRef}
+                    type="button"
+                    data-press
+                    title={t("sidebar.quickMenu.settings", "Settings")}
+                    aria-label={t("sidebar.quickMenu.settings", "Settings")}
+                    aria-haspopup="dialog"
+                    aria-expanded={settingsOpen}
+                    className={styles.collapseToggle}
+                  >
+                    <Settings size={18} />
+                  </button>
+                </Popover>
+              );
             }
-          >
-            <button
-              ref={settingsTriggerRef}
-              type="button"
-              data-press
-              title={t("sidebar.quickMenu.settings", "Settings")}
-              aria-label={t("sidebar.quickMenu.settings", "Settings")}
-              aria-haspopup="dialog"
-              aria-expanded={settingsOpen}
-              className={collapsed ? styles.collapseToggle : skin.identity}
-            >
-              {collapsed ? (
-                <Settings size={18} />
-              ) : (
-                <>
+
+            return (
+              <div className={skin.identity}>
+                <button
+                  type="button"
+                  data-press
+                  title={identityTitle}
+                  aria-label={
+                    hubMode
+                      ? t("sidebar.quickMenu.settings", "Settings")
+                      : t("nav.enterpriseHub", "Enterprise Hub")
+                  }
+                  className={skin.identityMain}
+                  onClick={() => {
+                    if (hubMode) {
+                      setSettingsOpen((prev) => !prev);
+                      return;
+                    }
+                    navigate("/enterprise-hub");
+                  }}
+                >
                   <span className={skin.avatar}>
                     <img src={localAvatar ?? DEFAULT_AVATAR} alt="新小蝶" />
                   </span>
                   <span className={skin.identityText}>
-                    <strong>
-                      {authUsername || t("sidebar.localWorkspace")}
-                    </strong>
-                    <small>
-                      {hubUsername
-                        ? "新小蝶 Hub"
-                        : authEnabled
-                        ? t("sidebar.consoleAccount")
-                        : t("sidebar.localMode")}
-                    </small>
+                    <strong>{identityPrimaryLabel}</strong>
+                    <small>{identitySecondaryContent}</small>
                   </span>
-                  <SlidersHorizontal size={17} />
-                </>
-              )}
-            </button>
-          </Popover>
+                </button>
+                <Popover
+                  open={settingsOpen}
+                  onOpenChange={setSettingsOpen}
+                  placement="topRight"
+                  trigger="click"
+                  classNames={{ root: styles.quickSettingsPopover }}
+                  destroyOnHidden
+                  content={settingsPopoverContent}
+                >
+                  <button
+                    ref={settingsTriggerRef}
+                    type="button"
+                    data-press
+                    title={t("sidebar.quickMenu.settings", "Settings")}
+                    aria-label={t("sidebar.quickMenu.settings", "Settings")}
+                    aria-haspopup="dialog"
+                    aria-expanded={settingsOpen}
+                    className={skin.identitySettingsBtn}
+                  >
+                    <SlidersHorizontal size={17} />
+                  </button>
+                </Popover>
+              </div>
+            );
+          })()}
         </div>
 
         <Modal

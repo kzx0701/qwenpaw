@@ -56,7 +56,10 @@ export function partitionSidebarEntries(
       ),
     ),
     global: unique(
-      settingsEntries.filter((entry) => entry.key.startsWith("core.")),
+      settingsEntries.filter(
+        (entry) =>
+          entry.key.startsWith("core.") && !isFixedSidebarItemId(entry.key),
+      ),
     ),
     plugins: unique(
       [...agentEntries, ...settingsEntries].filter(

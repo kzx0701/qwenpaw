@@ -22,6 +22,8 @@ const EXPECTED_ROUTES = [
   ["core.checkpoints", "/checkpoints"],
   ["core.agents", "/agents"],
   ["core.models", "/models"],
+  ["core.enterprise-hub", "/enterprise-hub"],
+  ["core.enterprise-hub-legacy", "/plugin/newdee-enterprise-hub"],
   ["core.environments", "/environments"],
   ["core.offload-policy", "/offload-policy"],
   ["core.agent-config", "/agent-config"],

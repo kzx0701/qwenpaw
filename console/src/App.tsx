@@ -22,6 +22,7 @@ import enUS from "antd/locale/en_US";
 import { useUiLocale } from "./hooks/useUiLocale";
 import MainLayout from "./layouts/MainLayout";
 import { useTheme } from "./contexts/ThemeContext";
+import { setEnterpriseAttributionEnabled } from "./pages/EnterpriseHub/turnAttribution";
 import { FontSizeProvider } from "./contexts/FontSizeContext";
 import { PluginProvider } from "./plugins/PluginContext";
 import { ApprovalProvider } from "./contexts/ApprovalContext";
@@ -366,6 +367,9 @@ function AppInner({
 }) {
   useDesktopTrayLabels();
   const hubMode = backendInfo.mode === "hub";
+  useEffect(() => {
+    setEnterpriseAttributionEnabled(!hubMode);
+  }, [hubMode]);
   const basename = getRouterBasename(window.location.pathname);
   const { i18n } = useTranslation();
   const { isDark, previewTheme: userTheme } = useTheme();

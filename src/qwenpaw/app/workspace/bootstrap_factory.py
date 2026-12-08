@@ -90,6 +90,10 @@ class WorkspaceBootstrapFactory:
                 CheckpointAutoSnapshotHook,
                 CheckpointQueryGateHook,
             )
+            from ...services.enterprise_hub import (
+                EnterpriseBeginTurnHook,
+                EnterpriseEndTurnHook,
+            )
 
             hook_clses: list[type] = [
                 CronContextHook,
@@ -108,6 +112,8 @@ class WorkspaceBootstrapFactory:
                 CheckpointQueryGateHook,
                 CheckpointAutoSnapshotHook,
                 MailF1CleanupHook,
+                EnterpriseBeginTurnHook,
+                EnterpriseEndTurnHook,
             ]
             if extra_hook_clses:
                 hook_clses.extend(extra_hook_clses)

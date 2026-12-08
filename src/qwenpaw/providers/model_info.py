@@ -138,6 +138,12 @@ class ModelInfo(BaseModel):
             "an intentional 131072-token override distinct from the default."
         ),
     )
+    effective_credit_multiplier: str | None = Field(
+        default=None,
+        description=(
+            "Effective credit multiplier reported by Enterprise Hub catalog."
+        ),
+    )
     max_input_length_auto_detected: int | None = Field(
         default=None,
         ge=1000,

@@ -1,0 +1,429 @@
+# -*- coding: utf-8 -*-
+"""Unit tests for built-in Newdee Enterprise Hub service, provider, and migration."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+import httpx
+import pytest
+
+from qwenpaw.app.routers import plugins as plugins_router
+from qwenpaw.app.routers.enterprise_hub import router as enterprise_hub_router
+from qwenpaw.plugins.loader import PluginLoader
+from qwenpaw.providers.enterprise_hub_provider import EnterpriseHubProvider
+from qwenpaw.providers.provider_catalog import BUILTIN_PROVIDERS
+from qwenpaw.providers.provider_manager import ProviderManager
+from qwenpaw.runtime.hooks import HookContext
+from qwenpaw.services import enterprise_hub
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("hub.example.com", "https://hub.example.com"),
+        ("https://hub.example.com/", "https://hub.example.com"),
+        ("http://192.168.1.9:8088", "http://192.168.1.9:8088"),
+    ],
+)
+def test_normalize_base_url(raw: str, expected: str) -> None:
+    assert enterprise_hub.normalize_base_url(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "",
+        "ftp://hub.example.com",
+        "https://user:pass@hub.example.com",
+        "not a url",
+    ],
+)
+def test_normalize_base_url_rejects_unsafe_values(raw: str) -> None:
+    with pytest.raises(enterprise_hub.HubError, match="invalid_url"):
+        enterprise_hub.normalize_base_url(raw)
+
+
+def test_models_from_catalog_maps_capabilities_and_deduplicates() -> None:
+    models = enterprise_hub.models_from_catalog(
+        {
+            "models": [
+                {
+                    "id": "enterprise-chat",
+                    "name": "Enterprise Chat",
+                    "supports_image": True,
+                    "supports_tool_calling": True,
+                    "input_token_limit": 32768,
+                    "output_token_limit": 4096,
+                    "effective_credit_multiplier": "1.5",
+                },
+                {"id": "enterprise-chat", "name": "duplicate"},
+            ],
+        },
+    )
+    assert len(models) == 1
+    assert models[0]["id"] == "enterprise-chat"
+    assert models[0]["supports_multimodal"] is True
+    assert models[0]["max_input_length"] == 32768
+    assert models[0]["max_output_length"] == 4096
+    assert models[0]["effective_credit_multiplier"] == "1.5"
+
+
+async def test_connect_uses_control_and_model_credentials_separately() -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.url.path == "/api/auth/login":
+            assert json.loads(request.content) == {
+                "username": "member",
+                "password": "one-time-password",
+            }
+            return httpx.Response(200, json={"token": "session-secret"})
+        if request.url.path == "/api/hub/my/model-credential":
+            assert request.headers["Authorization"] == "Bearer session-secret"
+            return httpx.Response(
+                200,
+                json={
+                    "model_url": "https://gateway.example.com",
+                    "token": "model-secret",
+                },
+            )
+        if request.url.path == "/api/hub/model-runtime/catalog":
+            assert request.headers["Authorization"] == "Bearer model-secret"
+            return httpx.Response(
+                200,
+                json={"models": [{"id": "m1", "name": "M1"}]},
+            )
+        if request.url.path == "/api/hub/me/usage":
+            assert request.headers["Authorization"] == "Bearer session-secret"
+            return httpx.Response(
+                200,
+                json={"member": {}, "organization_blocked": False},
+            )
+        raise AssertionError(request.url)
+
+    client = enterprise_hub.HubClient(transport=httpx.MockTransport(handler))
+    result = await client.connect(
+        "https://hub.example.com/",
+        " member ",
+        "one-time-password",
+    )
+    assert result.connection.username == "member"
+    assert result.connection.session_token == "session-secret"
+    assert result.model_token == "model-secret"
+    assert len(requests) == 4
+
+
+def test_connection_state_is_encrypted_and_contains_no_password(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    path = tmp_path / "connection.json"
+    monkeypatch.setattr(enterprise_hub, "encrypt", lambda value: f"ENC:{value}")
+    monkeypatch.setattr(
+        enterprise_hub,
+        "decrypt",
+        lambda value: value.removeprefix("ENC:"),
+    )
+    connection = enterprise_hub.HubConnection(
+        "https://hub.example.com",
+        "member",
+        "session-secret",
+    )
+    enterprise_hub.save_connection(connection, path)
+    content = path.read_text(encoding="utf-8")
+    assert "session-secret" in content
+    assert "password" not in content
+    assert json.loads(content)["session_token"].startswith("ENC:")
+    assert enterprise_hub.load_connection(path) == connection
+
+
+def test_last_account_persists_url_and_username_without_secrets(
+    tmp_path: Path,
+) -> None:
+    account_path = tmp_path / "last_account.json"
+    enterprise_hub.save_last_account(
+        "https://hub.example.com/",
+        " byoc-smoke ",
+        account_path,
+    )
+    loaded = enterprise_hub.load_last_account(account_path)
+    assert loaded == enterprise_hub.LastAccount(
+        base_url="https://hub.example.com",
+        username="byoc-smoke",
+    )
+    raw = json.loads(account_path.read_text(encoding="utf-8"))
+    assert set(raw.keys()) == {"base_url", "username"}
+
+
+def test_builtin_provider_and_discovery_policy() -> None:
+    provider = next(
+        (
+            item
+            for item in BUILTIN_PROVIDERS
+            if item.id == enterprise_hub.PROVIDER_ID
+        ),
+        None,
+    )
+    assert isinstance(provider, EnterpriseHubProvider)
+    assert provider.discovery_strategy == "unsupported"
+    assert provider.model_sync_mode == "disabled"
+    assert provider.get_default_models() == []
+
+
+async def test_turn_hooks_attach_headers_and_reset_scope(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    enterprise_hub.turn_scopes.clear()
+    monkeypatch.setattr(
+        enterprise_hub,
+        "catalog_identity",
+        {"hub_id": "hub-1", "user_id": "user-1"},
+    )
+    conn = enterprise_hub.HubConnection(
+        "https://hub.example.com",
+        "member",
+        "session-secret",
+    )
+    monkeypatch.setattr(enterprise_hub, "load_connection", lambda: conn)
+
+    class FakeRequest:
+        request_context = {"usage_submission_id": "a" * 32}
+
+    ctx = HookContext(
+        agent_id="default",
+        session_id="sess-1",
+        root_session_id="sess-1",
+        root_agent_id="default",
+        workspace_dir=Path("/tmp"),
+        workspace=None,
+        app_services=None,
+        request=FakeRequest(),
+    )
+
+    begin = enterprise_hub.EnterpriseBeginTurnHook()
+    end = enterprise_hub.EnterpriseEndTurnHook()
+    provider = EnterpriseHubProvider(
+        id=enterprise_hub.PROVIDER_ID,
+        name="Newdee Enterprise Hub",
+        base_url="https://hub.example.com/api/hub/model-runtime/v1",
+        api_key="model-secret",
+    )
+
+    await begin.run(ctx)
+    prepared = provider.prepare_request("m1", "openai", {})
+    headers = prepared.get("extra_headers") or {}
+    assert headers["X-QwenPaw-Turn"] == "a" * 32
+    assert headers["X-QwenPaw-Root-Turn"] == "a" * 32
+    assert headers["X-QwenPaw-Conversation"] == headers["X-QwenPaw-Root-Conversation"]
+    assert enterprise_hub.turn_scopes["a" * 32]["calls"] == [
+        {"provider_id": enterprise_hub.PROVIDER_ID},
+    ]
+
+    await end.run(ctx)
+    assert enterprise_hub.current_scope.get() is None
+    assert enterprise_hub.turn_scopes["a" * 32]["running_turns"] == 0
+
+
+def test_legacy_enterprise_hub_plugin_is_suppressed_from_loader_and_disk(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    legacy_dir = tmp_path / "newdee-enterprise-hub"
+    legacy_dir.mkdir(parents=True)
+    (legacy_dir / "plugin.json").write_text(
+        json.dumps(
+            {
+                "id": "newdee-enterprise-hub",
+                "name": "Newdee Enterprise Hub",
+                "version": "1.3.4",
+                "description": "Legacy",
+                "author": "Newdee",
+                "entry": {"python": "plugin:plugin"},
+            },
+        ),
+        encoding="utf-8",
+    )
+    other_dir = tmp_path / "other-plugin"
+    other_dir.mkdir(parents=True)
+    (other_dir / "plugin.json").write_text(
+        json.dumps(
+            {
+                "id": "other-plugin",
+                "name": "Other",
+                "version": "1.0.0",
+                "description": "Other",
+                "author": "Test",
+                "entry": {"python": "plugin:plugin"},
+            },
+        ),
+        encoding="utf-8",
+    )
+
+    loader = PluginLoader([tmp_path])
+    discovered_ids = [manifest.id for manifest, _ in loader.discover_plugins()]
+    assert discovered_ids == ["other-plugin"]
+
+    monkeypatch.setattr("qwenpaw.config.utils.get_plugins_dir", lambda: tmp_path)
+    monkeypatch.setattr(plugins_router, "_plugin_config_row", lambda _pid: {})
+    monkeypatch.setattr(plugins_router, "read_plugin_origin", lambda *_a: None)
+    listed_ids = [item["id"] for item in plugins_router._list_plugins_from_disk()]
+    assert listed_ids == ["other-plugin"]
+
+
+def test_migrates_legacy_plugin_provider_snapshot_to_builtin(
+    isolated_secret_dir: Path,
+) -> None:
+    plugin_file = isolated_secret_dir / "providers" / "plugin" / "newdee-enterprise-hub.json"
+    plugin_file.parent.mkdir(parents=True, exist_ok=True)
+    plugin_file.write_text(
+        json.dumps(
+            {
+                "id": "newdee-enterprise-hub",
+                "name": "Newdee Enterprise Hub",
+                "enabled": True,
+                "base_url": "https://hub.example.com/api/hub/model-runtime/v1",
+                "api_key": "plain-test-key",
+                "extra_models": [
+                    {"id": "m1", "name": "M1", "source": "user"},
+                ],
+            },
+        ),
+        encoding="utf-8",
+    )
+
+    manager = ProviderManager()
+    provider = manager.get_provider("newdee-enterprise-hub")
+    assert provider is not None
+    assert provider.enabled is True
+    assert provider.base_url == "https://hub.example.com/api/hub/model-runtime/v1"
+    assert provider.api_key == "plain-test-key"
+    assert [m.id for m in provider.extra_models] == ["m1"]
+    assert not plugin_file.exists()
+    assert (
+        isolated_secret_dir / "providers" / "builtin" / "newdee-enterprise-hub.json"
+    ).exists()
+
+
+def test_router_status_and_turn_scope_endpoints(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app = FastAPI()
+    app.include_router(enterprise_hub_router, prefix="/api")
+    client = TestClient(app)
+
+    monkeypatch.setattr(enterprise_hub, "load_connection", lambda: None)
+    monkeypatch.setattr(
+        enterprise_hub,
+        "load_last_account",
+        lambda: enterprise_hub.LastAccount("https://hub.example.com", "alice"),
+    )
+    monkeypatch.setattr(
+        enterprise_hub,
+        "load_saved_preferences",
+        lambda: enterprise_hub.SavedHubPreferences(
+            remember_account=True,
+            remember_password=False,
+            last_base_url="https://hub.example.com",
+            profiles=(
+                enterprise_hub.SavedHubProfile(
+                    base_url="https://hub.example.com",
+                    username="alice",
+                    password="",
+                ),
+            ),
+        ),
+    )
+    resp = client.get("/api/newdee-enterprise-hub/status")
+    assert resp.status_code == 200
+    assert resp.json() == {
+        "connected": False,
+        "baseUrl": None,
+        "username": None,
+        "lastBaseUrl": "https://hub.example.com",
+        "lastUsername": "alice",
+        "usage": None,
+        "rememberAccount": True,
+        "rememberPassword": False,
+        "savedProfiles": [
+            {
+                "baseUrl": "https://hub.example.com",
+                "username": "alice",
+                "password": "",
+            },
+        ],
+    }
+
+    bad_scope = client.get(
+        "/api/newdee-enterprise-hub/turn-scope",
+        params={"submission_id": "invalid"},
+    )
+    assert bad_scope.status_code == 422
+
+
+def test_saved_profiles_remember_url_account_and_encrypted_password(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    profiles_path = tmp_path / "saved_profiles.json"
+    last_path = tmp_path / "last_account.json"
+    monkeypatch.setattr(enterprise_hub, "encrypt", lambda value: f"ENC:{value}")
+    monkeypatch.setattr(
+        enterprise_hub,
+        "decrypt",
+        lambda value: value.removeprefix("ENC:"),
+    )
+
+    prefs = enterprise_hub.save_saved_preferences(
+        "https://hub-a.example.com/",
+        "alice",
+        "secret-a",
+        remember_account=True,
+        remember_password=True,
+        path=profiles_path,
+        last_account_path=last_path,
+    )
+    assert prefs.remember_account is True
+    assert prefs.remember_password is True
+    assert len(prefs.profiles) == 1
+    assert prefs.profiles[0].base_url == "https://hub-a.example.com"
+    assert prefs.profiles[0].username == "alice"
+    assert prefs.profiles[0].password == "secret-a"
+    raw = json.loads(profiles_path.read_text(encoding="utf-8"))
+    assert raw["profiles"][0]["encrypted_password"] == "ENC:secret-a"
+
+    prefs2 = enterprise_hub.save_saved_preferences(
+        "https://hub-b.example.com",
+        "bob",
+        "secret-b",
+        remember_account=True,
+        remember_password=False,
+        path=profiles_path,
+        last_account_path=last_path,
+    )
+    assert [p.base_url for p in prefs2.profiles] == [
+        "https://hub-b.example.com",
+        "https://hub-a.example.com",
+    ]
+    assert prefs2.profiles[0].username == "bob"
+    assert prefs2.profiles[0].password == ""
+
+    prefs3 = enterprise_hub.save_saved_preferences(
+        "https://hub-c.example.com",
+        "carol",
+        "secret-c",
+        remember_account=False,
+        remember_password=True,
+        path=profiles_path,
+        last_account_path=last_path,
+    )
+    assert prefs3.remember_account is False
+    assert prefs3.remember_password is False
+    assert prefs3.profiles[0].base_url == "https://hub-c.example.com"
+    assert prefs3.profiles[0].username == ""
+    assert prefs3.profiles[0].password == ""
+    assert not last_path.exists()

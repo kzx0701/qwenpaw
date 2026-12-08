@@ -1,6 +1,7 @@
 import { chatExtensions } from "../../plugins/registry/chatExtensions";
 import { ChatList } from "../../plugins/registry/slotKeys";
 import { attachClientMessageId } from "../../utils/clientMessageId";
+import { attachEnterpriseSubmission } from "../EnterpriseHub/turnAttribution";
 
 /** Both foreground SDK sends and host background sends use this pipeline. */
 export function applyChatPayloadTransforms(
@@ -50,5 +51,5 @@ export function applyChatPayloadTransforms(
       },
     };
   }
-  return requestBody;
+  return attachEnterpriseSubmission(requestBody, agentId);
 }

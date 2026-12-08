@@ -83,6 +83,7 @@ _IMPORT_NAME_OVERRIDES = {
     "protobuf": "google.protobuf",
 }
 _PAWPORT_MARKER = ".qwenpaw-pawport.json"
+BUILTIN_SUPPRESSED_PLUGIN_IDS = frozenset({"newdee-enterprise-hub"})
 
 
 _DEPENDENCY_OUTPUT_SECRET = re.compile(
@@ -665,6 +666,12 @@ class PluginLoader:  # pylint: disable=too-many-public-methods
                     continue
                 try:
                     manifest = self._load_manifest(manifest_path)
+                    if manifest.id in BUILTIN_SUPPRESSED_PLUGIN_IDS:
+                        logger.info(
+                            "Skipping superseded built-in plugin: %s",
+                            manifest.id,
+                        )
+                        continue
                     discovered.append((manifest, item))
                     logger.info(f"Discovered plugin: {manifest.id}")
                 except Exception as e:

@@ -7,7 +7,8 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 describe("AgentGallery", () => {
-  it("keeps default-agent protections while allowing copying from detail", async () => {
+  it("keeps default-agent protections while allowing copying and editing from detail", async () => {
+    const edit = vi.fn();
     const copy = vi.fn();
     renderWithProviders(
       <AgentGallery
@@ -24,7 +25,7 @@ describe("AgentGallery", () => {
         ]}
         loading={false}
         reordering={false}
-        onEdit={vi.fn()}
+        onEdit={edit}
         onCopy={copy}
         onDelete={vi.fn()}
         onToggle={vi.fn()}
@@ -35,11 +36,12 @@ describe("AgentGallery", () => {
     expect(
       screen.getByRole("button", { name: "agent.dragHandleTooltip" }),
     ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "common.edit" })).toBeEnabled();
     fireEvent.click(
       screen.getByRole("button", { name: /agent.modelPlaceholder/ }),
     );
     const dialog = within(await screen.findByRole("dialog"));
-    expect(dialog.getByRole("button", { name: "common.edit" })).toBeDisabled();
+    expect(dialog.getByRole("button", { name: "common.edit" })).toBeEnabled();
     expect(
       dialog.getByRole("button", { name: "common.disable" }),
     ).toBeDisabled();
@@ -48,6 +50,12 @@ describe("AgentGallery", () => {
     ).toBeDisabled();
     fireEvent.click(dialog.getByRole("button", { name: "common.copy" }));
     expect(copy).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "default" }),
+    );
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "common.edit" })[0],
+    );
+    expect(edit).toHaveBeenCalledWith(
       expect.objectContaining({ id: "default" }),
     );
   });

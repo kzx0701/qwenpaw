@@ -281,7 +281,10 @@ def _list_plugins_from_disk() -> list[dict]:
     if not plugins_dir.exists():
         return []
 
-    from ...plugins.loader import _is_disabled_plugin_dir
+    from ...plugins.loader import (
+        BUILTIN_SUPPRESSED_PLUGIN_IDS,
+        _is_disabled_plugin_dir,
+    )
 
     result: list[dict] = []
     for item in sorted(plugins_dir.iterdir()):
@@ -297,6 +300,9 @@ def _list_plugins_from_disk() -> list[dict]:
                 manifest = PluginManifest.from_dict(json.load(f))
         except Exception as exc:
             logger.warning("Failed to read %s: %s", manifest_path, exc)
+            continue
+
+        if manifest.id in BUILTIN_SUPPRESSED_PLUGIN_IDS:
             continue
 
         from ...plugins.settings import is_plugin_enabled

@@ -39,6 +39,7 @@ import { useTranslation } from "react-i18next";
 import { AlertTriangle } from "lucide-react";
 import { hasTruncatedModelOutput } from "./completionNotice";
 import { AssistantMarkdown } from "./AssistantMarkdown";
+import { EnterpriseTurnCredits } from "../EnterpriseHub/TurnCredits";
 import { useEffectiveFontSize } from "@/contexts/FontSizeContext";
 import {
   useChatScalarSnapshot,
@@ -434,20 +435,20 @@ function HostResponseCardContent(props: {
         ))}
       </>
     );
-  const contentAppend =
-    appendList.length === 0 ? null : (
-      <>
-        {appendList.map((e) => (
-          <PluginSlotBoundary
-            key={e.item.id}
-            slot={ChatList.responseAppend}
-            pluginId={e.pluginId}
-          >
-            {e.item.render({ data: props.data, isLast: props.isLast })}
-          </PluginSlotBoundary>
-        ))}
-      </>
-    );
+  const contentAppend = (
+    <>
+      {appendList.map((e) => (
+        <PluginSlotBoundary
+          key={e.item.id}
+          slot={ChatList.responseAppend}
+          pluginId={e.pluginId}
+        >
+          {e.item.render({ data: props.data, isLast: props.isLast })}
+        </PluginSlotBoundary>
+      ))}
+      <EnterpriseTurnCredits data={props.data} isLast={props.isLast} />
+    </>
+  );
 
   const fallback = () => (
     <DefaultHostResponseCard

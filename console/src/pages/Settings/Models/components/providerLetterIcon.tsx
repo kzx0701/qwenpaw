@@ -20,6 +20,7 @@ const PROVIDER_LETTER_COLORS: Record<string, string> = {
   "siliconflow-cn": "#5B5FC7",
   "siliconflow-intl": "#5B5FC7",
   "qwenpaw-local": "#2F6CFF",
+  "newdee-enterprise-hub": "#2F6CFF",
   "zhipu-cn": "#3366FF",
   "zhipu-intl": "#3366FF",
   "zhipu-cn-codingplan": "#3366FF",

@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -16,6 +17,7 @@ import {
   ArrowLeft,
   Bot,
   Bug,
+  Building2,
   Cpu,
   Download,
   Gauge,
@@ -37,6 +39,7 @@ import { useTranslation } from "react-i18next";
 
 import { ChunkErrorBoundary } from "@/components/ChunkErrorBoundary";
 import { ChunkRecoverySuspense } from "@/components/ChunkRecoverySuspense";
+import { HubModeContext } from "@/contexts/HubModeContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { channelApi } from "@/api/modules/channel";
 import { request } from "@/api/request";
@@ -255,6 +258,16 @@ const SETTINGS_GROUPS: SettingsGroupDefinition[] = [
         Icon: Cpu,
       },
       {
+        key: "enterprise-hub",
+        labelKey: "nav.enterpriseHub",
+        fallback: "Enterprise Hub",
+        descriptionKey: "settingsCenter.descriptions.enterpriseHub",
+        descriptionFallback:
+          "Connect Enterprise Hub account, sync models and check credits",
+        routeId: "core.enterprise-hub",
+        Icon: Building2,
+      },
+      {
         key: "skill-pool",
         labelKey: "nav.skillPool",
         fallback: "Skill Pool",
@@ -343,6 +356,7 @@ export default function SettingsCenter({
   pluginContext?: PluginSettingsContext;
 }) {
   const reducedMotion = useReducedMotion();
+  const hubMode = useContext(HubModeContext);
   const { t, i18n } = useTranslation();
   const { isDark } = useTheme();
   const location = useLocation();
@@ -454,7 +468,11 @@ export default function SettingsCenter({
     const coreGroups = SETTINGS_GROUPS.map((group) => ({
       ...group,
       pages: group.pages
-        .filter((page) => !page.routeId || componentByRouteId.has(page.routeId))
+        .filter(
+          (page) =>
+            (!page.routeId || componentByRouteId.has(page.routeId)) &&
+            (!hubMode || page.routeId !== "core.enterprise-hub"),
+        )
         .map((page) => {
           const menuIcon = page.routeId
             ? findMenuItem(registeredMenu, page.routeId)?.icon
@@ -550,6 +568,7 @@ export default function SettingsCenter({
     pluginSearch,
     i18n.language,
     backendCapabilities,
+    hubMode,
   ]);
 
   const activeKey = pageKeyFromPath(location.pathname);

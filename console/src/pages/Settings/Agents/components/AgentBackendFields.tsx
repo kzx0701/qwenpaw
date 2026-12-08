@@ -14,13 +14,18 @@ import styles from "./AgentBackendFields.module.less";
 interface AgentBackendFieldsProps {
   form: ReturnType<typeof Form.useForm>[0];
   open: boolean;
+  locked?: boolean;
 }
 
 function StoredSettings() {
   return null;
 }
 
-export function AgentBackendFields({ form, open }: AgentBackendFieldsProps) {
+export function AgentBackendFields({
+  form,
+  open,
+  locked = false,
+}: AgentBackendFieldsProps) {
   const { t } = useTranslation();
   const backend =
     (Form.useWatch("backend", form) as string | undefined) ?? "qwenpaw";
@@ -35,8 +40,20 @@ export function AgentBackendFields({ form, open }: AgentBackendFieldsProps) {
     harnessRegistry.getSnapshot,
   );
   useEffect(() => {
-    if (open) void refreshHarnessCatalog().catch(() => {});
-  }, [open]);
+    if (open && !locked) void refreshHarnessCatalog().catch(() => {});
+  }, [locked, open]);
+  if (locked) {
+    return (
+      <>
+        <Form.Item name="backend" hidden>
+          <Input />
+        </Form.Item>
+        <Form.Item name="backend_settings" hidden>
+          <StoredSettings />
+        </Form.Item>
+      </>
+    );
+  }
   const selected = rows.find((row) => row.id === backend);
   const select = (id: string) => {
     if (id !== backend)

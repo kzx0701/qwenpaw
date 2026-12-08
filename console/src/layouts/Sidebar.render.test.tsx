@@ -32,6 +32,12 @@ const mocks = vi.hoisted(() => ({
   menuItems: [] as unknown[],
   routes: [] as unknown[],
   authStatus: { enabled: false, mode: "normal" },
+  enterpriseHubStatus: {
+    connected: false,
+    baseUrl: null as string | null,
+    username: null as string | null,
+    usage: null as Record<string, any> | null,
+  },
   inboxEvents: [] as unknown[],
   approvals: [] as Array<{ request_id: string }>,
   getInboxEvents: vi.fn(),
@@ -160,6 +166,13 @@ vi.mock("../api/modules/hub", () => ({
     me: () => Promise.resolve({ role: "admin", username: "hubuser" }),
     changePassword: (...args: unknown[]) => mocks.changePassword(...args),
     restartOwnRuntime: (...args: unknown[]) => mocks.restartRuntime(...args),
+  },
+}));
+
+vi.mock("../api/modules/enterpriseHub", () => ({
+  ENTERPRISE_HUB_STATUS_EVENT: "qwenpaw:enterprise-hub-updated",
+  enterpriseHubApi: {
+    getStatus: () => Promise.resolve(mocks.enterpriseHubStatus),
   },
 }));
 
@@ -414,11 +427,64 @@ describe("Sidebar", () => {
     }
   });
 
-  it("shows a local identity capsule when authentication is disabled", () => {
-    renderWithProviders(<Sidebar selectedKey="core.chat" />);
+  it("splits bottom identity card into Enterprise Hub link and quick settings trigger", async () => {
+    renderSidebar({ selectedKey: "core.chat" });
     const label = screen.getByText("sidebar.localWorkspace");
-    expect(label.closest("button")).toHaveAttribute("aria-haspopup", "dialog");
-    expect(screen.getByText("sidebar.localMode")).toBeInTheDocument();
+    const identityBtn = label.closest("button")!;
+    expect(identityBtn).not.toHaveAttribute("aria-haspopup", "dialog");
+    expect(
+      screen.getByText("sidebar.connectEnterpriseHub"),
+    ).toBeInTheDocument();
+
+    const settingsBtn = await screen.findByRole("button", { name: "Settings" });
+    expect(settingsBtn).toHaveAttribute("aria-haspopup", "dialog");
+
+    fireEvent.click(identityBtn);
+    expect(screen.getByTestId("probe-path")).toHaveTextContent(
+      "/enterprise-hub",
+    );
+  });
+
+  it("displays connected Enterprise Hub account and updates live on status event", async () => {
+    mocks.enterpriseHubStatus = {
+      connected: true,
+      baseUrl: "https://hub.example.com",
+      username: "ent-alice",
+      usage: {
+        organization_blocked: false,
+        timezone: "Asia/Shanghai",
+        member: {
+          credits: {
+            limit: "100",
+            charged: "10",
+            reserved: "0",
+            remaining: "90",
+            conservative: "0",
+          },
+        },
+      },
+    };
+    renderWithProviders(<Sidebar selectedKey="core.chat" />);
+    expect(await screen.findByText("ent-alice")).toBeInTheDocument();
+    expect(
+      screen.getByText("sidebar.enterpriseHubConnected"),
+    ).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("qwenpaw:enterprise-hub-updated", {
+          detail: {
+            connected: false,
+            baseUrl: null,
+            username: null,
+            usage: null,
+          },
+        }),
+      );
+    });
+    expect(
+      await screen.findByText("sidebar.connectEnterpriseHub"),
+    ).toBeInTheDocument();
   });
 
   beforeEach(() => {
@@ -435,6 +501,12 @@ describe("Sidebar", () => {
       { id: "core.chat", path: "/chat" },
     ];
     mocks.authStatus = { enabled: false, mode: "normal" };
+    mocks.enterpriseHubStatus = {
+      connected: false,
+      baseUrl: null,
+      username: null,
+      usage: null,
+    };
     mocks.inboxEvents = [];
     mocks.approvals = [];
     mocks.getInboxEvents
@@ -935,8 +1007,11 @@ describe("Sidebar", () => {
       async (pathname, target) => {
         location.pathname = pathname;
         renderSidebar();
-        const username = await screen.findByText("testuser");
-        fireEvent.click(username.closest("button")!);
+        await screen.findByText("testuser");
+        const settingsButtons = await screen.findAllByRole("button", {
+          name: "Settings",
+        });
+        fireEvent.click(settingsButtons[settingsButtons.length - 1]);
         fireEvent.click(
           await screen.findByRole("button", { name: "login.logout" }),
         );
@@ -983,8 +1058,11 @@ describe("Sidebar", () => {
     mocks.authStatus = { enabled: true, mode: "normal" };
     renderSidebar();
 
-    const username = await screen.findByText("testuser");
-    fireEvent.click(username.closest("button")!);
+    await screen.findByText("testuser");
+    const settingsButtons = await screen.findAllByRole("button", {
+      name: "Settings",
+    });
+    fireEvent.click(settingsButtons[settingsButtons.length - 1]);
 
     const settingsPanel = await screen.findByTestId("settings-panel");
     expect(settingsPanel.closest(".ant-popover")).not.toHaveClass(

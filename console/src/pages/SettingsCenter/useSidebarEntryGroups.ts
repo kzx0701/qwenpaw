@@ -1,5 +1,6 @@
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
 
+import { HubModeContext } from "@/contexts/HubModeContext";
 import { flattenMenu } from "@/layouts/registry/adapter";
 import {
   filterMenuForAgentCapabilities,
@@ -12,6 +13,7 @@ import { useAgentStore } from "@/stores/agentStore";
 const HIDDEN_SETTINGS_MENU_IDS = new Set(["core.community"]);
 
 export function useSidebarEntryGroups() {
+  const hubMode = useContext(HubModeContext);
   const routes = useRoutes();
   const rawAgentMenu = useMenuItems("primary.agentScoped");
   const rawSettingsMenu = useMenuItems("primary.settings");
@@ -27,8 +29,10 @@ export function useSidebarEntryGroups() {
         18,
       ),
       flattenMenu(rawSettingsMenu, routes, 18).filter(
-        (entry) => !HIDDEN_SETTINGS_MENU_IDS.has(entry.key),
+        (entry) =>
+          !HIDDEN_SETTINGS_MENU_IDS.has(entry.key) &&
+          (!hubMode || entry.key !== "core.enterprise-hub"),
       ),
     );
-  }, [currentAgent, rawAgentMenu, rawSettingsMenu, routes]);
+  }, [currentAgent, hubMode, rawAgentMenu, rawSettingsMenu, routes]);
 }

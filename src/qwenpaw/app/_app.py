@@ -63,6 +63,7 @@ from .routers.advisor_mode import router as advisor_mode_router
 from .routers.agent_scoped import AgentContextMiddleware
 from .routers.approval import router as approval_router
 from .routers.coding_mode import router as coding_mode_router
+from .routers.enterprise_hub import router as enterprise_hub_router
 from .routers.healthz import router as healthz_router
 from .routers.loops import router as loops_router
 from .routers.tool_calls import router as tool_calls_router
@@ -644,6 +645,12 @@ async def lifespan(  # pylint: disable=too-many-statements,too-many-branches
                 provider_manager.sync_remote_catalogs(),
                 name="qwenpaw-provider-catalog-sync",
             )
+            from ..services.enterprise_hub import sync_catalog_on_startup
+
+            asyncio.create_task(
+                sync_catalog_on_startup(),
+                name="qwenpaw-enterprise-hub-catalog-sync",
+            )
 
             # Phase 2: load remaining plugins (channel plugins already
             # loaded — load_plugin skips them automatically)
@@ -991,6 +998,9 @@ app.include_router(approval_router, prefix="/api")
 
 # Coding Mode router: /api/coding-mode
 app.include_router(coding_mode_router, prefix="/api")
+
+# Built-in Newdee Enterprise Hub router: /api/newdee-enterprise-hub
+app.include_router(enterprise_hub_router, prefix="/api")
 
 # Advisor Mode router: /api/advisor-mode
 app.include_router(advisor_mode_router, prefix="/api")
