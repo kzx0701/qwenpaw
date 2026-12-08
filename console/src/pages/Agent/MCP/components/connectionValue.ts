@@ -9,6 +9,16 @@ export function readConnection(json: string): Record<string, unknown> | null {
   }
 }
 
+/** Normalize a raw JSON value into an editable header map. */
+export function readHeaders(value: unknown): Record<string, string> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const headers: Record<string, string> = {};
+  Object.entries(value as Record<string, unknown>).forEach(([key, item]) => {
+    headers[key] = typeof item === "string" ? item : String(item ?? "");
+  });
+  return headers;
+}
+
 export function connectionError(
   config: Record<string, unknown> | null,
 ): string | null {

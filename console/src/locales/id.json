@@ -2845,7 +2845,12 @@
       "description": "Deskripsi",
       "descriptionPlaceholder": "Deskripsi opsional",
       "env": "Variabel lingkungan",
-      "envPlaceholder": "KEY=VALUE (satu per baris)"
+      "envPlaceholder": "KEY=VALUE (satu per baris)",
+      "headers": "Header Permintaan",
+      "addHeader": "Tambah header",
+      "headerName": "Nama header",
+      "headerValue": "Nilai header",
+      "headerValuePlaceholder": "Nilai, mendukung referensi ${ENV_VAR}"
     },
     "oauth": {
       "enableOAuth": "Gunakan Otorisasi OAuth",

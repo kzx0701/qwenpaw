@@ -4,7 +4,8 @@ import { Code2, SlidersHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import styles from "./MCPConnectionEditor.module.less";
 
-import { readConnection, connectionError } from "./connectionValue";
+import { MCPHeaderRows } from "./MCPHeaderRows";
+import { readConnection, connectionError, readHeaders } from "./connectionValue";
 
 /** Edit connection essentials directly, retaining arbitrary advanced properties. */
 export function MCPConnectionEditor({
@@ -107,7 +108,16 @@ export function MCPConnectionEditor({
               {field("args", `${t("acp.args")} · ${t("acp.argsHelp")}`, true)}
             </>
           ) : (
-            field("url", t("mcp.form.url"))
+            <>
+              {field("url", t("mcp.form.url"))}
+              <div className={styles.field}>
+                <label>{t("mcp.form.headers")}</label>
+                <MCPHeaderRows
+                  value={readHeaders(config.headers)}
+                  onChange={(headers) => set("headers", headers)}
+                />
+              </div>
+            </>
           )}
           {field("description", t("mcp.form.description"))}
         </>
