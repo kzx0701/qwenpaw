@@ -35,7 +35,7 @@ _PORTABILITY_ADAPTATION_SYSTEM_RULES = (
     "Follow the migration phase in the user request exactly. Each isolated "
     "worker may read or change only its assigned staged asset. During Mission "
     "repair, test before migration and re-test after every change. An asset "
-    "may enter the migrate zone only when its latest native QwenPaw test "
+    "may enter the migrate zone only when its latest native Newdee AI Assistant test "
     "passes.\n"
     "</portability_adaptation_security>"
 )
@@ -555,7 +555,7 @@ class AgentBuilder:
         )
 
         agent = QwenPawAgent(
-            name=agent_config.name or "QwenPaw",
+            name=agent_config.name or "新小蝶AI助手",
             model=model,
             system_prompt=sys_prompt,
             toolkit=toolkit,
