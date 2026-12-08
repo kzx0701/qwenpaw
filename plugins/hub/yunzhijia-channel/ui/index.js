@@ -2,7 +2,7 @@
  * 云之家频道 · 前端增强
  *
  * 四件事：
- *   1. 频道名注入「云之家」（控制台标题走语言包，不读 label）；
+ *   1. 频道名固定显示中文「云之家」（直接改 DOM 文本，不做国际化）；
  *   2. 跨机器部署时修正插件图标 URL 的 host 为当前 location.origin；
  *   3. 「机器人 Webhook 地址」字段下方增加快捷跳转与测试连接按钮；
  *   4. Webhook 输入框失焦即校验格式，粘错马上提示。
@@ -16,174 +16,45 @@ const CHANNEL_KEY = "yunzhijia";
 const CREATE_URL =
   "https://www.yunzhijia.com/home/?m=open&a=login&redirectUrl=%2Fim%2FpersonalRobotCreate";
 
-const LABELS = {
-  zh: "云之家",
-  "zh-CN": "云之家",
-  "zh-TW": "雲之家",
-  en: "YunZhiJia",
-  "en-US": "YunZhiJia",
-};
+// ─────────────────────── 1. 频道名固定中文（DOM 兜底） ───────────────────────
+//
+// 宿主的频道标题走 `t("channels.channelNames.<key>", { defaultValue: 英文 })`，
+// 既不读插件后端注册的中文 label，也不给插件暴露 i18n 实例；所以这里
+// 直接把渲染出来的英文标题文本改写成中文，不做国际化。
+//
+// 只匹配「以英文频道名开头」的文本节点（抽屉标题是 `Yunzhijia 设置` 这种
+// 拼接形态，React 也可能把相邻文本合并成一个节点），并要求该节点独占
+// 元素的文本内容，避免误伤会话列表、搜索结果、链接等位置。
 
-// ────────────────────────── 1. 语言包注入 ──────────────────────────
+const CHANNEL_NAME_ZH = "云之家";
+const ENGLISH_NAME_RE = /^(Yunzhijia|YunZhiJia|yunzhijia)\b/;
 
-function baseUrl() {
-  const host = window.QwenPaw && window.QwenPaw.host;
-  if (host && typeof host.apiBaseUrl === "string") return host.apiBaseUrl;
-  return "";
-}
-
-/**
- * 找出主 bundle 的 URL。
- *
- * Web 端：index.html 里有一个 <script type="module" src="/assets/index-xxx.js">
- * 客户端（Tauri）：先加载 tauri.html 引导页，再 navigate 到后端托管的
- *   console。导航完成后 DOM 与 Web 端一致，但引导页阶段那个 script
- *   指向 bootstrap，不能直接用。
- *
- * 因此这里不认第一个 script，而是挑「看起来像主 bundle」的：
- * 路径里带 /assets/ 且是 .js，优先名字含 index 的。
- */
-function candidateBundleUrls() {
-  const urls = [];
-  const scripts = document.querySelectorAll("script[src]");
-  for (const el of scripts) {
-    const src = el.getAttribute("src") || "";
-    if (!/\.js(\?|$)/.test(src)) continue;
-    if (!/\/assets\//.test(src)) continue;
-    urls.push(src);
-  }
-  // index-* 主包优先
-  urls.sort((a, b) => {
-    const ai = /\/index[-.]/.test(a) ? 0 : 1;
-    const bi = /\/index[-.]/.test(b) ? 0 : 1;
-    return ai - bi;
-  });
-  return urls;
-}
-
-function absUrl(src) {
-  return /^https?:/i.test(src)
-    ? src
-    : new URL(src, window.location.origin).href;
-}
-
-/** 从模块导出里找 i18next 实例（不依赖固定导出名）。 */
-async function i18nFromBundle() {
-  for (const src of candidateBundleUrls()) {
-    let mod;
-    try {
-      mod = await import(/* @vite-ignore */ absUrl(src));
-    } catch (e) {
-      continue;
-    }
-    if (!mod) continue;
-    // 1) 已知别名 A
-    const known = mod.A;
-    if (known && typeof known.addResourceBundle === "function") return known;
-    // 2) 扫一遍导出，找带 i18next 特征的对象
-    for (const key of Object.keys(mod)) {
-      const v = mod[key];
-      if (
-        v &&
-        typeof v === "object" &&
-        typeof v.addResourceBundle === "function" &&
-        typeof v.t === "function" &&
-        typeof v.changeLanguage === "function"
-      ) {
-        return v;
+function rewriteChannelName() {
+  const root = document.body;
+  if (!root) return 0;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const targets = [];
+  let node = walker.nextNode();
+  while (node) {
+    const raw = node.nodeValue || "";
+    const match = ENGLISH_NAME_RE.exec(raw.trim());
+    const parent = node.parentElement;
+    if (match && parent) {
+      // 仅当此文本节点就是该元素的全部文本时才改，容器不碰
+      const onlyText = parent.textContent === raw;
+      // 排除链接/表单控件，避免改到地址栏、href 或输入值
+      const tag = parent.tagName;
+      if (onlyText && tag !== "A" && tag !== "INPUT" && tag !== "TEXTAREA") {
+        targets.push([node, raw.trim(), match[1]]);
       }
     }
+    node = walker.nextNode();
   }
-  return null;
-}
-
-function i18nFromGlobals() {
-  const cands = [
-    window.i18n,
-    window.__i18n,
-    window.QwenPaw && window.QwenPaw.i18n,
-    window.QwenPaw && window.QwenPaw.host && window.QwenPaw.host.i18n,
-  ];
-  for (const c of cands) {
-    if (c && typeof c.addResourceBundle === "function") return c;
+  for (const [textNode, trimmed, english] of targets) {
+    // 只替换开头的英文名，保留后面的「设置」等宿主文案
+    textNode.nodeValue = trimmed.replace(english, CHANNEL_NAME_ZH);
   }
-  return null;
-}
-
-/** 从 React 根 fiber 找 i18n context（最后一道兜底）。 */
-function i18nFromFiber() {
-  try {
-    const root = document.getElementById("root");
-    if (!root) return null;
-    const key = Object.keys(root).find((k) =>
-      k.startsWith("__reactContainer"),
-    );
-    if (!key) return null;
-    const seen = new Set();
-    const queue = [root[key]];
-    let steps = 0;
-    while (queue.length && steps < 30000) {
-      steps += 1;
-      const node = queue.shift();
-      if (!node || seen.has(node)) continue;
-      seen.add(node);
-      const value = node.memoizedProps && node.memoizedProps.value;
-      if (value && typeof value === "object") {
-        const inst = value.i18n;
-        if (inst && typeof inst.addResourceBundle === "function") return inst;
-      }
-      if (node.child) queue.push(node.child);
-      if (node.sibling) queue.push(node.sibling);
-    }
-  } catch (e) {
-    /* 忽略 */
-  }
-  return null;
-}
-
-function applyLabels(i18n) {
-  if (!i18n) return false;
-  let ok = false;
-  for (const [lng, text] of Object.entries(LABELS)) {
-    try {
-      i18n.addResourceBundle(
-        lng,
-        "translation",
-        { channels: { channelNames: { [CHANNEL_KEY]: text } } },
-        true,
-        true,
-      );
-      ok = true;
-    } catch (e) {
-      /* 单个语言失败不影响其他 */
-    }
-  }
-  if (!ok) return false;
-  try {
-    i18n.changeLanguage(i18n.language);
-  } catch (e) {
-    /* 触发重渲染失败也无妨 */
-  }
-  return true;
-}
-
-async function injectLabels() {
-  for (let attempt = 0; attempt < 40; attempt += 1) {
-    let inst = null;
-    try {
-      inst = await i18nFromBundle();
-    } catch (e) {
-      /* 继续尝试其他路径 */
-    }
-    if (!inst) inst = i18nFromGlobals();
-    if (!inst) inst = i18nFromFiber();
-    if (applyLabels(inst)) {
-      console.info(`[${PLUGIN_ID}] 频道名已注入「云之家」`);
-      return;
-    }
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  console.warn(`[${PLUGIN_ID}] 未能注入频道名，将使用默认名`);
+  return targets.length;
 }
 
 // ────────────────────── 1.5 跨机器/鉴权加载频道图标 ──────────────────────
@@ -633,6 +504,7 @@ let lastKey = "";
 function tick() {
   try {
     fixIconHost();
+    rewriteChannelName();
     const body = isYunzhijiaPanel();
     const key = body ? "yzj" : "";
     if (key !== lastKey) {
@@ -649,7 +521,6 @@ function tick() {
 
 function start() {
   patchSchemasFetch();
-  injectLabels();
   // 抽屉是 React 条件渲染，用轮询观察（MutationObserver 对 portal 不稳定）
   setInterval(tick, 600);
   tick();
