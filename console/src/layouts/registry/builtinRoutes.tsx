@@ -40,6 +40,7 @@ const CheckpointsPage = lazyImportWithRetry("../../pages/Agent/Checkpoints");
 const MCPPage = lazyImportWithRetry("../../pages/Agent/MCP");
 const ACPPage = lazyImportWithRetry("../../pages/Agent/ACP");
 const ModelsPage = lazyImportWithRetry("../../pages/Settings/Models");
+const EnterpriseHubPage = lazyImportWithRetry("../../pages/EnterpriseHub");
 const EnvironmentsPage = lazyImportWithRetry(
   "../../pages/Settings/Environments",
 );
@@ -77,6 +78,21 @@ function ACPRedirect() {
     <Navigate
       to={{
         pathname: "/acp",
+        search: location.search,
+        hash: location.hash,
+      }}
+      replace
+    />
+  );
+}
+
+function EnterpriseHubLegacyRedirect() {
+  const location = useLocation();
+
+  return (
+    <Navigate
+      to={{
+        pathname: "/enterprise-hub",
         search: location.search,
         hash: location.hash,
       }}
@@ -260,6 +276,32 @@ export const BUILTIN_ROUTES: Route[] = [
       "global",
       "standard",
       "settings",
+    ),
+  },
+  {
+    id: "core.enterprise-hub",
+    path: "/enterprise-hub",
+    component: EnterpriseHubPage,
+    meta: routeMeta(
+      "nav.enterpriseHub",
+      "Enterprise Hub",
+      "settings",
+      "global",
+      "standard",
+      "settings",
+    ),
+  },
+  {
+    id: "core.enterprise-hub-legacy",
+    path: "/plugin/newdee-enterprise-hub",
+    component: EnterpriseHubLegacyRedirect,
+    meta: routeMeta(
+      "nav.enterpriseHub",
+      "Enterprise Hub",
+      "settings",
+      "global",
+      "standard",
+      "search-only",
     ),
   },
   {

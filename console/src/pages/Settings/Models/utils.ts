@@ -1,4 +1,21 @@
+import type { TFunction } from "i18next";
 import type { ProviderInfo } from "../../../api/types/provider";
+
+const LOCAL_PROVIDER_FALLBACK_NAME = "Newdee Local";
+
+/** Resolve user-facing provider name without changing underlying IDs. */
+export function getProviderDisplayName(
+  provider: { id: string; name: string },
+  t?: TFunction,
+): string {
+  if (provider.id === "qwenpaw-local") {
+    const translated = t?.("models.localProviderName");
+    return translated && translated !== "models.localProviderName"
+      ? translated
+      : LOCAL_PROVIDER_FALLBACK_NAME;
+  }
+  return provider.name;
+}
 
 /** Determine if a provider has valid credentials configured. */
 export function getIsConfigured(provider: ProviderInfo): boolean {

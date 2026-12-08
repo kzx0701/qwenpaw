@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { routeRegistry } from "./registry/store";
 import { harnessRegistry } from "./harnesses";
 import { loadHostUiDependencies } from "./hostUiDependencies";
+import { removePluginRuntime } from "./pluginRuntimeCleanup";
 import {
   loadAllPlugins,
   loadPawApp,
@@ -250,5 +251,66 @@ describe("frontend plugin loader", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(routeRegistry.snapshot()[0].Component).toBe(newComponent);
     expect(routeRegistry.snapshot()[0].Component).not.toBe(oldComponent);
+  });
+
+  it("retries /frontend_plugin on 503 until backend plugins are ready", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.spyOn(globalThis, "fetch");
+      fetchMock
+        .mockResolvedValueOnce(new Response("starting", { status: 503 }))
+        .mockResolvedValueOnce(new Response("starting", { status: 503 }))
+        .mockResolvedValueOnce(
+          jsonResponse([
+            plugin("hub-connect", "general"),
+            plugin("yunzhijia", "channel"),
+          ]),
+        )
+        .mockResolvedValueOnce(jsonResponse({ backends: [] }))
+        .mockImplementation(async () => new Response("export default true"));
+
+      const pending = loadAllPlugins();
+      await vi.runAllTimersAsync();
+
+      await expect(pending).resolves.toEqual({ loaded: 2, failed: [] });
+      expect(
+        fetchMock.mock.calls.filter(([url]) =>
+          String(url).endsWith("/frontend_plugin"),
+        ),
+      ).toHaveLength(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("skips re-executing already loaded plugins until runtime cleanup", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse([{ ...plugin("hub-connect", "general"), version: "1.0.0" }]),
+      )
+      .mockResolvedValueOnce(jsonResponse({ backends: [] }))
+      .mockResolvedValueOnce(new Response("export default true"));
+
+    await expect(loadAllPlugins()).resolves.toEqual({ loaded: 1, failed: [] });
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse([{ ...plugin("hub-connect", "general"), version: "1.0.0" }]),
+      )
+      .mockResolvedValueOnce(jsonResponse({ backends: [] }));
+    await expect(loadAllPlugins()).resolves.toEqual({ loaded: 0, failed: [] });
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+
+    removePluginRuntime("hub-connect");
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse([{ ...plugin("hub-connect", "general"), version: "1.0.0" }]),
+      )
+      .mockResolvedValueOnce(jsonResponse({ backends: [] }))
+      .mockResolvedValueOnce(new Response("export default true"));
+    await expect(loadAllPlugins()).resolves.toEqual({ loaded: 1, failed: [] });
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(2);
   });
 });

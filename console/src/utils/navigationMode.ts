@@ -59,6 +59,22 @@ export function getLoginHref(location: LocationLike): string {
   return `${basename}${getLoginPath(location)}`;
 }
 
+export function getEnterpriseHubConnectPath(location: LocationLike): string {
+  const relative = getAppRelativeLocation(location);
+  if (
+    relative === "/enterprise-hub/connect" ||
+    relative.startsWith("/enterprise-hub/connect?")
+  ) {
+    return "/enterprise-hub/connect";
+  }
+  return `/enterprise-hub/connect?redirect=${encodeURIComponent(relative)}`;
+}
+
+export function getEnterpriseHubConnectHref(location: LocationLike): string {
+  const basename = getRouterBasename(location.pathname) ?? "";
+  return `${basename}${getEnterpriseHubConnectPath(location)}`;
+}
+
 export function addRouterBasename(
   currentPathname: string,
   appRelativePath: string,

@@ -47,7 +47,10 @@ const ChatHeaderTitle: React.FC = () => {
       (s.id === currentSessionId ||
         (s as ExtendedSession).realId === currentSessionId),
   );
-  const chatName = currentSession?.name || "New Chat";
+  // [NEWDEE] Localize empty and default sentinel "New Chat" session titles.
+  const formatChatName = (name?: string) =>
+    !name || name === "New Chat" ? t("chat.newChat", "New Chat") : name;
+  const chatName = formatChatName(currentSession?.name);
 
   const [open, setOpen] = useState(false);
 
@@ -68,7 +71,7 @@ const ChatHeaderTitle: React.FC = () => {
         <div className={styles.menuItem}>
           <span className={styles.menuItemContent}>
             <span className={styles.menuItemName}>
-              {session.name || "New Chat"}
+              {formatChatName(session.name)}
             </span>
             <span className={styles.menuItemMeta}>
               {valid ? (

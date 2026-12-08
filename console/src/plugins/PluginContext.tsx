@@ -75,6 +75,7 @@ export function PluginProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
     // Re-sync state whenever any plugin registers new capabilities — both
     // the legacy pluginSystem (toolRenderers) and the new registry
     // (routes via shim + direct route.add) notify on change.
@@ -92,7 +93,7 @@ export function PluginProvider({ children }: { children: React.ReactNode }) {
       ]);
       installHostSdk();
       registerBuiltinCards();
-      return loadAllPlugins();
+      return loadAllPlugins(controller.signal);
     };
 
     const runWhenIdle = () => {
@@ -126,6 +127,7 @@ export function PluginProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       cancelled = true;
+      controller.abort();
       unsubA();
       unsubB();
       if (idleWindow.cancelIdleCallback) {

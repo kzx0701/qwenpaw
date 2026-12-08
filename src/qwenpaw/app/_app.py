@@ -63,6 +63,7 @@ from .routers.advisor_mode import router as advisor_mode_router
 from .routers.agent_scoped import AgentContextMiddleware
 from .routers.approval import router as approval_router
 from .routers.coding_mode import router as coding_mode_router
+from .routers.enterprise_hub import router as enterprise_hub_router
 from .routers.healthz import router as healthz_router
 from .routers.loops import router as loops_router
 from .routers.tool_calls import router as tool_calls_router
@@ -458,6 +459,7 @@ async def lifespan(  # pylint: disable=too-many-statements,too-many-branches
 
     app.state.startup_ready = asyncio.Event()
     app.state.market_ready = asyncio.Event()
+    app.state.plugins_ready = asyncio.Event()
     app.state.market_startup_failed = False
     app.state.startup_time = startup_start_time
     from ..browser.execution.kernel import get_default_kernel_manager
@@ -643,6 +645,12 @@ async def lifespan(  # pylint: disable=too-many-statements,too-many-branches
                 provider_manager.sync_remote_catalogs(),
                 name="qwenpaw-provider-catalog-sync",
             )
+            from ..services.enterprise_hub import sync_catalog_on_startup
+
+            asyncio.create_task(
+                sync_catalog_on_startup(),
+                name="qwenpaw-enterprise-hub-catalog-sync",
+            )
 
             # Phase 2: load remaining plugins (channel plugins already
             # loaded — load_plugin skips them automatically)
@@ -665,6 +673,7 @@ async def lifespan(  # pylint: disable=too-many-statements,too-many-branches
 
             logger.debug("Activating loaded plugins...")
             await plugin_loader.activate_all_loaded()
+            app.state.plugins_ready.set()
 
             # ---- Approval Service ----
             try:
@@ -734,6 +743,8 @@ async def lifespan(  # pylint: disable=too-many-statements,too-many-branches
             if not app.state.market_ready.is_set():
                 app.state.market_startup_failed = True
                 app.state.market_ready.set()
+            if not app.state.plugins_ready.is_set():
+                app.state.plugins_ready.set()
 
     from .community_connection import CommunityConnectionService
 
@@ -987,6 +998,9 @@ app.include_router(approval_router, prefix="/api")
 
 # Coding Mode router: /api/coding-mode
 app.include_router(coding_mode_router, prefix="/api")
+
+# Built-in Newdee Enterprise Hub router: /api/newdee-enterprise-hub
+app.include_router(enterprise_hub_router, prefix="/api")
 
 # Advisor Mode router: /api/advisor-mode
 app.include_router(advisor_mode_router, prefix="/api")

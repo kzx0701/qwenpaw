@@ -28,6 +28,7 @@ import type {
 import api from "../../../../../api";
 import { useTranslation } from "react-i18next";
 import styles from "../../index.module.less";
+import { getProviderDisplayName } from "../../utils";
 import { JsonConfigEditor } from "./JsonConfigEditor.tsx";
 import { LocalModelRow } from "./local-models/LocalModelRow";
 import { LocalRuntimePanel } from "./local-models/LocalRuntimePanel";
@@ -891,7 +892,7 @@ export function LocalModelManageModal({
   return (
     <SharedModal
       surfaceId={`provider:${provider.id}`}
-      title={provider.name}
+      title={getProviderDisplayName(provider, t)}
       open={open}
       onCancel={handleClose}
       footer={null}

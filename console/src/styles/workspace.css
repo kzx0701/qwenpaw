@@ -73,6 +73,16 @@ h3 {
 :is(.ant-btn-primary, .qwenpaw-btn-primary):not(:disabled) {
   box-shadow: 0 2px 5px var(--app-accent-soft);
 }
+/* [NEWDEE] Provide Spark's --qwenpaw-color-text-on-primary and crisp white ink
+ * for solid primary buttons (App.tsx overrides Spark's token object). */
+:is(.ant-btn-primary, .qwenpaw-btn-primary):not(
+    :disabled,
+    .ant-btn-background-ghost,
+    .qwenpaw-btn-background-ghost
+  ) {
+  --qwenpaw-color-text-on-primary: var(--app-text-inverse);
+  color: var(--app-text-inverse);
+}
 :is(.ant-table, .qwenpaw-table, .ant-statistic, .qwenpaw-statistic) {
   font-variant-numeric: tabular-nums;
 }

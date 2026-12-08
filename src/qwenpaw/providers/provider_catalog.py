@@ -6,6 +6,7 @@ from typing import List
 from .anthropic_provider import AnthropicProvider
 from .chatgpt_provider import ChatGPTProvider
 from .dashscope_provider import DashScopeProvider
+from .enterprise_hub_provider import EnterpriseHubProvider
 from .gemini_provider import GeminiProvider
 from .lmstudio_provider import LMStudioProvider
 from .mimo_provider import MiMoProvider
@@ -265,6 +266,16 @@ PROVIDER_CHATGPT = ChatGPTProvider(
     provider_group=f"openai",
     provider_group_name=f"OpenAI",
     provider_variant=f"chatgpt",
+)
+
+PROVIDER_ENTERPRISE_HUB = EnterpriseHubProvider(
+    id="newdee-enterprise-hub",
+    name="Newdee Enterprise Hub",
+    base_url="",
+    chat_model="OpenAIChatModel",
+    require_api_key=True,
+    models=[],
+    support_connection_check=True,
 )
 
 PROVIDER_OPENAI_RESPONSE = OpenAIResponseProvider(
@@ -581,12 +592,14 @@ BUILTIN_PROVIDERS: tuple[Provider, ...] = (
     PROVIDER_VOLCENGINE_CN_AGENTPLAN,
     PROVIDER_MIMO_TOKENPLAN,
     PROVIDER_MIMO,
+    PROVIDER_ENTERPRISE_HUB,
 )
 
 BUILTIN_PROVIDER_CATALOG_KEYS = {
     provider.id: provider.id
     for provider in BUILTIN_PROVIDERS
-    if not provider.is_local and provider.id != f"openai-chatgpt"
+    if not provider.is_local
+    and provider.id not in {f"openai-chatgpt", "newdee-enterprise-hub"}
 }
 
 
@@ -621,6 +634,7 @@ __all__ = [
     "PROVIDER_AZURE_OPENAI",
     "PROVIDER_DASHSCOPE",
     "PROVIDER_DEEPSEEK",
+    "PROVIDER_ENTERPRISE_HUB",
     "PROVIDER_GEMINI",
     "PROVIDER_KILO",
     "PROVIDER_KIMI_CN",

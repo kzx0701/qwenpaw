@@ -84,7 +84,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
             approvals: approvals.clone(),
             quit: quit.clone(),
             stop_blocked:
-                "新小蝶个人版正在其他窗口或应用中运行，请先关闭后再完全退出。"
+                "新小蝶桌面端正在其他窗口或应用中运行，请先关闭后再完全退出。"
                     .into(),
         });
     }
@@ -93,7 +93,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
         .config()
         .product_name
         .as_deref()
-        .unwrap_or("新小蝶个人版");
+        .unwrap_or("新小蝶桌面端");
 
     let mut tray = TrayIconBuilder::new()
         .menu(&menu)

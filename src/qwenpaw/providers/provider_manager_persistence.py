@@ -1176,8 +1176,34 @@ class ProviderManagerPersistenceMixin(
         self._save_provider(provider, is_builtin=False, skip_if_exists=False)
         source.unlink()
 
+    def _migrate_superseded_plugin_providers(self) -> None:
+        """Promote migrated plugin provider configs to built-in storage once."""
+        for provider_id in ("newdee-enterprise-hub",):
+            source = self._safe_provider_path(self.plugin_path, provider_id)
+            target = self._safe_provider_path(self.builtin_path, provider_id)
+            if not source.exists() or target.exists():
+                continue
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(source.read_bytes())
+                try:
+                    os.chmod(target, 0o600)
+                except OSError:
+                    pass
+                source.unlink(missing_ok=True)
+                self._provider_storage_paths[
+                    ("builtin", self._normalize_provider_id(provider_id))
+                ] = target
+            except OSError:
+                logger.warning(
+                    "Failed to migrate plugin provider %s to built-in storage.",
+                    provider_id,
+                    exc_info=True,
+                )
+
     def _init_from_storage(self):
         """Initialize all providers and active model from disk storage."""
+        self._migrate_superseded_plugin_providers()
         for builtin in self.builtin_providers.values():
             provider = self.load_provider(builtin.id, is_builtin=True)
             if provider:

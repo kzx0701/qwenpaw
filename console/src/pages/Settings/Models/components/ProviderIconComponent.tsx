@@ -62,7 +62,11 @@ export const ProviderIcon: React.FC<ProviderIconProps> = ({
           width: size,
           height: size,
           borderRadius,
-          objectFit: "cover",
+          objectFit:
+            providerId === "qwenpaw-local" ||
+            providerId === "newdee-enterprise-hub"
+              ? "contain"
+              : "cover",
           flexShrink: 0,
         }}
         onError={() => setImageFailed(true)}

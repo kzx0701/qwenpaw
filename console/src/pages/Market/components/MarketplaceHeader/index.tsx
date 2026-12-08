@@ -31,7 +31,6 @@ export function MarketplaceHeader({
     { key: "apps", label: t("nav.apps", "Apps") },
     { key: "plugins", label: t("nav.plugins", "Plugins") },
     { key: "skills", label: t("nav.skills", "Skills") },
-    { key: "community", label: t("communityCompose.nav", "Community") },
   ];
 
   const handleChange = (section: string) => {

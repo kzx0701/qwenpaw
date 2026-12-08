@@ -15,7 +15,10 @@ import {
 import { Check as CheckOutlined } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { AgentSummary } from "@/api/types/agents";
-import { getAgentDisplayName } from "@/utils/agentDisplayName";
+import {
+  DEFAULT_AGENT_ID,
+  getAgentDisplayName,
+} from "@/utils/agentDisplayName";
 import type { PoolSkillSpec } from "@/api/types/skill";
 import { skillApi } from "@/api/modules/skill";
 import styles from "../index.module.less";
@@ -188,7 +191,11 @@ export function AgentModal({
       cancelText={t("common.cancel")}
     >
       <Form form={form} layout="vertical" autoComplete="off">
-        <AgentBackendFields form={form} open={open} />
+        <AgentBackendFields
+          form={form}
+          open={open}
+          locked={editingAgent?.id === DEFAULT_AGENT_ID}
+        />
 
         {editingAgent && (
           <Form.Item name="id" label={t("agent.id")}>

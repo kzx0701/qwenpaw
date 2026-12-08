@@ -64,7 +64,7 @@ export function GlobalModelDefaults({
               ariaLabel={label}
               modelType={type}
               value={slot}
-              label={modelSlotLabel(providers, slot) ?? t("models.notSet")}
+              label={modelSlotLabel(providers, slot, t) ?? t("models.notSet")}
               disabled={saving || !activeModels}
               onChange={(value) => void save(type, value)}
               resetOption={

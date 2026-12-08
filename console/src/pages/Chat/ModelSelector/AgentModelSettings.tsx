@@ -26,6 +26,7 @@ import type {
 import { useAppMessage } from "@/hooks/useAppMessage";
 import { useAutoSave } from "@/hooks/useAutoSave";
 import { useSettingsSearchRequest } from "@/pages/SettingsCenter/SettingsSearchRequest";
+import { getProviderDisplayName } from "@/pages/Settings/Models/utils";
 
 import styles from "./index.module.less";
 
@@ -129,14 +130,16 @@ export function AgentModelSettings({
       providers.flatMap((provider) =>
         provider.models.map((model) => ({
           key: slotKey(provider.id, model.id),
-          label: `${provider.name} / ${model.name || model.id}`,
+          label: `${getProviderDisplayName(provider, t)} / ${
+            model.name || model.id
+          }`,
           providerId: provider.id,
           modelId: model.id,
           supportsThinking: supportsThinking(provider, model),
           thinkingControl: model.thinking_control,
         })),
       ),
-    [providers],
+    [providers, t],
   );
   const optionByKey = useMemo(
     () => new Map(options.map((option) => [option.key, option])),
@@ -486,7 +489,7 @@ export function AgentModelSettings({
                     modelType="decision"
                     value={decisionModel}
                     label={
-                      modelSlotLabel(decisionProviders, decisionModel) ??
+                      modelSlotLabel(decisionProviders, decisionModel, t) ??
                       t("modelSelector.noFallback")
                     }
                     disabled={saving}

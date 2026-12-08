@@ -19,10 +19,10 @@ function titleFromPath(path: string): string | undefined {
 }
 
 export function getRouteTitle(route: TitledRoute | undefined, locale: string) {
-  if (!route) return "新小蝶个人版";
+  if (!route) return "新小蝶桌面端";
   return (
     resolveLocalized(route.meta?.title, locale) ??
     titleFromPath(route.path) ??
-    "新小蝶个人版"
+    "新小蝶桌面端"
   );
 }

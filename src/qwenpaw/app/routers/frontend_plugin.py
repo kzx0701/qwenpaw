@@ -90,6 +90,14 @@ async def list_frontend_plugins(request: Request):
     Only fields required by the frontend loader are included.  Sensitive
     management data (install paths, etc.) is not exposed here.
     """
+    plugins_ready = getattr(request.app.state, "plugins_ready", None)
+    if plugins_ready is not None and not plugins_ready.is_set():
+        raise HTTPException(
+            status_code=503,
+            detail="Plugins are still initializing.",
+            headers={"Retry-After": "1"},
+        )
+
     loader = getattr(request.app.state, "plugin_loader", None)
 
     if loader is None:

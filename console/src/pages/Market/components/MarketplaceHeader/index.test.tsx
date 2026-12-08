@@ -33,27 +33,22 @@ describe("MarketplaceHeader", () => {
   });
 
   it.each(["apps", "plugins", "skills"] as const)(
-    "opens community inside the %s marketplace",
+    "hides the community tab inside the %s marketplace",
     (section) => {
-      renderWithProviders(
-        <>
-          <MarketplaceHeader activeSection={section} />
-          <LocationProbe />
-        </>,
-        { initialEntries: ["/market?tab=skills&target=pool"] },
-      );
-      fireEvent.click(screen.getByText("Community"));
-      expect(mocks.openExternalLink).not.toHaveBeenCalled();
-      expect(screen.getByTestId("location")).toHaveTextContent(
-        "/market?tab=community&target=pool",
-      );
+      renderWithProviders(<MarketplaceHeader activeSection={section} />, {
+        initialEntries: ["/market?tab=skills&target=pool"],
+      });
+      expect(screen.queryByText("Community")).not.toBeInTheDocument();
+      expect(screen.getByText("Apps")).toBeInTheDocument();
+      expect(screen.getByText("Plugins")).toBeInTheDocument();
+      expect(screen.getByText("Skills")).toBeInTheDocument();
     },
   );
 
-  it("keeps the community entrance on mobile", () => {
+  it("keeps the community tab hidden on mobile", () => {
     mocks.isMobile.mockReturnValue(true);
     renderWithProviders(<MarketplaceHeader activeSection="apps" />);
-    expect(screen.getByText("Community")).toBeInTheDocument();
+    expect(screen.queryByText("Community")).not.toBeInTheDocument();
     expect(screen.getByText("Apps")).toBeInTheDocument();
   });
 

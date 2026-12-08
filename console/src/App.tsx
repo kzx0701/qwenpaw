@@ -22,6 +22,7 @@ import enUS from "antd/locale/en_US";
 import { useUiLocale } from "./hooks/useUiLocale";
 import MainLayout from "./layouts/MainLayout";
 import { useTheme } from "./contexts/ThemeContext";
+import { setEnterpriseAttributionEnabled } from "./pages/EnterpriseHub/turnAttribution";
 import { FontSizeProvider } from "./contexts/FontSizeContext";
 import { PluginProvider } from "./plugins/PluginContext";
 import { ApprovalProvider } from "./contexts/ApprovalContext";
@@ -32,6 +33,8 @@ import { ChunkRecoverySuspense } from "./components/ChunkRecoverySuspense";
 import { lazyImportWithRetry } from "./utils/lazyWithRetry";
 import {
   addRouterBasename,
+  getEnterpriseHubConnectHref,
+  getEnterpriseHubConnectPath,
   getLoginHref,
   getLoginPath,
   getRouterBasename,
@@ -40,6 +43,9 @@ import {
 
 const LoginPage = lazyImportWithRetry("./pages/Login/index");
 const HubPage = lazyImportWithRetry("./pages/Hub/index");
+const EnterpriseHubConnectPage = lazyImportWithRetry(
+  "./pages/EnterpriseHubConnect/index",
+);
 // Desktop OS shell. Uses React.lazy (not lazyImportWithRetry, which only
 // resolves the ./pages/** glob) so it can load from ./os/.
 const DesktopOSPage = lazy(() => import("./os/DesktopOS"));
@@ -52,6 +58,11 @@ import {
   type BackendInfo,
 } from "./auth/gate";
 import type { AuthStatusResponse } from "./api/modules/auth";
+import {
+  ENTERPRISE_HUB_STATUS_EVENT,
+  enterpriseHubApi,
+  type HubStatus,
+} from "./api/modules/enterpriseHub";
 import { hubApi, type HubHealth } from "./api/modules/hub";
 import { isTauri } from "@tauri-apps/api/core";
 import { useDesktopTrayLabels } from "./tauri/useDesktopTrayLabels";
@@ -88,6 +99,8 @@ export function getAppThemeToken(
       userTheme.dark?.accent && isDark
         ? userTheme.dark.accent
         : userTheme.accent ?? (isDark ? "#5b8cff" : "#2f6cff"),
+    // [NEWDEE] Keep solid primary button text white instead of falling back to black.
+    colorTextLightSolid: "#ffffff",
     borderRadius: 10,
     borderRadiusLG: 16,
     fontFamily:
@@ -190,6 +203,93 @@ function AuthGuard({
       return null;
     }
     return <Navigate to={loginTo} replace />;
+  }
+  return <>{children}</>;
+}
+
+export function EnterpriseHubGuard({
+  children,
+  enabled,
+  useHardRedirect = false,
+  loadingFallback,
+}: {
+  children: React.ReactNode;
+  enabled: boolean;
+  useHardRedirect?: boolean;
+  loadingFallback?: React.ReactNode;
+}) {
+  const [status, setStatus] = useState<
+    "loading" | "connect-required" | "ok" | "error"
+  >("loading");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [retryKey, setRetryKey] = useState(0);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    setStatus("loading");
+    setErrorMessage("");
+    enterpriseHubApi
+      .getStatus()
+      .then((nextStatus) => {
+        if (!cancelled) {
+          setStatus(nextStatus.connected ? "ok" : "connect-required");
+        }
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setErrorMessage(
+          error instanceof Error
+            ? error.message
+            : "Enterprise Hub status check failed",
+        );
+        setStatus("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, retryKey]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const handleStatusChange = (event: Event) => {
+      const detail = (event as CustomEvent<HubStatus | undefined>).detail;
+      if (detail) {
+        setStatus(detail.connected ? "ok" : "connect-required");
+        return;
+      }
+      setRetryKey((current) => current + 1);
+    };
+    window.addEventListener(ENTERPRISE_HUB_STATUS_EVENT, handleStatusChange);
+    return () => {
+      window.removeEventListener(
+        ENTERPRISE_HUB_STATUS_EVENT,
+        handleStatusChange,
+      );
+    };
+  }, [enabled]);
+
+  if (!enabled) return <>{children}</>;
+  if (status === "loading") {
+    return <>{loadingFallback}</>;
+  }
+  if (status === "error") {
+    return (
+      <BackendLoadingPage
+        status="error"
+        elapsed={0}
+        totalSec={1}
+        errorMessage={errorMessage}
+        onRetry={() => setRetryKey((current) => current + 1)}
+      />
+    );
+  }
+  if (status === "connect-required") {
+    if (useHardRedirect) {
+      window.location.replace(getEnterpriseHubConnectHref(window.location));
+      return null;
+    }
+    return <Navigate to={getEnterpriseHubConnectPath(window.location)} replace />;
   }
   return <>{children}</>;
 }
@@ -364,6 +464,9 @@ function AppInner({
 }) {
   useDesktopTrayLabels();
   const hubMode = backendInfo.mode === "hub";
+  useEffect(() => {
+    setEnterpriseAttributionEnabled(!hubMode);
+  }, [hubMode]);
   const basename = getRouterBasename(window.location.pathname);
   const { i18n } = useTranslation();
   const { isDark, previewTheme: userTheme } = useTheme();
@@ -454,9 +557,15 @@ function AppInner({
       useHardRedirect
     >
       <RuntimeAvailabilityGuard enabled={hubMode}>
-        <ChunkRecoverySuspense fallback={null}>
-          <DesktopOSPage />
-        </ChunkRecoverySuspense>
+        <EnterpriseHubGuard
+          enabled={!hubMode}
+          loadingFallback={loadingFallback}
+          useHardRedirect
+        >
+          <ChunkRecoverySuspense fallback={null}>
+            <DesktopOSPage />
+          </ChunkRecoverySuspense>
+        </EnterpriseHubGuard>
       </RuntimeAvailabilityGuard>
     </AuthGuard>
   ) : (
@@ -468,6 +577,23 @@ function AppInner({
             <ChunkRecoverySuspense fallback={null}>
               <LoginPage />
             </ChunkRecoverySuspense>
+          }
+        />
+        <Route
+          path="/enterprise-hub/connect"
+          element={
+            hubMode ? (
+              <Navigate to="/" replace />
+            ) : (
+              <AuthGuard
+                loadingFallback={loadingFallback}
+                authStatus={backendInfo.authStatus}
+              >
+                <ChunkRecoverySuspense fallback={null}>
+                  <EnterpriseHubConnectPage />
+                </ChunkRecoverySuspense>
+              </AuthGuard>
+            )
           }
         />
         <Route
@@ -495,7 +621,12 @@ function AppInner({
               authStatus={backendInfo.authStatus}
             >
               <RuntimeAvailabilityGuard enabled={hubMode}>
-                <MainLayout hubMode={hubMode} />
+                <EnterpriseHubGuard
+                  enabled={!hubMode}
+                  loadingFallback={loadingFallback}
+                >
+                  <MainLayout hubMode={hubMode} />
+                </EnterpriseHubGuard>
               </RuntimeAvailabilityGuard>
             </AuthGuard>
           }

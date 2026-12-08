@@ -11,6 +11,10 @@ import { useAgents } from "./useAgents";
 import { AgentModal, CopyAgentModal } from "./components";
 import { MAIL_DOMAIN_WHITELIST } from "./components/mailDomains";
 import { PageHeader } from "@/components/PageHeader";
+import {
+  DEFAULT_AGENT_DISPLAY_NAME,
+  DEFAULT_AGENT_ID,
+} from "@/utils/agentDisplayName";
 import { reorderAgents } from "./reorder";
 import styles from "./index.module.less";
 
@@ -57,8 +61,14 @@ export default function AgentsPage() {
       const config = await agentsApi.getAgent(agent.id);
       setEditingAgent(agent);
       const { mail, ...configRest } = config;
+      const isUnmodifiedDefaultName =
+        agent.id === DEFAULT_AGENT_ID &&
+        (!configRest.name || configRest.name === DEFAULT_AGENT_DISPLAY_NAME);
       form.setFieldsValue({
         ...configRest,
+        name: isUnmodifiedDefaultName
+          ? t("agent.defaultDisplayName")
+          : configRest.name,
         mail_mode: mail
           ? mail.is_new_account
             ? "dedicated"
@@ -236,8 +246,18 @@ export default function AgentsPage() {
               ...(push ? { push } : {}),
             }
           : null;
+      const trimmedName =
+        typeof values.name === "string" ? values.name.trim() : values.name;
+      const normalizedName =
+        editingAgent?.id === DEFAULT_AGENT_ID &&
+        (!editingAgent.name ||
+          editingAgent.name === DEFAULT_AGENT_DISPLAY_NAME) &&
+        trimmedName === t("agent.defaultDisplayName")
+          ? DEFAULT_AGENT_DISPLAY_NAME
+          : trimmedName;
       const payload = {
         ...rest,
+        ...(editingAgent ? { name: normalizedName } : {}),
         workspace_dir,
         mail,
       };

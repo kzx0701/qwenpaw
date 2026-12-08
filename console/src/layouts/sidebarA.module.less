@@ -302,20 +302,62 @@
 .identity {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 4px;
   width: 100%;
-  padding: 8px 12px 8px 8px;
+  padding: 6px 8px;
   min-height: 52px;
   border: 1px solid var(--app-border-subtle);
   border-radius: 20px;
   background: var(--app-surface);
   color: var(--app-text);
-  cursor: pointer;
   box-shadow: 0 2px 6px rgb(0 0 0 / 2%);
-  > svg {
-    margin-left: auto;
-    color: var(--app-text-tertiary);
-    flex-shrink: 0;
+}
+.identityMain {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  margin-right: 30px;
+  padding: 2px 6px 2px 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  &:hover {
+    background: var(--app-fill-subtle, rgba(15, 23, 42, 0.04));
+  }
+  &:focus-visible {
+    outline: var(--app-focus-ring-width) solid var(--app-focus-ring);
+    outline-offset: var(--app-focus-ring-offset);
+  }
+}
+.identitySettingsBtn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  margin-left: auto;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--app-text-tertiary);
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+  &:hover {
+    background: var(--app-fill);
+    color: var(--app-text);
+  }
+  &:focus-visible {
+    outline: var(--app-focus-ring-width) solid var(--app-focus-ring);
+    outline-offset: var(--app-focus-ring-offset);
   }
 }
 .avatar {
@@ -330,7 +372,6 @@
   font-weight: 600;
 }
 .identityText {
-  margin-right: 56px;
   min-width: 0;
   text-align: left;
   display: grid;
@@ -347,6 +388,35 @@
     color: var(--app-text-tertiary);
   }
 }
+.identityStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+.identityDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.identityDotOnline {
+  background: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.16);
+}
+.identityDotWarn {
+  background: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.16);
+}
+.identityDotIdle {
+  background: var(--app-text-tertiary);
+  opacity: 0.45;
+}
 @media (pointer: coarse) {
   .surface .navGrid button {
     height: 44px;
@@ -354,7 +424,7 @@
 }
 
 @media (max-width: 768px) {
-  .identityText {
+  .identityMain {
     margin-right: 0;
   }
 }

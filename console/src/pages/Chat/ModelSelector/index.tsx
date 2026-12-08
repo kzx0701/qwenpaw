@@ -40,6 +40,7 @@ import type { ActiveModelsInfo, ModelType } from "../../../api/types";
 import { useAgentStore } from "../../../stores/agentStore";
 import { confirmFreeModelSwitch } from "@/utils/freeModelSwitchWarning";
 import { ProviderIcon } from "../../Settings/Models/components/ProviderIconComponent";
+import { getProviderDisplayName } from "../../Settings/Models/utils";
 import { useTurnUsageStore } from "../turnUsageStore";
 import { OAuthConfirmModal } from "./OAuthConfirmModal";
 import { AgentModelSettings } from "./AgentModelSettings";
@@ -334,12 +335,13 @@ export default function ModelSelector({
       const matchesQuery = query
         ? model.id.toLowerCase().includes(query) ||
           model.name.toLowerCase().includes(query) ||
-          provider.name.toLowerCase().includes(query)
+          provider.name.toLowerCase().includes(query) ||
+          getProviderDisplayName(provider, t).toLowerCase().includes(query)
         : true;
       if (!matchesQuery) return false;
       return activeTab !== "free" || Boolean(model.is_free);
     });
-  }, [activeTab, discoveryCandidates, trimmedSearch]);
+  }, [activeTab, discoveryCandidates, t, trimmedSearch]);
   const candidateModelsExpanded = Boolean(trimmedSearch) || showCandidateModels;
 
   const rankModels = useCallback(
@@ -645,7 +647,7 @@ export default function ModelSelector({
     setOauthModal({
       open: true,
       providerId: provider.id,
-      providerName: provider.name,
+      providerName: getProviderDisplayName(provider, t),
       pendingModelId: "",
     });
   };
@@ -705,6 +707,8 @@ export default function ModelSelector({
     const remaining = provider.models.length - visibleCount;
     const hasMore = remaining > 0;
 
+    const providerDisplayName = getProviderDisplayName(provider, t);
+
     return (
       <div key={provider.id} className={styles.providerGroup}>
         <div className={styles.providerHeading}>
@@ -717,8 +721,11 @@ export default function ModelSelector({
             }
           >
             <ProviderIcon providerId={provider.id} size={16} />
-            <span className={styles.providerHeaderName} title={provider.name}>
-              {provider.name}
+            <span
+              className={styles.providerHeaderName}
+              title={providerDisplayName}
+            >
+              {providerDisplayName}
             </span>
             {needsOAuth && (
               <AlertTriangle size={12} className={styles.oauthWarningIcon} />
@@ -735,9 +742,9 @@ export default function ModelSelector({
             <button
               type="button"
               className={styles.addModelControl}
-              aria-label={`${t("modelSelector.addToSelector")} ${
-                provider.name
-              }`}
+              aria-label={`${t(
+                "modelSelector.addToSelector",
+              )} ${providerDisplayName}`}
               aria-expanded={addingProvider === provider.id}
               onClick={() =>
                 setAddingProvider((value) =>
@@ -910,13 +917,17 @@ export default function ModelSelector({
   const renderOAuthConnectEntry = (provider: EligibleProvider) => {
     const isConnected = provider.has_api_key || provider.oauth_connected;
     if (isConnected && provider.models.length > 0) return null;
+    const providerDisplayName = getProviderDisplayName(provider, t);
 
     return (
       <div key={provider.id} className={styles.providerGroup}>
         <div className={styles.providerHeader}>
           <ProviderIcon providerId={provider.id} size={16} />
-          <span className={styles.providerHeaderName} title={provider.name}>
-            {provider.name}
+          <span
+            className={styles.providerHeaderName}
+            title={providerDisplayName}
+          >
+            {providerDisplayName}
           </span>
         </div>
         {isConnected && provider.models.length === 0 ? (
@@ -931,7 +942,9 @@ export default function ModelSelector({
           >
             <LinkIcon size={14} className={styles.connectIcon} />
             <span>
-              {t("modelSelector.connectToUse", { provider: provider.name })}
+              {t("modelSelector.connectToUse", {
+                provider: providerDisplayName,
+              })}
             </span>
           </button>
         )}
@@ -940,12 +953,16 @@ export default function ModelSelector({
   };
 
   const renderApiKeyEntry = (provider: EligibleProvider) => {
+    const providerDisplayName = getProviderDisplayName(provider, t);
     return (
       <div key={provider.id} className={styles.providerGroup}>
         <div className={styles.providerHeader}>
           <ProviderIcon providerId={provider.id} size={16} />
-          <span className={styles.providerHeaderName} title={provider.name}>
-            {provider.name}
+          <span
+            className={styles.providerHeaderName}
+            title={providerDisplayName}
+          >
+            {providerDisplayName}
           </span>
         </div>
         <button
@@ -956,13 +973,15 @@ export default function ModelSelector({
             setConfigNavModal({
               open: true,
               providerId: provider.id,
-              providerName: provider.name,
+              providerName: providerDisplayName,
             });
           }}
         >
           <Settings size={14} className={styles.connectIcon} />
           <span>
-            {t("modelSelector.configureApiKey", { provider: provider.name })}
+            {t("modelSelector.configureApiKey", {
+              provider: providerDisplayName,
+            })}
           </span>
         </button>
       </div>
@@ -1087,7 +1106,7 @@ export default function ModelSelector({
             <div className={styles.initialProvider}>
               <ProviderIcon providerId={provider.id} size={18} />
               {configured.length === 1 ? (
-                <strong>{provider.name}</strong>
+                <strong>{getProviderDisplayName(provider, t)}</strong>
               ) : (
                 <select
                   aria-label={t("modelSelector.chooseProvider")}
@@ -1096,7 +1115,7 @@ export default function ModelSelector({
                 >
                   {configured.map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.name}
+                      {getProviderDisplayName(item, t)}
                     </option>
                   ))}
                 </select>

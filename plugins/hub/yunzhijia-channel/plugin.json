@@ -1,0 +1,23 @@
+{
+  "id": "yunzhijia-channel",
+  "name": "云之家频道",
+  "version": "1.2.3",
+  "type": "channel",
+  "description": "金蝶云之家（YunZhiJia）对话机器人频道：WebSocket 长连接收消息，sendMsgUrl 回发。免公网、免内网穿透。",
+  "description_i18n": {
+    "zh-CN": "金蝶云之家（YunZhiJia）对话机器人频道：WebSocket 长连接收消息，sendMsgUrl 回发。免公网、免内网穿透。",
+    "en-US": "Kingdee YunZhiJia chatbot channel: inbound over WebSocket, outbound via sendMsgUrl. No public IP required."
+  },
+  "author": "Newdee",
+  "entry": {
+    "backend": "plugin.py",
+    "frontend": "ui/index.js"
+  },
+  "dependencies": [
+    "aiohttp>=3.8.0",
+    "websockets>=12.0"
+  ],
+  "qwenpaw_version": {
+    "min": "2.2.1"
+  }
+}

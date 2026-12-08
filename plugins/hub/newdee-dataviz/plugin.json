@@ -1,0 +1,29 @@
+{
+  "id": "newdee-dataviz",
+  "name": "【新小蝶】数据可视化",
+  "version": "1.0.5",
+  "type": "frontend",
+  "author": "寇子轩",
+  "description": "内置全量 ECharts 图表、增强交互数据表与 KPI 指标卡，在对话中直接渲染专业问数看板，支持图表/明细表切换、PNG/CSV 导出、点击下钻追问与深浅色主题自适应。",
+  "description_i18n": {
+    "zh-CN": "内置全量 ECharts 图表、增强交互数据表与 KPI 指标卡，在对话中直接渲染专业问数看板，支持图表/明细表切换、PNG/CSV 导出、点击下钻追问与深浅色主题自适应。",
+    "en-US": "Render full ECharts visualizations, interactive DataTables, and KPI metric cards inline in Chat replies with theme sync, PNG/CSV export, and click-to-drill-down."
+  },
+  "entry": {
+    "backend": "plugin.py",
+    "frontend": "dist/index.js"
+  },
+  "dependencies": [],
+  "qwenpaw_version": {
+    "min": "2.2.3"
+  },
+  "pack_exclude": [
+    "node_modules",
+    "src",
+    "scripts",
+    "tests"
+  ],
+  "meta": {
+    "dataviz": true
+  }
+}

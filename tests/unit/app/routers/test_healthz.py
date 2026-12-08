@@ -63,6 +63,14 @@ class TestHealthzReady:
         assert body["agents_loaded"] == ["default", "qa"]
         assert isinstance(body["uptime_seconds"], float)
         assert body["uptime_seconds"] >= 10
+        assert body["plugins_ready"] is False
+
+        plugins_event = asyncio.Event()
+        plugins_event.set()
+        app.state.plugins_ready = plugins_event
+        resp_ready = client.get("/api/healthz")
+        assert resp_ready.status_code == 200
+        assert resp_ready.json()["plugins_ready"] is True
 
     def test_returns_200_no_manager(self, app, client):
         event = asyncio.Event()

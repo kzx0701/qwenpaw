@@ -1,5 +1,7 @@
+import type { TFunction } from "i18next";
 import type { ModelInfo, ModelType, ProviderInfo } from "../../../api/types";
 import type { ModelSlotConfig } from "../../../api/types";
+import { getProviderDisplayName } from "../../Settings/Models/utils";
 
 export interface EligibleProvider {
   id: string;
@@ -51,6 +53,7 @@ export function modelKey(providerId: string, modelId: string): string {
 export function modelSlotLabel(
   providers: (EligibleProvider & { extra_models?: ModelInfo[] })[],
   slot?: ModelSlotConfig | null,
+  t?: TFunction,
 ): string | undefined {
   if (!slot) return undefined;
   const provider = providers.find((item) => item.id === slot.provider_id);
@@ -58,7 +61,11 @@ export function modelSlotLabel(
     ...(provider?.models ?? []),
     ...(provider?.extra_models ?? []),
   ].find((item) => item.id === slot.model);
-  return `${provider?.name ?? slot.provider_id} / ${model?.name ?? slot.model}`;
+  const providerName = getProviderDisplayName(
+    provider ?? { id: slot.provider_id, name: slot.provider_id },
+    t,
+  );
+  return `${providerName} / ${model?.name ?? slot.model}`;
 }
 
 export function buildEligibleProviders(

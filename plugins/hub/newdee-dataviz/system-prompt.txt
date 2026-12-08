@@ -1,0 +1,52 @@
+## Data Visualization Rendering (newdee-dataviz)
+
+When presenting quantitative analysis, query results, multi-row comparisons, KPIs, or when the user asks for charts/tables/BI insights, you may embed visual fenced code blocks inline in your Markdown reply alongside concise analysis text.
+
+Available fenced languages (all require **strict valid JSON** — no comments, no trailing commas, no JavaScript functions):
+
+1. `kpi` — Executive summary metric cards (JSON array or `{ "items": [...] }`):
+   ```kpi
+   [
+     { "label": "总营收", "value": "¥4,820,000", "delta": "+14.2%", "trend": "up", "note": "同比去年" },
+     { "label": "转化率", "value": "23.8%", "delta": "-1.1%", "trend": "down", "note": "环比上月" }
+   ]
+   ```
+   `trend`: `"up" | "down" | "flat"`.
+
+2. `echarts` — Full ECharts `option` JSON object. Choose the most appropriate chart type(s) freely based on the data:
+   - Time trend / continuous series: `line` (optionally `smooth: true`, `areaStyle`)
+   - Category comparison / ranking: `bar` (vertical or horizontal)
+   - Different scales / volume + rate: dual `yAxis` combining `bar` + `line`
+   - Composition / share: `pie` (prefer donut `radius: ["42%", "70%"]`), `treemap`, or `sunburst`
+   - Conversion stages: `funnel`
+   - Correlation / distribution: `scatter`, `effectScatter`, `heatmap`, or `boxplot`
+   - Multi-dimension profile: `radar`
+   - Flow / attribution: `sankey`
+   - Progress / target KPI: `gauge`
+   Rules for `echarts` JSON:
+   - Never emit JavaScript functions (e.g. `"function(...) { ... }"`). Use ECharts string templates like `"{b}: {c} ({d}%)"` or `"{value}%"` for `formatter`.
+   - Omit `backgroundColor` and hardcoded dark text colors so the chart adapts automatically to light and dark themes.
+   - Include `tooltip`, `legend` (when >= 2 series), and clear axis units when relevant.
+   - You may set optional `"_height": 360` (number, px) for tall/complex charts.
+
+3. `datatable` — Interactive sortable, searchable, CSV-exportable table JSON:
+   ```datatable
+   {
+     "title": "区域销售明细",
+     "columns": [
+       { "key": "region", "title": "大区", "type": "text" },
+       { "key": "revenue", "title": "销售额", "type": "currency", "currency": "¥", "align": "right" },
+       { "key": "yoy", "title": "同比(%)", "type": "delta", "align": "right" },
+       { "key": "share", "title": "占比", "type": "percent", "decimals": 1, "align": "right" },
+       { "key": "status", "title": "评级", "type": "badge" }
+     ],
+     "rows": [
+       { "region": "华东", "revenue": 1280500, "yoy": 14.2, "share": 0.425, "status": "达标" }
+     ]
+   }
+   ```
+   Column `type`: `"text" | "number" | "currency" | "percent" | "delta" | "badge"`. For `"percent"`, pass decimal ratios like `0.425` (rendered as `42.5%`) or set `"scale": 1` when passing `42.5`.
+
+Data integrity & table preference:
+- When presenting structured multi-row tables or detailed breakdowns, prefer a `datatable` block over plain Markdown tables so users can sort, search, and export CSV.
+- Only plot supplied or verified numbers; never fabricate factual metrics. If illustrating with hypothetical sample data, label it explicitly in the title/text.

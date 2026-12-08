@@ -53,13 +53,15 @@ Page custom QWENPAW_CLI_PATH_PAGE QWENPAW_CLI_PATH_PAGE_LEAVE
 
 !macro QWENPAW_INSTALL_DEBUG_LAUNCHER
   SetOutPath "$INSTDIR"
-  File /oname=qwenpaw-desktop-debug.cmd "..\..\..\..\nsis\qwenpaw-desktop-debug.cmd"
-  File /oname=qwenpaw-desktop-debug.ps1 "..\..\..\..\nsis\qwenpaw-desktop-debug.ps1"
-  CreateShortcut "$SMPROGRAMS\${PRODUCTNAME} (Debug).lnk" "$INSTDIR\qwenpaw-desktop-debug.cmd" "" "$INSTDIR\qwenpaw-desktop.exe" 0
+  File /oname=${MAINBINARYNAME}-debug.cmd "..\..\..\..\nsis\qwenpaw-desktop-debug.cmd"
+  File /oname=${MAINBINARYNAME}-debug.ps1 "..\..\..\..\nsis\qwenpaw-desktop-debug.ps1"
+  CreateShortcut "$SMPROGRAMS\${PRODUCTNAME} (Debug).lnk" "$INSTDIR\${MAINBINARYNAME}-debug.cmd" "" "$INSTDIR\${MAINBINARYNAME}.exe" 0
 !macroend
 
 !macro QWENPAW_REMOVE_DEBUG_LAUNCHER
   Delete "$SMPROGRAMS\${PRODUCTNAME} (Debug).lnk"
+  Delete "$INSTDIR\${MAINBINARYNAME}-debug.cmd"
+  Delete "$INSTDIR\${MAINBINARYNAME}-debug.ps1"
   Delete "$INSTDIR\qwenpaw-desktop-debug.cmd"
   Delete "$INSTDIR\qwenpaw-desktop-debug.ps1"
 !macroend
