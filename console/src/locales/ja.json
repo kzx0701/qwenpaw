@@ -1029,7 +1029,12 @@
       "description": "説明",
       "descriptionPlaceholder": "任意の説明",
       "env": "環境変数",
-      "envPlaceholder": "KEY=VALUE（1行に1つ）"
+      "envPlaceholder": "KEY=VALUE（1行に1つ）",
+      "headers": "リクエストヘッダー",
+      "addHeader": "ヘッダーを追加",
+      "headerName": "ヘッダー名",
+      "headerValue": "ヘッダー値",
+      "headerValuePlaceholder": "値（${ENV_VAR} 参照に対応）"
     },
     "oauth": {
       "enableOAuth": "OAuth 認証を使用する",

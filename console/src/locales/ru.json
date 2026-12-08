@@ -1031,7 +1031,12 @@
       "description": "Описание",
       "descriptionPlaceholder": "Необязательное описание",
       "env": "Переменные окружения",
-      "envPlaceholder": "KEY=VALUE (по одной на строку)"
+      "envPlaceholder": "KEY=VALUE (по одной на строку)",
+      "headers": "Заголовки запроса",
+      "addHeader": "Добавить заголовок",
+      "headerName": "Имя заголовка",
+      "headerValue": "Значение заголовка",
+      "headerValuePlaceholder": "Значение, поддерживает ссылку ${ENV_VAR}"
     },
     "oauth": {
       "enableOAuth": "Использовать OAuth авторизацию",

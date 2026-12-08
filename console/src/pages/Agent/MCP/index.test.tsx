@@ -118,6 +118,7 @@ vi.mock("@/components/interaction/SharedModal", () => ({
     ) : null,
 }));
 vi.mock("./components", () => ({
+  MCPHeaderRows: () => null,
   MCPClientCard: ({
     client,
     onToggle,

@@ -6,7 +6,7 @@ import { Tabs, Alert, Segmented } from "antd";
 import InlineHelp from "@/components/InlineHelp";
 import { LockKeyhole, Plus, Server, Search } from "lucide-react";
 import type { MCPClientInfo } from "../../../api/types";
-import { MCPClientCard } from "./components";
+import { MCPClientCard, MCPHeaderRows } from "./components";
 import { useMCP } from "./useMCP";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/PageHeader";
@@ -73,6 +73,7 @@ const defaultForm = {
   args: "",
   env: "",
   cwd: "",
+  headers: {} as Record<string, string>,
 };
 
 function MCPPage() {
@@ -118,7 +119,7 @@ function MCPPage() {
 }`);
 
   // Form state
-  const [form, setForm] = useState({ ...defaultForm });
+  const [form, setForm] = useState({ ...defaultForm, headers: {} });
 
   const setField = useCallback(
     <K extends keyof typeof defaultForm>(k: K, v: (typeof defaultForm)[K]) => {
@@ -139,7 +140,7 @@ function MCPPage() {
     }
   }
 }`);
-    setForm({ ...defaultForm });
+    setForm({ ...defaultForm, headers: {} });
     setActiveTab("form");
     setCreateError(null);
   }, []);
@@ -284,6 +285,7 @@ function MCPPage() {
       description: form.description,
       transport: form.transport,
       url: isHttp ? form.url.trim() : "",
+      headers: isHttp ? form.headers : {},
       command: form.transport === "stdio" ? form.command.trim() : "",
       args,
       env,
@@ -593,17 +595,28 @@ function MCPPage() {
 
                   {/* URL (HTTP/SSE) or Command (stdio) */}
                   {isHttpTransport ? (
-                    <div>
-                      <label className={styles.formLabel}>
-                        {t("mcp.form.url")}
-                        <span className={styles.formRequired}> *</span>
-                      </label>
-                      <Input
-                        placeholder="https://mcp.example.com/mcp"
-                        value={form.url}
-                        onChange={(e) => setField("url", e.target.value)}
-                      />
-                    </div>
+                    <>
+                      <div>
+                        <label className={styles.formLabel}>
+                          {t("mcp.form.url")}
+                          <span className={styles.formRequired}> *</span>
+                        </label>
+                        <Input
+                          placeholder="https://mcp.example.com/mcp"
+                          value={form.url}
+                          onChange={(e) => setField("url", e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <label className={styles.formLabel}>
+                          {t("mcp.form.headers")}
+                        </label>
+                        <MCPHeaderRows
+                          value={form.headers}
+                          onChange={(headers) => setField("headers", headers)}
+                        />
+                      </div>
+                    </>
                   ) : (
                     <>
                       <div>

@@ -1545,7 +1545,12 @@
       "description": "描述",
       "descriptionPlaceholder": "可选描述",
       "env": "环境变量",
-      "envPlaceholder": "KEY=VALUE（每行一个）"
+      "envPlaceholder": "KEY=VALUE（每行一个）",
+      "headers": "请求头",
+      "addHeader": "添加请求头",
+      "headerName": "请求头名称",
+      "headerValue": "请求头值",
+      "headerValuePlaceholder": "值，支持 ${ENV_VAR} 引用"
     },
     "oauth": {
       "enableOAuth": "使用 OAuth 授权",

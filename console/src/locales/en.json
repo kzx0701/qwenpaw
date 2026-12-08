@@ -1710,7 +1710,12 @@
       "description": "Description",
       "descriptionPlaceholder": "Optional description",
       "env": "Environment Variables",
-      "envPlaceholder": "KEY=VALUE (one per line)"
+      "envPlaceholder": "KEY=VALUE (one per line)",
+      "headers": "Request Headers",
+      "addHeader": "Add header",
+      "headerName": "Header name",
+      "headerValue": "Header value",
+      "headerValuePlaceholder": "Value, supports ${ENV_VAR}"
     },
     "oauth": {
       "enableOAuth": "Use OAuth Authorization",

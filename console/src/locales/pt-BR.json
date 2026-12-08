@@ -1268,7 +1268,12 @@
       "description": "Descrição",
       "descriptionPlaceholder": "Descrição opcional",
       "env": "Variáveis de ambiente",
-      "envPlaceholder": "KEY=VALUE (uma por linha)"
+      "envPlaceholder": "KEY=VALUE (uma por linha)",
+      "headers": "Cabeçalhos da requisição",
+      "addHeader": "Adicionar cabeçalho",
+      "headerName": "Nome do cabeçalho",
+      "headerValue": "Valor do cabeçalho",
+      "headerValuePlaceholder": "Valor, aceita referência ${ENV_VAR}"
     },
     "oauth": {
       "enableOAuth": "Usar autorização OAuth",

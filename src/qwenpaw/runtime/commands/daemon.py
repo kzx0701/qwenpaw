@@ -56,7 +56,7 @@ class DaemonContext:
     agent_id: Optional[str] = None
     # Session ID for approval commands.
     session_id: str = ""
-    agent_name: str = "QwenPaw"
+    agent_name: str = "新小蝶AI助手"
 
 
 def _get_last_lines(

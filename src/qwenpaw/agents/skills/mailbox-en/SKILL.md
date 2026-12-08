@@ -15,7 +15,7 @@ Use **qwenpawmail-mcp** to connect or register a mailbox and perform email opera
 
 ## Supported Providers
 
-The managed QwenPaw mailbox workflow supports these nine mail domains:
+The managed Newdee AI Assistant mailbox workflow supports these nine mail domains:
 
 | Provider | Domains | Login credential |
 | --- | --- | --- |
@@ -56,9 +56,9 @@ For any email operation, use this skill as the entry point. Do not invent anothe
 }
 ```
 
-The sensitive fields `auth_code`, `password`, and `phone_number` are intentionally absent from `agent.json` and redacted from Agent API responses. The provider credential represented by `auth_code` is stored encrypted after it is configured. Registration passwords and phone numbers are entered only on the provider page and are not stored by the current QwenPaw workflow. The absence of `auth_code` from public configuration does **not** mean that the user did not configure it.
+The sensitive fields `auth_code`, `password`, and `phone_number` are intentionally absent from `agent.json` and redacted from Agent API responses. The provider credential represented by `auth_code` is stored encrypted after it is configured. Registration passwords and phone numbers are entered only on the provider page and are not stored by the current Newdee AI Assistant workflow. The absence of `auth_code` from public configuration does **not** mean that the user did not configure it.
 
-QwenPaw resolves the encrypted provider credential into the managed DriverCard only at runtime. Never read, decrypt, print, copy, or modify `credentials.yaml`, and never search files or logs for a secret. Use the workflows below.
+Newdee AI Assistant resolves the encrypted provider credential into the managed DriverCard only at runtime. Never read, decrypt, print, copy, or modify `credentials.yaml`, and never search files or logs for a secret. Use the workflows below.
 
 ## Workflow: Connect or Create the Mailbox Account
 
@@ -66,14 +66,14 @@ QwenPaw resolves the encrypted provider credential into the managed DriverCard o
 
 Read `mail.is_new_account`, `mail.credential.name`, and `mail.credential.domain` from `agent.json`. Treat `provider` as empty for every currently supported personal domain.
 
-If `mail` is missing, ask the user to configure Email Management in the QwenPaw Agent Settings UI before continuing.
+If `mail` is missing, ask the user to configure Email Management in the Newdee AI Assistant Agent Settings UI before continuing.
 
 ### Step 2a — `is_new_account` is `false`: manage an existing mailbox
 
 1. Call `check_auth` directly. The managed DriverCard already receives the stored email credential through a runtime credential reference; do not look it up in `agent.json` and do not call `set_credentials` merely because secret fields are absent.
 2. If `check_auth` succeeds, perform the requested mailbox operation.
-3. If credentials are missing or invalid, ask the user to edit this agent in QwenPaw, choose **Manage your personal mailbox**, enter the mailbox credential again, and save. Retry `check_auth` after the agent reloads.
-4. If the user explicitly supplies an email and credential in the current conversation, `set_credentials` may be used as a temporary session-only override, followed by `check_auth`. It does not update the encrypted QwenPaw configuration and is lost when the MCP process restarts.
+3. If credentials are missing or invalid, ask the user to edit this agent in Newdee AI Assistant, choose **Manage your personal mailbox**, enter the mailbox credential again, and save. Retry `check_auth` after the agent reloads.
+4. If the user explicitly supplies an email and credential in the current conversation, `set_credentials` may be used as a temporary session-only override, followed by `check_auth`. It does not update the encrypted Newdee AI Assistant configuration and is lost when the MCP process restarts.
 
 For temporary `set_credentials`, pass the full email and the provider-specific credential in the `auth_code` parameter. For `aliyun.com`, that parameter contains the login password; for the other supported domains, it contains the 16-character authorization code or app password.
 
@@ -81,7 +81,7 @@ For temporary `set_credentials`, pass the full email and the provider-specific c
 
 Use the public username and domain from `agent.json`. If the username is blank, let `create_mailbox` generate one or agree on one with the user.
 
-Registration passwords and phone numbers are entered on the provider page and are deliberately unavailable to the Agent. Do not try to recover them from files. The optional credential field in the QwenPaw dedicated-mailbox form is only for the final provider authorization code, app password, or mailbox login password after registration. Use one of these paths:
+Registration passwords and phone numbers are entered on the provider page and are deliberately unavailable to the Agent. Do not try to recover them from files. The optional credential field in the Newdee AI Assistant dedicated-mailbox form is only for the final provider authorization code, app password, or mailbox login password after registration. Use one of these paths:
 
 #### Preferred path — visible browser registration
 
@@ -112,7 +112,7 @@ For Sina or Gmail, direct the user to the official entry above. For `aliyun.com`
 ### Step 3 — After successful registration
 
 1. Do **not** write an authorization code, password, or phone number into `agent.json`.
-2. Ask the user to edit the agent in the QwenPaw Agent Settings UI and keep **Provision a dedicated mailbox** selected. Enter the final mailbox name and the optional provider credential shown for that domain, then save. The field accepts a 16-character authorization code/app password for NetEase, Tencent, Sina, or Gmail, and a login password for a provider that uses one. QwenPaw will automatically set `is_new_account` to `false`, store the secret in encrypted form, synchronize the managed DriverCard, and reload the agent.
+2. Ask the user to edit the agent in the Newdee AI Assistant Agent Settings UI and keep **Provision a dedicated mailbox** selected. Enter the final mailbox name and the optional provider credential shown for that domain, then save. The field accepts a 16-character authorization code/app password for NetEase, Tencent, Sina, or Gmail, and a login password for a provider that uses one. Newdee AI Assistant will automatically set `is_new_account` to `false`, store the secret in encrypted form, synchronize the managed DriverCard, and reload the agent.
 3. After reload, call `check_auth`. Do not run other mail tools until it succeeds.
 4. Read `CONTACTS.md` before contact-dependent work.
 

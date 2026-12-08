@@ -201,7 +201,7 @@ class TestDaemonAdapter:
             1
         ]
         assert daemon_ctx.agent_id == "default"
-        assert daemon_ctx.agent_name == "QwenPaw"
+        assert daemon_ctx.agent_name == "新小蝶AI助手"
         assert daemon_ctx.session_id == ""
         assert daemon_ctx.memory_manager is None
         assert daemon_ctx.manager is None
@@ -227,7 +227,7 @@ class TestDaemonAdapter:
         daemon_ctx = mixin.return_value.handle_daemon_command.await_args.args[
             1
         ]
-        assert daemon_ctx.agent_name == "QwenPaw"
+        assert daemon_ctx.agent_name == "新小蝶AI助手"
 
 
 class TestDaemonSpecCollection:
@@ -818,7 +818,7 @@ class TestConversationAdapter:
         ):
             result = await spec.handler(ctx, "")
         assert result == "cmd-result"
-        assert double.call_args.kwargs["agent_name"] == "QwenPaw"
+        assert double.call_args.kwargs["agent_name"] == "新小蝶AI助手"
         assert double.call_args.kwargs["offloader"] is None
 
     async def test_native_strategy_builds_an_offloader(self, tmp_path):
