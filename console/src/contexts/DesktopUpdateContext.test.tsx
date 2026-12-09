@@ -725,4 +725,90 @@ describe("DesktopUpdateContext", () => {
 
     expect(result.current.total).toBeNull();
   });
+
+  // ── manual checkForUpdate ──────────────────────────────────────────────
+
+  it("returns up-to-date when manual check finds no update", async () => {
+    const { result } = renderUpdate();
+    await flush();
+
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.checkForUpdate();
+    });
+
+    expect(outcome).toEqual({ status: "up-to-date" });
+    expect(result.current.checking).toBe(false);
+    expect(result.current.hasUpdate).toBe(false);
+  });
+
+  it("populates update state and returns available on manual check", async () => {
+    const { result } = renderUpdate();
+    await flush();
+
+    const info = {
+      version: "2.4.0",
+      body: "New features",
+      supportsLaterInstall: true,
+    };
+    mocks.checkDesktopUpdate.mockResolvedValueOnce(info);
+
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.checkForUpdate();
+    });
+
+    expect(outcome).toEqual({ status: "available", info });
+    expect(result.current.hasUpdate).toBe(true);
+    expect(result.current.version).toBe("2.4.0");
+    expect(result.current.body).toBe("New features");
+    expect(result.current.supportsLaterInstall).toBe(true);
+    expect(result.current.checking).toBe(false);
+  });
+
+  it("returns error outcome when manual check throws", async () => {
+    const { result } = renderUpdate();
+    await flush();
+
+    mocks.checkDesktopUpdate.mockRejectedValueOnce(new Error("network down"));
+
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.checkForUpdate();
+    });
+
+    expect(outcome).toEqual({ status: "error", message: "network down" });
+    expect(result.current.checking).toBe(false);
+  });
+
+  it("coalesces concurrent manual checks into a single probe", async () => {
+    const { result } = renderUpdate();
+    await flush();
+    mocks.checkDesktopUpdate.mockClear();
+
+    let resolveCheck!: (v: null) => void;
+    mocks.checkDesktopUpdate.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveCheck = resolve;
+        }),
+    );
+
+    let p1!: Promise<unknown>;
+    let p2!: Promise<unknown>;
+    act(() => {
+      p1 = result.current.checkForUpdate();
+      p2 = result.current.checkForUpdate();
+    });
+
+    expect(result.current.checking).toBe(true);
+    expect(mocks.checkDesktopUpdate).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveCheck(null);
+      await Promise.all([p1, p2]);
+    });
+
+    expect(result.current.checking).toBe(false);
+  });
 });

@@ -158,3 +158,10 @@
 | console/src/pages/Market/components/MarketplaceHeader/index.test.tsx | 补充 `MarketplaceHeader` 在有无 `extra` 时保持一致头部样式类的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
 | console/src/pages/Settings/PluginManager/hooks/usePluginManager.ts | 隐藏四个内置官方技能 Hub 插件（`aliyun-hub`、`clawhub-hub`、`modelscope-hub`、`qwenpaw-hub`）的 UI 展示与更新计数 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
 | console/src/pages/Settings/PluginManager/hooks/usePluginManager.test.ts | 补充隐藏四个内置官方技能 Hub 插件并保留其他 Hub 插件的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
+| console/src/contexts/DesktopUpdateContext.tsx | 新增 `checking` 状态与 `checkForUpdate` 方法，支持点击版本号主动检查更新并合并并发请求 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
+| console/src/layouts/AppBrand.tsx | 桌面端左上角版本号支持始终点击检查更新、弹出更新弹窗或提示当前已是最新版，支持已下载更新重启安装，并在更新弹窗横幅中渲染 `newdee-avatar.png` 新小蝶机器人插画 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
+| console/src/locales/zh.json | 新增 `sidebar.updateModal.clickToCheck` / `upToDate` / `checkFailed` 中文文案 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
+| console/src/locales/en.json | 新增 `sidebar.updateModal.clickToCheck` / `upToDate` / `checkFailed` 英文文案 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
+| console/src/contexts/DesktopUpdateContext.test.tsx | 补充 `checkForUpdate` 手动检查结果与并发合并单测 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
+| console/src/layouts/AppBrand.test.tsx | 同步品牌头像路径并补充桌面端点击版本号检查更新弹窗单测 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
+| console/src/layouts/index.module.less | 重设更新弹窗横幅为新小蝶蓝渐变风格并搭配右侧探出的新小蝶机器人布局 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
