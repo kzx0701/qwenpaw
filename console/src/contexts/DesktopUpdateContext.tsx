@@ -15,6 +15,7 @@ import {
   installDesktopUpdate,
   installDownloadedUpdate,
   onUpdateEvent,
+  type DesktopUpdateInfo,
   type UpdateConfirmationRequest,
   type UpdateError,
   type UpdateProgress,
@@ -30,8 +31,15 @@ export type UpdatePhase =
   | "downloaded"
   | "failed";
 
+export type CheckForUpdateOutcome =
+  | { status: "available"; info: DesktopUpdateInfo }
+  | { status: "downloaded"; version: string }
+  | { status: "up-to-date" }
+  | { status: "error"; message: string };
+
 interface ContextValue {
   phase: UpdatePhase;
+  checking: boolean;
   isBackground: boolean;
   hasUpdate: boolean;
   supportsLaterInstall: boolean;
@@ -41,6 +49,7 @@ interface ContextValue {
   total: number | null;
   throughputBps: number;
   error: UpdateError | null;
+  checkForUpdate: () => Promise<CheckForUpdateOutcome>;
   startInstall: () => Promise<void>;
   startBackgroundDownload: () => Promise<void>;
   installDownloaded: () => Promise<void>;
@@ -62,6 +71,7 @@ export function DesktopUpdateProvider({ children }: { children: ReactNode }) {
   const [confirmation, setConfirmation] =
     useState<UpdateConfirmationRequest | null>(null);
   const [phase, setPhase] = useState<UpdatePhase>("idle");
+  const [checking, setChecking] = useState(false);
   const [isBackground, setIsBackground] = useState(false);
   const [hasUpdate, setHasUpdate] = useState(false);
   const [supportsLaterInstall, setSupportsLaterInstall] = useState(false);
@@ -73,6 +83,7 @@ export function DesktopUpdateProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<UpdateError | null>(null);
 
   const samplesRef = useRef<{ t: number; downloaded: number }[]>([]);
+  const checkPromiseRef = useRef<Promise<CheckForUpdateOutcome> | null>(null);
 
   // Probe on mount: check remote update + check cached update on disk.
   useEffect(() => {
@@ -223,9 +234,45 @@ export function DesktopUpdateProvider({ children }: { children: ReactNode }) {
     setIsBackground(false);
   }, []);
 
+  const checkForUpdate =
+    useCallback(async (): Promise<CheckForUpdateOutcome> => {
+      if (!isDesktopApp()) {
+        return { status: "up-to-date" };
+      }
+      if (phase === "downloaded") {
+        return { status: "downloaded", version };
+      }
+      if (checkPromiseRef.current) {
+        return checkPromiseRef.current;
+      }
+      const run = (async (): Promise<CheckForUpdateOutcome> => {
+        setChecking(true);
+        try {
+          const info = await checkDesktopUpdate();
+          if (!info) {
+            return { status: "up-to-date" };
+          }
+          setVersion((prev) => prev || info.version);
+          setBody(info.body?.trim() ?? "");
+          setHasUpdate(true);
+          setSupportsLaterInstall(Boolean(info.supportsLaterInstall));
+          return { status: "available", info };
+        } catch (err) {
+          console.warn("[updates] desktop update check failed", err);
+          return { status: "error", message: toErrorMessage(err) };
+        } finally {
+          setChecking(false);
+          checkPromiseRef.current = null;
+        }
+      })();
+      checkPromiseRef.current = run;
+      return run;
+    }, [phase, version]);
+
   const value = useMemo<ContextValue>(
     () => ({
       phase,
+      checking,
       isBackground,
       hasUpdate,
       supportsLaterInstall,
@@ -235,6 +282,7 @@ export function DesktopUpdateProvider({ children }: { children: ReactNode }) {
       total,
       throughputBps,
       error,
+      checkForUpdate,
       startInstall,
       startBackgroundDownload,
       installDownloaded: installDownloadedFn,
@@ -243,6 +291,7 @@ export function DesktopUpdateProvider({ children }: { children: ReactNode }) {
     }),
     [
       phase,
+      checking,
       isBackground,
       hasUpdate,
       supportsLaterInstall,
@@ -252,6 +301,7 @@ export function DesktopUpdateProvider({ children }: { children: ReactNode }) {
       total,
       throughputBps,
       error,
+      checkForUpdate,
       startInstall,
       startBackgroundDownload,
       installDownloadedFn,

@@ -5,6 +5,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   getVersion: vi.fn(),
+  isDesktopApp: vi.fn(() => false),
+  desktopState: {
+    phase: "idle",
+    checking: false,
+    isBackground: false,
+    hasUpdate: false,
+    supportsLaterInstall: false,
+    version: "",
+    body: "",
+    downloaded: 0,
+    total: null as number | null,
+    error: null as { message?: string } | null,
+    checkForUpdate: vi.fn(),
+    installDownloaded: vi.fn(),
+    startBackgroundDownload: vi.fn(),
+    startInstall: vi.fn(),
+  },
 }));
 
 vi.mock("react-i18next", () => ({
@@ -24,20 +41,7 @@ vi.mock("../contexts/ThemeContext", () => ({
 }));
 
 vi.mock("../contexts/DesktopUpdateContext", () => ({
-  useDesktopUpdate: () => ({
-    phase: "idle",
-    isBackground: false,
-    hasUpdate: false,
-    supportsLaterInstall: false,
-    version: "",
-    body: "",
-    downloaded: 0,
-    total: null,
-    error: null,
-    installDownloaded: vi.fn(),
-    startBackgroundDownload: vi.fn(),
-    startInstall: vi.fn(),
-  }),
+  useDesktopUpdate: () => mocks.desktopState,
 }));
 
 vi.mock("../plugins/registry/Slot", () => ({
@@ -45,7 +49,7 @@ vi.mock("../plugins/registry/Slot", () => ({
 }));
 
 vi.mock("../tauri/backendRuntime", () => ({
-  isDesktopApp: () => false,
+  isDesktopApp: () => mocks.isDesktopApp(),
 }));
 
 import AppBrand from "./AppBrand";
@@ -53,6 +57,21 @@ import AppBrand from "./AppBrand";
 describe("AppBrand", () => {
   beforeEach(() => {
     mocks.getVersion.mockReset().mockResolvedValue({ version: "1.0.0" });
+    mocks.isDesktopApp.mockReturnValue(false);
+    mocks.desktopState.phase = "idle";
+    mocks.desktopState.checking = false;
+    mocks.desktopState.isBackground = false;
+    mocks.desktopState.hasUpdate = false;
+    mocks.desktopState.supportsLaterInstall = false;
+    mocks.desktopState.version = "";
+    mocks.desktopState.body = "";
+    mocks.desktopState.error = null;
+    mocks.desktopState.checkForUpdate
+      .mockReset()
+      .mockResolvedValue({ status: "up-to-date" });
+    mocks.desktopState.installDownloaded.mockReset();
+    mocks.desktopState.startBackgroundDownload.mockReset();
+    mocks.desktopState.startInstall.mockReset();
     const oldRelease = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
     vi.stubGlobal(
       "fetch",
@@ -80,7 +99,7 @@ describe("AppBrand", () => {
 
     expect(screen.getByRole("img", { name: "新小蝶" })).toHaveAttribute(
       "src",
-      "/newdee-hub-logo.png",
+      "/newdee-avatar.png",
     );
     expect(screen.getByRole("button", { name: "Collapse" })).toBeVisible();
     const version = await screen.findByText("v1.0.0");
@@ -108,5 +127,27 @@ describe("AppBrand", () => {
       container.querySelector('img[alt="新小蝶"]')?.closest("div"),
     ).toHaveAttribute("hidden");
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("triggers manual update check and opens modal when desktop update is available", async () => {
+    mocks.isDesktopApp.mockReturnValue(true);
+    mocks.desktopState.checkForUpdate.mockResolvedValueOnce({
+      status: "available",
+      info: {
+        version: "2.3.0+post.7",
+        body: "Release notes for 2.3.0+post.7",
+        supportsLaterInstall: true,
+      },
+    });
+
+    render(<AppBrand version="2.3.0+post.1" />);
+
+    const badge = await screen.findByText("v2.3.0+post.1");
+    fireEvent.click(badge);
+
+    expect(mocks.desktopState.checkForUpdate).toHaveBeenCalledTimes(1);
+    expect(
+      await screen.findByText("Release notes for 2.3.0+post.7"),
+    ).toBeVisible();
   });
 });

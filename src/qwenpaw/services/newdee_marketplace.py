@@ -19,7 +19,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-DEFAULT_CATALOG_URL = "https://ai.xzkingdee.com/newdee-plugins/catalog.json"
+DEFAULT_CATALOG_URL = "https://ai.xzkingdee.com/newdee-desktop/plugins/catalog.json"
 MAX_CATALOG_BYTES = 2 * 1024 * 1024
 MAX_PACKAGE_BYTES = 100 * 1024 * 1024
 HTTP_TIMEOUT_SEC = 15

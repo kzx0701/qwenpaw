@@ -30,6 +30,18 @@ jobs:
           ref: ${{ inputs.ref || github.ref }}
           submodules: recursive
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: "npm"
+          cache-dependency-path: console/package-lock.json
+
+      - name: Resolve release version from tag
+        env:
+          NEWDEE_VERSION_REF: ${{ inputs.ref || github.ref_name }}
+        run: node scripts/pack-tauri/resolve_newdee_version.mjs
+
       - name: Get version
         id: version
         uses: ./.github/actions/get-version
@@ -52,13 +64,6 @@ jobs:
         uses: astral-sh/setup-uv@v5
         with:
           version: "0.13.4"
-
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: "npm"
-          cache-dependency-path: console/package-lock.json
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
@@ -89,18 +94,37 @@ jobs:
           TAURI_UPDATER_ENDPOINTS: ${{ vars.TAURI_UPDATER_ENDPOINTS }}
         run: ./scripts/pack-tauri/build_win_pyinstaller.ps1
 
-      - name: Stage Windows installer and checksum
+      - name: Stage Windows installer, updater signature, and checksum
         shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+          TAURI_UPDATER_ENDPOINTS: ${{ vars.TAURI_UPDATER_ENDPOINTS }}
         run: |
           $version = "${{ steps.version.outputs.version }}"
           $output = "dist/newdee-desktop-$version-Windows-setup.exe"
-          $installer = Get-ChildItem `
-            "console/src-tauri/target/release/bundle/nsis/*-setup.exe" |
-            Select-Object -First 1
-          if (-not $installer) {
-            throw "No Tauri Windows installer found"
+          $hasUpdater = -not [string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY) `
+            -and -not [string]::IsNullOrWhiteSpace($env:TAURI_UPDATER_PUBKEY) `
+            -and -not [string]::IsNullOrWhiteSpace($env:TAURI_UPDATER_ENDPOINTS)
+          if ($hasUpdater) {
+            python scripts/pack-tauri/generate_update_manifest.py stage `
+              --bundle-dir console/src-tauri/target/release/bundle/nsis `
+              --pattern '*-setup.exe' `
+              --target windows-x86_64 `
+              --output $output `
+              --pubkey-config console/src-tauri/tauri.version.conf.json
+            if ($LASTEXITCODE -ne 0) {
+              throw "generate_update_manifest.py stage failed"
+            }
+          } else {
+            $installer = Get-ChildItem `
+              "console/src-tauri/target/release/bundle/nsis/*-setup.exe" |
+              Select-Object -First 1
+            if (-not $installer) {
+              throw "No Tauri Windows installer found"
+            }
+            Copy-Item -Force $installer.FullName $output
           }
-          Copy-Item -Force $installer.FullName $output
           $hash = (Get-FileHash -Algorithm SHA256 $output).Hash.ToLowerInvariant()
           "$hash  $((Get-Item $output).Name)" | Set-Content -Encoding ascii "$output.sha256"
 
@@ -111,6 +135,8 @@ jobs:
           path: |
             dist/newdee-desktop-*-Windows-setup.exe
             dist/newdee-desktop-*-Windows-setup.exe.sha256
+            dist/newdee-desktop-*-Windows-setup.exe.sig
+            dist/tauri-windows-*-updater.json
           if-no-files-found: error
 
   build-macos:
@@ -122,6 +148,18 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.ref }}
           submodules: recursive
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: "npm"
+          cache-dependency-path: console/package-lock.json
+
+      - name: Resolve release version from tag
+        env:
+          NEWDEE_VERSION_REF: ${{ inputs.ref || github.ref_name }}
+        run: node scripts/pack-tauri/resolve_newdee_version.mjs
 
       - name: Get version
         id: version
@@ -147,13 +185,6 @@ jobs:
         uses: astral-sh/setup-uv@v5
         with:
           version: "0.13.4"
-
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: "npm"
-          cache-dependency-path: console/package-lock.json
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
@@ -196,6 +227,9 @@ jobs:
             cd dist
             shasum -a 256 "$(basename "$ZIP_FILE")" > "$(basename "$ZIP_FILE").sha256"
             shasum -a 256 "$(basename "$DMG_FILE")" > "$(basename "$DMG_FILE").sha256"
+            for updater_pkg in newdee-desktop-*-macOS.app.tar.gz; do
+              [ -f "$updater_pkg" ] && shasum -a 256 "$updater_pkg" > "${updater_pkg}.sha256"
+            done
           )
 
       - name: Upload macOS packages
@@ -207,6 +241,10 @@ jobs:
             dist/newdee-desktop-*-macOS.dmg.sha256
             dist/newdee-desktop-*-macOS.zip
             dist/newdee-desktop-*-macOS.zip.sha256
+            dist/newdee-desktop-*-macOS.app.tar.gz
+            dist/newdee-desktop-*-macOS.app.tar.gz.sha256
+            dist/newdee-desktop-*-macOS.app.tar.gz.sig
+            dist/tauri-darwin-*-updater.json
           if-no-files-found: error
 
   release:
@@ -214,13 +252,75 @@ jobs:
     needs: [build-windows, build-macos]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Resolve release version from tag
+        env:
+          NEWDEE_VERSION_REF: ${{ github.ref_name }}
+        run: node scripts/pack-tauri/resolve_newdee_version.mjs
+
+      - name: Get version
+        id: version
+        uses: ./.github/actions/get-version
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install packaging helper dependencies
+        run: python -m pip install packaging
+
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
 
+      - name: Build updater manifest (latest.json)
+        env:
+          TAURI_UPDATER_ENDPOINTS: ${{ vars.TAURI_UPDATER_ENDPOINTS }}
+          TAURI_UPDATER_BASE_URL: ${{ vars.TAURI_UPDATER_BASE_URL }}
+        run: |
+          shopt -s nullglob
+          sidecars=(artifacts/newdee-standalone-*/tauri-*-updater.json)
+          if [ ${#sidecars[@]} -eq 0 ]; then
+            echo "No updater sidecars found; skipping latest.json generation"
+            exit 0
+          fi
+
+          BASE_URL="${TAURI_UPDATER_BASE_URL:-}"
+          if [ -z "$BASE_URL" ] && [ -n "${TAURI_UPDATER_ENDPOINTS:-}" ]; then
+            FIRST_ENDPOINT=$(node -e '
+              const raw = (process.env.TAURI_UPDATER_ENDPOINTS || "").trim();
+              const items = raw.startsWith("[")
+                ? JSON.parse(raw)
+                : raw.split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
+              console.log(items[0] || "");
+            ')
+            if [ -n "$FIRST_ENDPOINT" ]; then
+              BASE_URL="${FIRST_ENDPOINT%/*}"
+            fi
+          fi
+          if [ -z "$BASE_URL" ]; then
+            BASE_URL="https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}"
+          fi
+
+          mkdir -p artifacts/newdee-standalone-updater
+          python scripts/pack-tauri/generate_update_manifest.py manifest \
+            --version "${{ steps.version.outputs.version }}" \
+            --base-url "$BASE_URL" \
+            --notes "Newdee Desktop ${{ steps.version.outputs.version }}" \
+            --output "artifacts/newdee-standalone-updater/latest.json" \
+            "${sidecars[@]}"
+
       - uses: softprops/action-gh-release@v2
         with:
           files: |
-            artifacts/newdee-standalone-windows-*/*
-            artifacts/newdee-standalone-macos-*/*
+            artifacts/newdee-standalone-*/*
           generate_release_notes: true

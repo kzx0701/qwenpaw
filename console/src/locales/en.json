@@ -423,7 +423,10 @@
       "readyToInstall": "Update ready",
       "readyToInstallHint": "v{{version}} update is downloaded. Restart to install and launch the new version.",
       "restartNow": "Update Now",
-      "backgroundFailed": "Background download failed"
+      "backgroundFailed": "Background download failed",
+      "clickToCheck": "Click to check for updates",
+      "upToDate": "You are up to date (v{{version}})",
+      "checkFailed": "Failed to check for updates: {{error}}"
     },
     "settings": {
       "language": "Language",

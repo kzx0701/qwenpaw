@@ -69,6 +69,7 @@ export default function AppBrand({
   const version = versionProp ?? loadedVersion;
   const [latestVersion] = useState("");
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [updateModalVersion, setUpdateModalVersion] = useState("");
   const [updateMarkdown, setUpdateMarkdown] = useState("");
   const logoClicksRef = useRef<number[]>([]);
 
@@ -81,7 +82,10 @@ export default function AppBrand({
   }, [versionProp]);
 
   const hasUpdate = onDesktop ? desktop.hasUpdate : false;
-  const modalVersion = onDesktop ? desktop.version : latestVersion;
+  const modalVersion = onDesktop
+    ? updateModalVersion || desktop.version
+    : latestVersion;
+  const isCheckingManual = onDesktop && desktop.checking;
   const isBackgroundActive =
     onDesktop &&
     desktop.isBackground &&
@@ -104,16 +108,53 @@ export default function AppBrand({
   const backgroundFailureTitle = desktop.error?.message
     ? `${t("sidebar.updateModal.backgroundFailed")}: ${desktop.error.message}`
     : t("sidebar.updateModal.backgroundFailed");
-  const handleOpenUpdateModal = () => {
+  const handleOpenUpdateModal = (override?: {
+    version?: string;
+    body?: string | null;
+  }) => {
     if (!onDesktop) return;
-    setUpdateMarkdown("");
+    const targetVersion = override?.version || desktop.version;
+    const targetBody = override?.body?.trim() || desktop.body;
+    setUpdateModalVersion(targetVersion);
     setUpdateModalOpen(true);
     setUpdateMarkdown(
-      desktop.body ||
+      targetBody ||
         t("sidebar.updateModal.desktopInstallHint", {
-          version: desktop.version,
+          version: targetVersion,
         }),
     );
+  };
+
+  const handleVersionClick = async () => {
+    if (!onDesktop) return;
+    if (isBackgroundActive) {
+      message.info(backgroundDownloadTitle);
+      return;
+    }
+    if (isReady || hasUpdate) {
+      handleOpenUpdateModal();
+      return;
+    }
+    if (desktop.checking) return;
+
+    const outcome = await desktop.checkForUpdate();
+    if (outcome.status === "available") {
+      handleOpenUpdateModal(outcome.info);
+    } else if (outcome.status === "downloaded") {
+      handleOpenUpdateModal({ version: outcome.version });
+    } else if (outcome.status === "up-to-date") {
+      message.success(
+        t("sidebar.updateModal.upToDate", {
+          version,
+        }),
+      );
+    } else {
+      message.error(
+        t("sidebar.updateModal.checkFailed", {
+          error: outcome.message,
+        }),
+      );
+    }
   };
 
   const handleLogoClick = () => {
@@ -135,26 +176,49 @@ export default function AppBrand({
       });
   };
 
+  const versionBadgeNode = version ? (
+    <Badge
+      dot={hasUpdate && !isReady && !isBackgroundActive}
+      color="#2f6cff"
+      offset={[3, 1]}
+    >
+      <span
+        className={`${styles.versionBadge} ${
+          onDesktop ? styles.versionBadgeClickable : ""
+        }`}
+        onClick={onDesktop ? () => void handleVersionClick() : undefined}
+      >
+        v{version}
+      </span>
+    </Badge>
+  ) : null;
+
   const versionContent = (
     <span className={styles.appBrandVersionArea}>
-      {version && (
-        <Badge
-          dot={hasUpdate && !isReady && !isBackgroundActive}
-          color="#2f6cff"
-          offset={[3, 1]}
-        >
-          <span
-            className={`${styles.versionBadge} ${
-              hasUpdate && !isReady ? styles.versionBadgeClickable : ""
-            }`}
-            onClick={hasUpdate && !isReady ? handleOpenUpdateModal : undefined}
+      {versionBadgeNode &&
+        (onDesktop ? (
+          <Tooltip
+            title={
+              isCheckingManual
+                ? t("sidebar.updateModal.checking")
+                : hasUpdate && desktop.version
+                  ? t("sidebar.newVersion", { version: desktop.version })
+                  : t("sidebar.updateModal.clickToCheck")
+            }
           >
-            v{version}
-          </span>
-        </Badge>
-      )}
-      {isBackgroundActive && (
-        <Tooltip title={backgroundDownloadTitle}>
+            {versionBadgeNode}
+          </Tooltip>
+        ) : (
+          versionBadgeNode
+        ))}
+      {(isBackgroundActive || isCheckingManual) && (
+        <Tooltip
+          title={
+            isCheckingManual
+              ? t("sidebar.updateModal.checking")
+              : backgroundDownloadTitle
+          }
+        >
           <SyncOutlined
             size="1em"
             data-spinning={true}
@@ -232,7 +296,7 @@ export default function AppBrand({
           <Button key="close" onClick={() => setUpdateModalOpen(false)}>
             {t("common.close")}
           </Button>,
-          onDesktop && desktop.supportsLaterInstall ? (
+          onDesktop && !isReady && desktop.supportsLaterInstall ? (
             <Button
               key="later"
               onClick={() => {
@@ -250,7 +314,11 @@ export default function AppBrand({
               className={styles.updateViewReleasesBtn}
               onClick={() => {
                 setUpdateModalOpen(false);
-                void desktop.startInstall();
+                if (isReady) {
+                  void desktop.installDownloaded();
+                } else {
+                  void desktop.startInstall();
+                }
               }}
             >
               {t("sidebar.updateModal.installDesktopUpdate")}
@@ -283,6 +351,12 @@ export default function AppBrand({
               })}
             </div>
           </div>
+          <img
+            src={`${import.meta.env.BASE_URL}newdee-avatar.png`}
+            alt=""
+            aria-hidden="true"
+            className={styles.updateModalBannerMascot}
+          />
         </div>
 
         <div className={styles.updateModalBody}>
