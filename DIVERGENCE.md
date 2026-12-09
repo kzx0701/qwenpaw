@@ -147,3 +147,14 @@
 | console/src/pages/Settings/Agents/components/AgentModal.tsx | 编辑 `default` 智能体时对 `AgentBackendFields` 传入 `locked` | `[NEWDEE]` | 寇子轩 | 2026-12-08 |
 | console/src/pages/Settings/Agents/index.tsx | 支持对 `default` 智能体安全重命名，并在未改名时保留 `"Default Agent"` 占位符以维持多语言切换 | `[NEWDEE]` | 寇子轩 | 2026-12-08 |
 | console/src/pages/Settings/Agents/components/AgentGallery.test.tsx | 同步更新 `default` 智能体详情及编辑按钮可点击的单测断言 | `[NEWDEE]` | 寇子轩 | 2026-12-08 |
+| src/qwenpaw/plugins/loader.py | 扩展 `BUILTIN_SUPPRESSED_PLUGIN_IDS` 抑制已内建的 `newdee-marketplace` 旧版磁盘插件 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
+| src/qwenpaw/app/_app.py | 挂载内置 `/api/newdee-marketplace` 路由 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
+| console/src/pages/Settings/PluginManager/index.tsx | 隐藏官方插件与插件市场 Tab，新增内建「新小蝶插件市场」Tab 并联动已安装列表刷新 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
+| console/src/pages/Settings/PluginManager/index.test.tsx | 适配隐藏官方/市场 Tab 并新增 `newdee-market` Tab 断言 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
+| console/src/locales/zh.json | 新增 `pluginManager.newdeeMarketTitle` 中文文案 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
+| console/src/locales/en.json | 新增 `pluginManager.newdeeMarketTitle` 英文文案 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
+| console/src/pages/Market/components/MarketplaceHeader/index.tsx | 透传 `styles.header` 类名给 `PageHeader` 以固定桌面端高度 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
+| console/src/pages/Market/components/MarketplaceHeader/index.module.less | 桌面端固定扩展顶部栏 `min-height`，避免切换「应用 / 插件 / 技能」时高度跳动 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
+| console/src/pages/Market/components/MarketplaceHeader/index.test.tsx | 补充 `MarketplaceHeader` 在有无 `extra` 时保持一致头部样式类的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
+| console/src/pages/Settings/PluginManager/hooks/usePluginManager.ts | 隐藏四个内置官方技能 Hub 插件（`aliyun-hub`、`clawhub-hub`、`modelscope-hub`、`qwenpaw-hub`）的 UI 展示与更新计数 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
+| console/src/pages/Settings/PluginManager/hooks/usePluginManager.test.ts | 补充隐藏四个内置官方技能 Hub 插件并保留其他 Hub 插件的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |

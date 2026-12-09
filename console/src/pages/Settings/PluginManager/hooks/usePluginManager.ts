@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "antd";
 import { useRequest } from "ahooks";
 import { useAppMessage } from "@/hooks/useAppMessage";
 import {
-  fetchPluginCatalog,
   fetchPlugins,
-  installPlugin,
   type PluginInfo,
   type PluginUpdateInfo,
   uninstallPlugin,
@@ -14,41 +12,22 @@ import {
   repairPluginDependencies,
 } from "@/api/modules/plugin";
 import {
-  buildMarketDownloadUrl,
-  fetchMarketPlugins,
-  type MarketPluginEntry,
-} from "@/api/modules/pluginMarket";
+  newdeeMarketplaceApi,
+  type CatalogPlugin,
+} from "@/api/modules/newdeeMarketplace";
 import { compareVersions } from "@/layouts/constants";
-import { marketPluginMatches } from "@/utils/marketPluginIdentity";
 import { reloadFrontendPlugin, reloadPawApp } from "@/plugins/usePluginLoader";
 import { refreshHarnessCatalog } from "@/plugins/harnesses";
 import { removePluginRuntime } from "@/plugins/pluginRuntimeCleanup";
 import { removePluginAppState } from "@/os/osCleanup";
 import { runPluginInstall } from "../dependencyUpgrade";
 
-const MARKET_PAGE_SIZE = 50;
-const MARKET_MAX_PAGES = 20;
-
-function addMarketUpdate(
-  updates: Map<string, PluginUpdateInfo>,
-  plugin: PluginInfo,
-  entry: MarketPluginEntry,
-) {
-  if (!marketPluginMatches(plugin, entry)) return;
-  if (compareVersions(entry.version, plugin.version) <= 0) return;
-  const currentUpdate = updates.get(plugin.id);
-  if (
-    currentUpdate &&
-    compareVersions(currentUpdate.version, entry.version) >= 0
-  ) {
-    return;
-  }
-  updates.set(plugin.id, {
-    version: entry.version,
-    source: buildMarketDownloadUrl(entry),
-    name: entry.display_name,
-  });
-}
+const BUILTIN_HUB_PLUGIN_IDS = new Set([
+  "aliyun-hub",
+  "clawhub-hub",
+  "modelscope-hub",
+  "qwenpaw-hub",
+]);
 
 async function reloadInstalledPluginRuntime(plugin: PluginInfo): Promise<void> {
   if (!plugin.frontend_entry) return;
@@ -64,127 +43,93 @@ export function usePluginManager() {
   const { message } = useAppMessage();
   const [enablingId, setEnablingId] = useState<string | null>(null);
   const [uninstallingId, setUninstallingId] = useState<string | null>(null);
-  const [updates, setUpdates] = useState<Map<string, PluginUpdateInfo>>(
-    new Map(),
-  );
+  const [catalogPlugins, setCatalogPlugins] = useState<CatalogPlugin[]>([]);
+  const [catalogError, setCatalogError] = useState("");
   const [updatesLoading, setUpdatesLoading] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [updatingAll, setUpdatingAll] = useState(false);
-  const updateRequestRef = useRef<AbortController | null>(null);
-  const marketEntriesRef = useRef<MarketPluginEntry[] | null>(null);
+  const catalogFetchIdRef = useRef(0);
 
   const {
-    data: plugins,
+    data: rawPlugins,
     loading,
     refresh,
   } = useRequest(fetchPlugins, {
     onError: () => message.error(t("pluginManager.loadFailed")),
   });
 
-  const loadUpdates = useCallback(async (installed: PluginInfo[]) => {
-    updateRequestRef.current?.abort();
-    if (installed.length === 0) {
-      setUpdates(new Map());
-      return;
-    }
+  const plugins = useMemo(
+    () =>
+      rawPlugins?.filter((plugin) => !BUILTIN_HUB_PLUGIN_IDS.has(plugin.id)),
+    [rawPlugins],
+  );
 
-    const controller = new AbortController();
-    updateRequestRef.current = controller;
+  const loadCatalog = useCallback(async (forceRefresh = true) => {
+    const fetchId = ++catalogFetchIdRef.current;
     setUpdatesLoading(true);
+    setCatalogError("");
     try {
-      const nextUpdates = new Map<string, PluginUpdateInfo>();
-      const catalog = await fetchPluginCatalog().catch(() => null);
-      if (controller.signal.aborted) return;
-
-      for (const entry of catalog?.plugins ?? []) {
-        const plugin = installed.find((item) => item.id === entry.plugin_id);
-        if (!plugin || !entry.upgrade_available) continue;
-        const currentUpdate = nextUpdates.get(plugin.id);
-        if (
-          currentUpdate &&
-          compareVersions(currentUpdate.version, entry.version) >= 0
-        ) {
-          continue;
-        }
-        nextUpdates.set(plugin.id, {
-          version: entry.version,
-          source: entry.install_url,
-          name: entry.name,
-        });
-      }
-
-      let marketEntries = marketEntriesRef.current;
-      if (marketEntries === null) {
-        marketEntries = [];
-        const seenEntryIds = new Set<string>();
-        let page = 1;
-        let total = Number.POSITIVE_INFINITY;
-        try {
-          while (
-            !controller.signal.aborted &&
-            page <= MARKET_MAX_PAGES &&
-            marketEntries.length < total
-          ) {
-            const result = await fetchMarketPlugins(
-              {
-                page_number: page,
-                page_size: MARKET_PAGE_SIZE,
-                sort_by: "updated_time",
-              },
-              { signal: controller.signal },
-            );
-            total = result.total;
-            if (result.plugins.length === 0) break;
-
-            const previousSize = seenEntryIds.size;
-            for (const entry of result.plugins) {
-              if (seenEntryIds.has(entry.id)) continue;
-              seenEntryIds.add(entry.id);
-              marketEntries.push(entry);
-            }
-            if (seenEntryIds.size === previousSize) break;
-            page += 1;
-          }
-          marketEntriesRef.current = marketEntries;
-        } catch (err) {
-          if (controller.signal.aborted) return;
-          console.warn("Failed to check community plugin updates", err);
-        }
-      }
-
-      if (controller.signal.aborted) return;
-      for (const plugin of installed) {
-        for (const entry of marketEntries) {
-          addMarketUpdate(nextUpdates, plugin, entry);
-        }
-      }
-      setUpdates(nextUpdates);
+      const res = await newdeeMarketplaceApi.getCatalog(forceRefresh);
+      if (fetchId !== catalogFetchIdRef.current) return;
+      setCatalogPlugins(res.plugins || []);
+    } catch (err) {
+      if (fetchId !== catalogFetchIdRef.current) return;
+      setCatalogError(
+        err instanceof Error ? err.message : "加载新小蝶插件市场失败",
+      );
     } finally {
-      if (updateRequestRef.current === controller) {
-        updateRequestRef.current = null;
+      if (fetchId === catalogFetchIdRef.current) {
         setUpdatesLoading(false);
       }
     }
   }, []);
 
   useEffect(() => {
-    void loadUpdates(plugins ?? []);
-    return () => updateRequestRef.current?.abort();
-  }, [loadUpdates, plugins]);
+    void loadCatalog(true);
+    return () => {
+      catalogFetchIdRef.current += 1;
+    };
+  }, [loadCatalog]);
 
-  const refreshUpdates = useCallback(() => {
-    marketEntriesRef.current = null;
-    return refresh();
-  }, [refresh]);
+  const [updates, setUpdates] = useState<Map<string, PluginUpdateInfo>>(
+    new Map(),
+  );
+
+  useEffect(() => {
+    const installed = plugins ?? [];
+    if (installed.length === 0 || catalogPlugins.length === 0) {
+      setUpdates(new Map());
+      return;
+    }
+    const nextUpdates = new Map<string, PluginUpdateInfo>();
+    const byId = new Map(catalogPlugins.map((entry) => [entry.id, entry]));
+    for (const plugin of installed) {
+      const entry = byId.get(plugin.id);
+      if (!entry) continue;
+      if (compareVersions(entry.version, plugin.version) <= 0) continue;
+      nextUpdates.set(plugin.id, {
+        version: entry.version,
+        source: entry.download_url,
+        name: entry.name,
+      });
+    }
+    setUpdates(nextUpdates);
+  }, [catalogPlugins, plugins]);
+
+  const refreshUpdates = useCallback(async () => {
+    await Promise.all([refresh(), loadCatalog(true)]);
+  }, [loadCatalog, refresh]);
 
   const updateOne = useCallback(
     async (plugin: PluginInfo) => {
+      const entry = catalogPlugins.find((item) => item.id === plugin.id);
       const update = updates.get(plugin.id);
-      if (!update || updatingId !== null || updatingAll) return;
+      if (!entry || !update || updatingId !== null || updatingAll) return;
       setUpdatingId(plugin.id);
       try {
         const result = await runPluginInstall(
-          () => installPlugin(update.source, { force: true }),
+          () =>
+            newdeeMarketplaceApi.installCatalogPlugin(entry, rawPlugins ?? []),
           t,
         );
         if (result === null) return;
@@ -199,7 +144,16 @@ export function usePluginManager() {
         setUpdatingId(null);
       }
     },
-    [message, refresh, t, updates, updatingAll, updatingId],
+    [
+      catalogPlugins,
+      message,
+      rawPlugins,
+      refresh,
+      t,
+      updates,
+      updatingAll,
+      updatingId,
+    ],
   );
 
   const updateAll = useCallback(async () => {
@@ -211,11 +165,16 @@ export function usePluginManager() {
     try {
       for (const plugin of plugins ?? []) {
         const update = updates.get(plugin.id);
-        if (!update) continue;
+        const entry = catalogPlugins.find((item) => item.id === plugin.id);
+        if (!update || !entry) continue;
         setUpdatingId(plugin.id);
         try {
           const result = await runPluginInstall(
-            () => installPlugin(update.source, { force: true }),
+            () =>
+              newdeeMarketplaceApi.installCatalogPlugin(
+                entry,
+                rawPlugins ?? [],
+              ),
             t,
           );
           if (result === null) {
@@ -264,7 +223,17 @@ export function usePluginManager() {
         setUpdatingAll(false);
       }
     }
-  }, [message, plugins, refresh, t, updatingAll, updatingId, updates]);
+  }, [
+    catalogPlugins,
+    message,
+    plugins,
+    rawPlugins,
+    refresh,
+    t,
+    updatingAll,
+    updatingId,
+    updates,
+  ]);
 
   const changeActivation = useCallback(
     async (plugin: PluginInfo, action: "enable" | "repair" | "disable") => {
@@ -372,6 +341,8 @@ export function usePluginManager() {
     loading,
     refresh,
     refreshUpdates,
+    catalogPlugins,
+    catalogError,
     uninstallingId,
     handleUninstall,
     enablingId,

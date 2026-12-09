@@ -48,6 +48,7 @@ export function MarketplaceHeader({
 
   return (
     <PageHeader
+      className={styles.header}
       current={t("nav.marketplace", "Extension")}
       center={
         <div className={styles.navigation}>

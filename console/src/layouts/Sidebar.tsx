@@ -1132,6 +1132,11 @@ export default function Sidebar({
                   .filter(Boolean)
                   .join(" · ")
               : t("sidebar.connectEnterpriseHub");
+            const hubHostLabel = enterpriseStatus?.baseUrl
+              ? enterpriseStatus.baseUrl
+                  .replace(/^https?:\/\//i, "")
+                  .replace(/\/+$/, "")
+              : t("sidebar.enterpriseHubConnected");
             const identitySecondaryContent = hubUsername ? (
               "新小蝶 Hub"
             ) : enterpriseConnected ? (
@@ -1147,7 +1152,7 @@ export default function Sidebar({
                 <span>
                   {enterpriseExhausted
                     ? t("sidebar.enterpriseHubExhausted")
-                    : t("sidebar.enterpriseHubConnected")}
+                    : hubHostLabel}
                 </span>
               </span>
             ) : authEnabled ? (

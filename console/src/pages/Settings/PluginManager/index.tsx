@@ -3,14 +3,13 @@ import { useTranslation } from "react-i18next";
 import type { InstallPluginResult } from "@/api/modules/plugin";
 import { Badge, Button, Tabs } from "antd";
 import { useSearchParams } from "react-router-dom";
-import { ExternalLink, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { MarketplaceHeader } from "@/pages/Market/components/MarketplaceHeader";
 import { usePluginManager } from "./hooks/usePluginManager";
 import { useInstallModal } from "./hooks/useInstallModal";
 import { InstallPluginModal } from "./components/InstallPluginModal";
 import { InstalledPluginList } from "./components/InstalledPluginList";
-import { OfficialPluginList } from "./components/OfficialPluginList";
-import { MarketPluginList } from "./components/MarketPluginList";
+import { NewdeeMarketplaceList } from "./components/NewdeeMarketplaceList";
 import styles from "./index.module.less";
 import { reloadFrontendPlugin } from "@/plugins/usePluginLoader";
 import { useAppMessage } from "@/hooks/useAppMessage";
@@ -25,15 +24,15 @@ export default function PluginManagerPage() {
   const viewParam = searchParams.get("view");
   const targetPlugin = searchParams.get("plugin") ?? "";
   const activeTab =
-    viewParam === "official" || viewParam === "market"
-      ? viewParam
-      : "installed";
+    viewParam === "newdee-market" ? "newdee-market" : "installed";
 
   const {
     plugins,
     loading,
     refresh,
     refreshUpdates,
+    catalogPlugins,
+    catalogError,
     uninstallingId,
     handleUninstall,
     enablingId,
@@ -110,28 +109,25 @@ export default function PluginManagerPage() {
       ),
     },
     {
-      key: "official",
-      label: t("pluginManager.officialTitle"),
-      children: (
-        <OfficialPluginList
-          key={targetPlugin}
-          initialSearch={targetPlugin}
-          onInstalled={handleInstalled}
-          installedPlugins={plugins ?? []}
-          uninstallingId={uninstallingId}
-          onUninstall={handleUninstall}
-        />
+      key: "newdee-market",
+      label: (
+        <span>
+          {t("pluginManager.newdeeMarketTitle")}
+          {updates.size > 0 && (
+            <Badge count={updates.size} style={{ marginLeft: 8 }} />
+          )}
+        </span>
       ),
-    },
-    {
-      key: "market",
-      label: t("pluginManager.marketTitle"),
       children: (
-        <MarketPluginList
+        <NewdeeMarketplaceList
           key={targetPlugin}
           initialSearch={targetPlugin}
           onInstalled={handleInstalled}
           installedPlugins={plugins ?? []}
+          catalogPlugins={catalogPlugins}
+          catalogLoading={updatesLoading}
+          catalogError={catalogError}
+          onRefreshCatalog={refreshUpdates}
         />
       ),
     },
@@ -143,14 +139,6 @@ export default function PluginManagerPage() {
         activeSection="plugins"
         extra={
           <div className={styles.headerActions}>
-            <Button
-              icon={<ExternalLink size={16} />}
-              onClick={() =>
-                window.open("https://platform.agentscope.io/plugins", "_blank")
-              }
-            >
-              {t("pluginManager.publishBtn")}
-            </Button>
             <Button
               type="primary"
               icon={<Plus size={16} />}

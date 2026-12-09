@@ -1,3 +1,11 @@
+.header {
+  @media (min-width: 769px) {
+    /* Keep desktop header height invariant whether `extra` is rendered or not;
+     * PageHeader's `.center` is position: absolute and does not size the row. */
+    min-height: max(84px, calc(40px + 44px * var(--app-font-scale)));
+  }
+}
+
 .navigation {
   display: flex;
   align-items: center;

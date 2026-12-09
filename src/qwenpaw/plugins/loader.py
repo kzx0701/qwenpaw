@@ -83,7 +83,9 @@ _IMPORT_NAME_OVERRIDES = {
     "protobuf": "google.protobuf",
 }
 _PAWPORT_MARKER = ".qwenpaw-pawport.json"
-BUILTIN_SUPPRESSED_PLUGIN_IDS = frozenset({"newdee-enterprise-hub"})
+BUILTIN_SUPPRESSED_PLUGIN_IDS = frozenset(
+    {"newdee-enterprise-hub", "newdee-marketplace"},
+)
 
 
 _DEPENDENCY_OUTPUT_SECRET = re.compile(

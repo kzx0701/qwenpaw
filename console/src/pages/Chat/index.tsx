@@ -4087,7 +4087,7 @@ export default function ChatPage() {
               <ChatWelcome
                 {...props}
                 avatar={
-                  extAvatar ?? `${import.meta.env.BASE_URL}newdee-hub-logo.png`
+                  extAvatar ?? `${import.meta.env.BASE_URL}newdee-avatar.png`
                 }
               />
             )}
