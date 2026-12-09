@@ -466,9 +466,7 @@ describe("Sidebar", () => {
     };
     renderWithProviders(<Sidebar selectedKey="core.chat" />);
     expect(await screen.findByText("ent-alice")).toBeInTheDocument();
-    expect(
-      screen.getByText("sidebar.enterpriseHubConnected"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("hub.example.com")).toBeInTheDocument();
 
     act(() => {
       window.dispatchEvent(

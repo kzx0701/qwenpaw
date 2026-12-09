@@ -180,32 +180,13 @@ vi.mock("./components/InstalledPluginList", () => ({
   ),
 }));
 
-vi.mock("./components/OfficialPluginList", () => ({
-  OfficialPluginList: (props: {
-    onInstalled: (result: InstallPluginResult) => void;
-  }) => (
-    <div data-testid="official-pane">
-      <button
-        onClick={() =>
-          props.onInstalled({
-            id: "p-official",
-            name: "Official",
-          } as InstallPluginResult)
-        }
-      >
-        official-installed
-      </button>
-    </div>
-  ),
-}));
-
-vi.mock("./components/MarketPluginList", () => ({
-  MarketPluginList: (props: {
+vi.mock("./components/NewdeeMarketplaceList", () => ({
+  NewdeeMarketplaceList: (props: {
     onInstalled: (result: InstallPluginResult) => void;
     installedPlugins: PluginInfo[];
   }) => (
     <div
-      data-testid="market-pane"
+      data-testid="newdee-market-pane"
       data-installed-count={props.installedPlugins.length}
     >
       <button
@@ -216,7 +197,7 @@ vi.mock("./components/MarketPluginList", () => ({
           } as InstallPluginResult)
         }
       >
-        market-installed
+        newdee-market-installed
       </button>
     </div>
   ),
@@ -279,28 +260,19 @@ describe("PluginManagerPage", () => {
 
     expect(installedTab()).toHaveAttribute("aria-selected", "true");
     expect(
-      screen.getByRole("tab", { name: "pluginManager.officialTitle" }),
+      screen.getByRole("tab", { name: "pluginManager.newdeeMarketTitle" }),
     ).toHaveAttribute("aria-selected", "false");
     expect(screen.getByTestId("installed-pane")).toBeVisible();
   });
 
-  it("selects the official tab from the view param", () => {
-    renderPage("/market?tab=plugins&view=official");
+  it("selects the newdee-market tab from the view param", () => {
+    renderPage("/market?tab=plugins&view=newdee-market");
 
     expect(
-      screen.getByRole("tab", { name: "pluginManager.officialTitle" }),
+      screen.getByRole("tab", { name: "pluginManager.newdeeMarketTitle" }),
     ).toHaveAttribute("aria-selected", "true");
     expect(installedTab()).toHaveAttribute("aria-selected", "false");
-    expect(screen.getByTestId("official-pane")).toBeVisible();
-  });
-
-  it("selects the market tab from the view param", () => {
-    renderPage("/market?tab=plugins&view=market");
-
-    expect(
-      screen.getByRole("tab", { name: "pluginManager.marketTitle" }),
-    ).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByTestId("market-pane")).toBeVisible();
+    expect(screen.getByTestId("newdee-market-pane")).toBeVisible();
   });
 
   it("falls back to the installed tab for an unknown view param", () => {
@@ -314,17 +286,10 @@ describe("PluginManagerPage", () => {
     renderPage("/market?tab=plugins");
 
     fireEvent.click(
-      screen.getByRole("tab", { name: "pluginManager.marketTitle" }),
+      screen.getByRole("tab", { name: "pluginManager.newdeeMarketTitle" }),
     );
     expect(screen.getByTestId("probe-search").textContent).toBe(
-      "?tab=plugins&view=market",
-    );
-
-    fireEvent.click(
-      screen.getByRole("tab", { name: "pluginManager.officialTitle" }),
-    );
-    expect(screen.getByTestId("probe-search").textContent).toBe(
-      "?tab=plugins&view=official",
+      "?tab=plugins&view=newdee-market",
     );
 
     fireEvent.click(installedTab());
@@ -387,40 +352,32 @@ describe("PluginManagerPage", () => {
     expect(env.updateAll).toHaveBeenCalledTimes(1);
   });
 
-  it("hands the null plugin list to the market pane as an empty array", () => {
+  it("hands the null plugin list to the newdee-market pane as an empty array", () => {
     env.plugins = null;
 
-    renderPage("/market?tab=plugins&view=market");
+    renderPage("/market?tab=plugins&view=newdee-market");
 
-    expect(screen.getByTestId("market-pane")).toHaveAttribute(
+    expect(screen.getByTestId("newdee-market-pane")).toHaveAttribute(
       "data-installed-count",
       "0",
     );
   });
 
-  it("hands the real plugin list to the market pane", () => {
-    renderPage("/market?tab=plugins&view=market");
+  it("hands the real plugin list to the newdee-market pane", () => {
+    renderPage("/market?tab=plugins&view=newdee-market");
 
-    expect(screen.getByTestId("market-pane")).toHaveAttribute(
+    expect(screen.getByTestId("newdee-market-pane")).toHaveAttribute(
       "data-installed-count",
       "2",
     );
   });
 
-  it("opens the publish page in a new tab from the header button", () => {
-    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
-
+  it("does not render the publish button in the header", () => {
     renderPage();
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "pluginManager.publishBtn" }),
-    );
-    expect(openSpy).toHaveBeenCalledWith(
-      "https://platform.agentscope.io/plugins",
-      "_blank",
-    );
-
-    openSpy.mockRestore();
+    expect(
+      screen.queryByRole("button", { name: "pluginManager.publishBtn" }),
+    ).not.toBeInTheDocument();
   });
 
   it("opens the install modal from the header button", () => {
@@ -483,17 +440,10 @@ describe("PluginManagerPage", () => {
     expect(env.refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("uses the same installed handler for official installs", () => {
-    renderPage("/market?tab=plugins&view=official");
+  it("uses the same installed handler for newdee-market installs", () => {
+    renderPage("/market?tab=plugins&view=newdee-market");
 
-    fireEvent.click(screen.getByText("official-installed"));
-    expect(env.reloadFrontendPlugin).toHaveBeenCalledWith("p-official");
-  });
-
-  it("uses the same installed handler for market installs", () => {
-    renderPage("/market?tab=plugins&view=market");
-
-    fireEvent.click(screen.getByText("market-installed"));
+    fireEvent.click(screen.getByText("newdee-market-installed"));
     expect(env.reloadFrontendPlugin).toHaveBeenCalledWith("p-market");
   });
 
@@ -510,12 +460,14 @@ describe("PluginManagerPage", () => {
   });
 
   it("does not render the installed pane content before it is visited", () => {
-    renderPage("/market?tab=plugins&view=market");
+    renderPage("/market?tab=plugins&view=newdee-market");
 
     // rc-tabs mounts a pane lazily: an unvisited pane is not in the DOM yet.
     expect(screen.queryByTestId("installed-pane")).not.toBeInTheDocument();
     expect(
-      within(screen.getByTestId("market-pane")).getByText("market-installed"),
+      within(screen.getByTestId("newdee-market-pane")).getByText(
+        "newdee-market-installed",
+      ),
     ).toBeInTheDocument();
   });
 });

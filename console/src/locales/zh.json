@@ -5544,6 +5544,7 @@
     "filterByName": "按名称筛选",
     "filterByKind": "按标签筛选",
     "marketTitle": "插件市场",
+    "newdeeMarketTitle": "新小蝶插件市场",
     "marketEmpty": "暂无市场插件",
     "marketLoadFailed": "加载插件市场失败",
     "marketUnavailable": "插件市场正在维护中，请稍后再试",

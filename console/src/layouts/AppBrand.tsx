@@ -211,7 +211,7 @@ export default function AppBrand({
           <Slot name="header.logo" kind="replace">
             <span className={styles.brandLockup}>
               <img
-                src={`${import.meta.env.BASE_URL}newdee-hub-logo.png`}
+                src={`${import.meta.env.BASE_URL}newdee-avatar.png`}
                 alt="新小蝶"
                 className={styles.brandMark}
               />

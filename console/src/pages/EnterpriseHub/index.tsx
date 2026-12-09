@@ -18,7 +18,6 @@ import {
   Form,
   Input,
   Popconfirm,
-  Popover,
   Tooltip,
   message,
   theme,
@@ -27,7 +26,6 @@ import {
 import {
   Activity,
   AlertCircle,
-  Building2,
   Check,
   Clock,
   Coins,
@@ -350,59 +348,6 @@ function splitCreditShares(balance: CreditBalance): {
     Number((100 - chargedPct - reservedPct).toFixed(2)),
   );
   return { chargedPct, reservedPct, remainingPct };
-}
-
-function ConnectionStage({
-  state,
-  shakeKey,
-}: {
-  state: "idle" | "connecting" | "error";
-  shakeKey: number;
-}) {
-  const stageClass = [
-    styles.connStage,
-    state === "connecting" ? styles.connStageConnecting : "",
-    state === "error" ? styles.connStageError : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
-
-  return (
-    <div
-      key={state === "error" ? `err-${shakeKey}` : "stage"}
-      className={stageClass}
-      aria-hidden="true"
-    >
-      <div className={`${styles.node} ${styles.nodeLocal}`}>
-        <Laptop size={21} strokeWidth={1.75} />
-      </div>
-
-      <div className={styles.bridge}>
-        <div className={styles.bridgeTrack} />
-        <div className={styles.bridgeGlow} />
-        <span className={styles.packet} />
-        {state === "connecting" && (
-          <span className={`${styles.packet} ${styles.packetDelayed}`} />
-        )}
-      </div>
-
-      <div className={`${styles.node} ${styles.nodeHub}`}>
-        {state === "connecting" && (
-          <>
-            <span className={styles.nodeRing} />
-            <span className={`${styles.nodeRing} ${styles.nodeRingDelayed}`} />
-          </>
-        )}
-        {state === "connecting" ? (
-          <Loader2 size={21} strokeWidth={2} className={styles.spin} />
-        ) : state === "error" ? (
-          <AlertCircle size={21} strokeWidth={1.85} />
-        ) : (
-          <Building2 size={21} strokeWidth={1.75} />
-        )}
-      </div>
-    </div>
-  );
 }
 
 function CreditRing({
@@ -934,7 +879,6 @@ export default function EnterpriseHubPage({
   const [disconnecting, setDisconnecting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [stale, setStale] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [connectError, setConnectError] = useState("");
   const [shakeKey, setShakeKey] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -1007,7 +951,6 @@ export default function EnterpriseHubPage({
         }
         applySavedPreferences(result, !result.connected);
         setStale(Boolean(result.connected && !result.usage));
-        if (result.usage) setLastUpdated(new Date());
       } catch {
         if (current === sequence.current) setStale(true);
       } finally {
@@ -1089,7 +1032,6 @@ export default function EnterpriseHubPage({
       setStatus(nextStatus);
       emitEnterpriseHubStatusChanged(nextStatus);
       setStale(!result.usage);
-      if (result.usage) setLastUpdated(new Date());
       form.setFieldValue("password", "");
       message.success(text.connectedToast);
     } catch (error) {
@@ -1139,7 +1081,6 @@ export default function EnterpriseHubPage({
           ? (reconnectProfile?.password ?? "")
           : "",
       });
-      setLastUpdated(null);
       setStale(false);
       setConnectError("");
       message.success(text.disconnectedToast);
@@ -1186,23 +1127,6 @@ export default function EnterpriseHubPage({
     "--neh-warn": token.colorWarning || "#f59e0b",
     "--neh-danger": token.colorError || "#ef4444",
   } as CSSProperties;
-
-  const securityContent = (
-    <div className={styles.securityPopover}>
-      <div>
-        <KeyRound size={14} />
-        <span>{text.securityRule1}</span>
-      </div>
-      <div>
-        <ShieldCheck size={14} />
-        <span>{text.securityRule2}</span>
-      </div>
-      <div>
-        <RefreshCw size={14} />
-        <span>{text.securityRule3}</span>
-      </div>
-    </div>
-  );
 
   return (
     <main

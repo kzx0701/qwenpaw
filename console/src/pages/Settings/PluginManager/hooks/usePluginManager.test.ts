@@ -110,6 +110,28 @@ describe("usePluginManager", () => {
     expect(result.current.loading).toBe(false);
   });
 
+  it("hides the four built-in official skill hub plugins while keeping other hub plugins", () => {
+    const customHub = {
+      ...makePlugin(),
+      id: "custom-hub",
+      name: "Custom Hub",
+      plugin_type: "hub",
+    } as PluginInfo;
+    const regularPlugin = makePlugin();
+    hoisted.pluginsData = [
+      { ...makePlugin(), id: "aliyun-hub", plugin_type: "hub" } as PluginInfo,
+      { ...makePlugin(), id: "clawhub-hub", plugin_type: "hub" } as PluginInfo,
+      { ...makePlugin(), id: "modelscope-hub", plugin_type: "hub" } as PluginInfo,
+      { ...makePlugin(), id: "qwenpaw-hub", plugin_type: "hub" } as PluginInfo,
+      customHub,
+      regularPlugin,
+    ];
+
+    const { result } = renderHook(() => usePluginManager());
+
+    expect(result.current.plugins).toEqual([customHub, regularPlugin]);
+  });
+
   it("handleUninstall opens Modal.confirm with okType 'danger'", () => {
     const { result } = renderHook(() => usePluginManager());
 

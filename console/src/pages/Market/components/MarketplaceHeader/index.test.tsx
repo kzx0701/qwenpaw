@@ -94,4 +94,22 @@ describe("MarketplaceHeader", () => {
       "/market?tab=skills&target=pool",
     );
   });
+
+  it("applies the shared header class consistently with and without extra", () => {
+    const { container, rerender } = renderWithProviders(
+      <MarketplaceHeader activeSection="apps" />,
+    );
+    const headerWithoutExtra = container.querySelector("[data-page-header]");
+    expect(headerWithoutExtra).not.toBeNull();
+    const baseClass = headerWithoutExtra?.className;
+
+    rerender(
+      <MarketplaceHeader
+        activeSection="plugins"
+        extra={<button type="button">Install</button>}
+      />,
+    );
+    const headerWithExtra = container.querySelector("[data-page-header]");
+    expect(headerWithExtra?.className).toBe(baseClass);
+  });
 });

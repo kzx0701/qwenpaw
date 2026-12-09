@@ -96,7 +96,7 @@ const AgentTile = memo(function AgentTile({
             status={agent.startup_status}
             enabled={agent.enabled}
           />
-          <span>{agent.backend === "qwenpaw" ? "QwenPaw" : agent.backend}</span>
+          <span>{agent.backend === "qwenpaw" ? "新小蝶" : agent.backend}</span>
           <Button
             type="text"
             aria-label={t(agent.pinned ? "agent.unpinAgent" : "agent.pinAgent")}
@@ -292,7 +292,7 @@ export function AgentGallery(props: AgentGalleryProps) {
               <dt>{t("agent.id")}</dt>
               <dd>{agent.id}</dd>
               <dt>{t("agent.backend.column")}</dt>
-              <dd>{agent.backend}</dd>
+              <dd>{agent.backend === "qwenpaw" ? "新小蝶" : agent.backend}</dd>
               <dt>{t("agent.workspace")}</dt>
               <dd>{agent.workspace_dir}</dd>
               <dt>{t("agent.modelColumn")}</dt>

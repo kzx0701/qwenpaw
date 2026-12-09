@@ -64,6 +64,7 @@ from .routers.agent_scoped import AgentContextMiddleware
 from .routers.approval import router as approval_router
 from .routers.coding_mode import router as coding_mode_router
 from .routers.enterprise_hub import router as enterprise_hub_router
+from .routers.newdee_marketplace import router as newdee_marketplace_router
 from .routers.healthz import router as healthz_router
 from .routers.loops import router as loops_router
 from .routers.tool_calls import router as tool_calls_router
@@ -1001,6 +1002,9 @@ app.include_router(coding_mode_router, prefix="/api")
 
 # Built-in Newdee Enterprise Hub router: /api/newdee-enterprise-hub
 app.include_router(enterprise_hub_router, prefix="/api")
+
+# Built-in Newdee Marketplace router: /api/newdee-marketplace
+app.include_router(newdee_marketplace_router, prefix="/api")
 
 # Advisor Mode router: /api/advisor-mode
 app.include_router(advisor_mode_router, prefix="/api")
