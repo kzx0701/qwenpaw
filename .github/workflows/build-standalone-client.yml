@@ -311,13 +311,18 @@ jobs:
             BASE_URL="https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}"
           fi
 
+          metadata_args=()
+          for sidecar in "${sidecars[@]}"; do
+            metadata_args+=(--metadata "$sidecar")
+          done
+
           mkdir -p artifacts/newdee-standalone-updater
           python scripts/pack-tauri/generate_update_manifest.py manifest \
             --version "${{ steps.version.outputs.version }}" \
             --base-url "$BASE_URL" \
             --notes "Newdee Desktop ${{ steps.version.outputs.version }}" \
             --output "artifacts/newdee-standalone-updater/latest.json" \
-            "${sidecars[@]}"
+            "${metadata_args[@]}"
 
       - uses: softprops/action-gh-release@v2
         with:
