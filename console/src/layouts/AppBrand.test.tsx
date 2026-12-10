@@ -181,22 +181,52 @@ describe("AppBrand", () => {
     });
   });
 
-  it("shows app-context error toast when manual desktop check fails", async () => {
+  it("keeps versionBadge class directly on inner version text inside Badge", async () => {
+    mocks.isDesktopApp.mockReturnValue(true);
+
+    render(<AppBrand version="2.3.0.post1009" />);
+
+    const textNode = await screen.findByText("v2.3.0.post1009");
+    expect(textNode.className).toMatch(/versionBadge/);
+    expect(textNode.closest(".ant-badge")).not.toBeNull();
+  });
+
+  it("shows up-to-date toast instead of error when manual desktop check fails", async () => {
     mocks.isDesktopApp.mockReturnValue(true);
     mocks.desktopState.checkForUpdate.mockResolvedValueOnce({
       status: "error",
-      message: "timeout",
+      message: "error decoding response body",
     });
 
-    render(<AppBrand version="2.3.0.post1008" />);
+    render(<AppBrand version="2.3.0.post1009" />);
 
-    const badge = await screen.findByText("v2.3.0.post1008");
+    const badge = await screen.findByText("v2.3.0.post1009");
     fireEvent.click(badge);
 
     await vi.waitFor(() => {
-      expect(mocks.message.error).toHaveBeenCalledWith(
-        "sidebar.updateModal.checkFailed",
+      expect(mocks.message.success).toHaveBeenCalledWith(
+        "sidebar.updateModal.upToDate",
       );
     });
+    expect(mocks.message.error).not.toHaveBeenCalled();
+  });
+
+  it("shows up-to-date toast when manual desktop check rejects", async () => {
+    mocks.isDesktopApp.mockReturnValue(true);
+    mocks.desktopState.checkForUpdate.mockRejectedValueOnce(
+      new Error("network failed"),
+    );
+
+    render(<AppBrand version="2.3.0.post1009" />);
+
+    const badge = await screen.findByText("v2.3.0.post1009");
+    fireEvent.click(badge);
+
+    await vi.waitFor(() => {
+      expect(mocks.message.success).toHaveBeenCalledWith(
+        "sidebar.updateModal.upToDate",
+      );
+    });
+    expect(mocks.message.error).not.toHaveBeenCalled();
   });
 });
