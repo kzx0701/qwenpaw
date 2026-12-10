@@ -159,9 +159,14 @@
 | console/src/pages/Settings/PluginManager/hooks/usePluginManager.ts | 隐藏四个内置官方技能 Hub 插件（`aliyun-hub`、`clawhub-hub`、`modelscope-hub`、`qwenpaw-hub`）的 UI 展示与更新计数 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
 | console/src/pages/Settings/PluginManager/hooks/usePluginManager.test.ts | 补充隐藏四个内置官方技能 Hub 插件并保留其他 Hub 插件的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
 | console/src/contexts/DesktopUpdateContext.tsx | 新增 `checking` 状态与 `checkForUpdate` 方法，支持点击版本号主动检查更新并合并并发请求 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
-| console/src/layouts/AppBrand.tsx | 桌面端左上角版本号支持始终点击检查更新、弹出更新弹窗或提示当前已是最新版，支持已下载更新重启安装，并在更新弹窗横幅中渲染 `newdee-avatar.png` 新小蝶机器人插画 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
+| console/src/layouts/AppBrand.tsx | 桌面端左上角版本号支持始终点击检查更新、弹出更新弹窗或通过 `useAppMessage` 提示当前已是最新版，支持已下载更新重启安装，并在更新弹窗横幅中渲染 `newdee-avatar.png` 新小蝶机器人插画 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
 | console/src/locales/zh.json | 新增 `sidebar.updateModal.clickToCheck` / `upToDate` / `checkFailed` 中文文案 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
 | console/src/locales/en.json | 新增 `sidebar.updateModal.clickToCheck` / `upToDate` / `checkFailed` 英文文案 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
 | console/src/contexts/DesktopUpdateContext.test.tsx | 补充 `checkForUpdate` 手动检查结果与并发合并单测 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
 | console/src/layouts/AppBrand.test.tsx | 同步品牌头像路径并补充桌面端点击版本号检查更新弹窗单测 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
 | console/src/layouts/index.module.less | 重设更新弹窗横幅为新小蝶蓝渐变风格并搭配右侧探出的新小蝶机器人布局 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
+| src/qwenpaw/tauri/entry.py | 桌面端入口默认设置 `QWENPAW_DISABLE_KEYRING=1`，跳过系统钥匙串改用 `.master_key`（0600），避免 ad-hoc 签名打包或升级后触发 macOS 钥匙串密码弹窗 | `[NEWDEE]` | 寇子轩 | 2026-12-10 |
+| tests/unit/tauri/test_entry.py | 补充桌面端默认禁用系统钥匙串及保留显式环境变量覆盖的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-10 |
+| console/src/pages/Settings/PluginManager/components/InstalledPluginList.tsx | 移除已安装插件卡片与移动端行中的 `<CommunityFeedback />`，隐藏「重试社区关联 / 反馈与讨论」并停止后台社区探测 | `[NEWDEE]` | 寇子轩 | 2026-12-10 |
+| console/src/pages/Settings/PluginManager/hooks/usePluginColumns.tsx | 移除已安装插件桌面表格列中的 `<CommunityFeedback />` | `[NEWDEE]` | 寇子轩 | 2026-12-10 |
+| console/src/pages/Settings/PluginManager/components/InstalledPluginList.test.tsx | 补充卡片与列表视图不渲染社区关联/反馈按钮的单测断言 | `[NEWDEE]` | 寇子轩 | 2026-12-10 |

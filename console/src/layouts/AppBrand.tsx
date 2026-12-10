@@ -1,4 +1,4 @@
-import { Badge, message, Popover, Spin, Tooltip } from "antd";
+import { Badge, Popover, Spin, Tooltip } from "antd";
 import {
   CircleCheck as CheckCircleOutlined,
   Check as CheckOutlined,
@@ -19,6 +19,7 @@ import rehypeKatex from "rehype-katex";
 import api from "../api";
 import { ExternalMarkdownLink } from "../components/Markdown/externalLinkComponents";
 import { useDesktopUpdate } from "../contexts/DesktopUpdateContext";
+import { useAppMessage } from "../hooks/useAppMessage";
 import { Slot } from "../plugins/registry/Slot";
 import { isDesktopApp } from "../tauri/backendRuntime";
 import { openExternalLink } from "../utils/openExternalLink";
@@ -63,6 +64,7 @@ export default function AppBrand({
   version: versionProp,
 }: AppBrandProps) {
   const { t, i18n } = useTranslation();
+  const { message } = useAppMessage();
   const desktop = useDesktopUpdate();
   const onDesktop = isDesktopApp();
   const [loadedVersion, setLoadedVersion] = useState("");
@@ -177,20 +179,20 @@ export default function AppBrand({
   };
 
   const versionBadgeNode = version ? (
-    <Badge
-      dot={hasUpdate && !isReady && !isBackgroundActive}
-      color="#2f6cff"
-      offset={[3, 1]}
+    <span
+      className={`${styles.versionBadge} ${
+        onDesktop ? styles.versionBadgeClickable : ""
+      }`}
+      onClick={onDesktop ? () => void handleVersionClick() : undefined}
     >
-      <span
-        className={`${styles.versionBadge} ${
-          onDesktop ? styles.versionBadgeClickable : ""
-        }`}
-        onClick={onDesktop ? () => void handleVersionClick() : undefined}
+      <Badge
+        dot={hasUpdate && !isReady && !isBackgroundActive}
+        color="#2f6cff"
+        offset={[3, 1]}
       >
-        v{version}
-      </span>
-    </Badge>
+        <span>v{version}</span>
+      </Badge>
+    </span>
   ) : null;
 
   const versionContent = (

@@ -29,6 +29,28 @@ def test_install_desktop_runtime_preserves_existing_cors_values(monkeypatch):
     assert "http://127.0.0.1:5173" not in origins
 
 
+def test_install_desktop_runtime_disables_keyring_by_default(monkeypatch):
+    monkeypatch.setattr(os, "environ", os.environ.copy())
+    monkeypatch.delitem(sys.modules, "qwenpaw.app._app", raising=False)
+    monkeypatch.delenv("QWENPAW_DISABLE_KEYRING", raising=False)
+
+    entry._install_desktop_runtime()
+
+    assert os.environ["QWENPAW_DISABLE_KEYRING"] == "1"
+
+
+def test_install_desktop_runtime_respects_explicit_keyring_override(
+    monkeypatch,
+):
+    monkeypatch.setattr(os, "environ", os.environ.copy())
+    monkeypatch.delitem(sys.modules, "qwenpaw.app._app", raising=False)
+    monkeypatch.setenv("QWENPAW_DISABLE_KEYRING", "0")
+
+    entry._install_desktop_runtime()
+
+    assert os.environ["QWENPAW_DISABLE_KEYRING"] == "0"
+
+
 def test_ensure_qwenpaw_app_not_loaded_rejects_late_cors(monkeypatch):
     monkeypatch.setitem(sys.modules, "qwenpaw.app._app", object())
 
