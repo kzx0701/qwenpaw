@@ -6,6 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   getVersion: vi.fn(),
   isDesktopApp: vi.fn(() => false),
+  message: {
+    info: vi.fn(),
+    success: vi.fn(),
+    error: vi.fn(),
+  },
   desktopState: {
     phase: "idle",
     checking: false,
@@ -36,6 +41,10 @@ vi.mock("../api", () => ({
   default: { getVersion: mocks.getVersion },
 }));
 
+vi.mock("../hooks/useAppMessage", () => ({
+  useAppMessage: () => ({ message: mocks.message }),
+}));
+
 vi.mock("../contexts/ThemeContext", () => ({
   useTheme: () => ({ isDark: false }),
 }));
@@ -58,6 +67,9 @@ describe("AppBrand", () => {
   beforeEach(() => {
     mocks.getVersion.mockReset().mockResolvedValue({ version: "1.0.0" });
     mocks.isDesktopApp.mockReturnValue(false);
+    mocks.message.info.mockReset();
+    mocks.message.success.mockReset();
+    mocks.message.error.mockReset();
     mocks.desktopState.phase = "idle";
     mocks.desktopState.checking = false;
     mocks.desktopState.isBackground = false;
@@ -149,5 +161,42 @@ describe("AppBrand", () => {
     expect(
       await screen.findByText("Release notes for 2.3.0+post.7"),
     ).toBeVisible();
+  });
+
+  it("shows app-context success toast when desktop version is up to date", async () => {
+    mocks.isDesktopApp.mockReturnValue(true);
+    mocks.desktopState.checkForUpdate.mockResolvedValueOnce({
+      status: "up-to-date",
+    });
+
+    render(<AppBrand version="2.3.0.post1008" />);
+
+    const badge = await screen.findByText("v2.3.0.post1008");
+    fireEvent.click(badge);
+
+    await vi.waitFor(() => {
+      expect(mocks.message.success).toHaveBeenCalledWith(
+        "sidebar.updateModal.upToDate",
+      );
+    });
+  });
+
+  it("shows app-context error toast when manual desktop check fails", async () => {
+    mocks.isDesktopApp.mockReturnValue(true);
+    mocks.desktopState.checkForUpdate.mockResolvedValueOnce({
+      status: "error",
+      message: "timeout",
+    });
+
+    render(<AppBrand version="2.3.0.post1008" />);
+
+    const badge = await screen.findByText("v2.3.0.post1008");
+    fireEvent.click(badge);
+
+    await vi.waitFor(() => {
+      expect(mocks.message.error).toHaveBeenCalledWith(
+        "sidebar.updateModal.checkFailed",
+      );
+    });
   });
 });

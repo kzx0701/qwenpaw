@@ -122,4 +122,31 @@ describe("installed plugin status", () => {
         expect(other).not.toHaveBeenCalled();
     },
   );
+
+  it("does not render community feedback or retry-lookup actions in card or list view", () => {
+    const withOrigin: PluginInfo = {
+      ...plugin(true, "active"),
+      installation_origin: {
+        provider: "agentscope-platform",
+        resource_type: "plugin",
+        resource_id: "demo-plugin",
+      },
+    };
+    render(<InstalledPluginList {...props} plugins={[withOrigin]} />);
+
+    expect(
+      screen.queryByText("communityFeedback.retryLookup"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Feedback & discussion"),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText("skills.listView"));
+    expect(
+      screen.queryByText("communityFeedback.retryLookup"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Feedback & discussion"),
+    ).not.toBeInTheDocument();
+  });
 });

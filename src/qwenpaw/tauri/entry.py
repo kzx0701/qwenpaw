@@ -244,6 +244,10 @@ def _install_certifi_env() -> None:
 
 def _install_desktop_runtime() -> None:
     os.environ.setdefault(DESKTOP_APP_ENV, "1")
+    # [NEWDEE] Skip OS keychain prompts (such as macOS Keychain ACL prompts
+    # for ad-hoc signed qwenpaw-backend binaries across installs/updates)
+    # and use the 0600 `.master_key` file directly unless explicitly overridden.
+    os.environ.setdefault("QWENPAW_DISABLE_KEYRING", "1")
     # Must run before importing the FastAPI app: it applies CORS middleware
     # from qwenpaw.constant.CORS_ORIGINS at import time.
     _ensure_qwenpaw_app_not_loaded()
