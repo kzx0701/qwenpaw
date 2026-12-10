@@ -159,11 +159,11 @@
 | console/src/pages/Settings/PluginManager/hooks/usePluginManager.ts | 隐藏四个内置官方技能 Hub 插件（`aliyun-hub`、`clawhub-hub`、`modelscope-hub`、`qwenpaw-hub`）的 UI 展示与更新计数 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
 | console/src/pages/Settings/PluginManager/hooks/usePluginManager.test.ts | 补充隐藏四个内置官方技能 Hub 插件并保留其他 Hub 插件的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
 | console/src/contexts/DesktopUpdateContext.tsx | 新增 `checking` 状态与 `checkForUpdate` 方法，支持点击版本号主动检查更新并合并并发请求 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
-| console/src/layouts/AppBrand.tsx | 桌面端左上角版本号支持始终点击检查更新、弹出更新弹窗或通过 `useAppMessage` 提示当前已是最新版，支持已下载更新重启安装，并在更新弹窗横幅中渲染 `newdee-avatar.png` 新小蝶机器人插画 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
+| console/src/layouts/AppBrand.tsx | 桌面端左上角版本号支持始终点击检查更新、弹出更新弹窗，其他异常或未就绪结果统一按已是最新版提示，保持 `versionBadge` 位于 `<Badge>` 内层，并在更新弹窗横幅中渲染 `newdee-avatar.png` 新小蝶机器人插画 | `[NEWDEE]` | 寇子轩 | 2026-12-10 |
 | console/src/locales/zh.json | 新增 `sidebar.updateModal.clickToCheck` / `upToDate` / `checkFailed` 中文文案 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
 | console/src/locales/en.json | 新增 `sidebar.updateModal.clickToCheck` / `upToDate` / `checkFailed` 英文文案 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
 | console/src/contexts/DesktopUpdateContext.test.tsx | 补充 `checkForUpdate` 手动检查结果与并发合并单测 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
-| console/src/layouts/AppBrand.test.tsx | 同步品牌头像路径并补充桌面端点击版本号检查更新弹窗单测 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
+| console/src/layouts/AppBrand.test.tsx | 同步品牌头像路径，补充桌面端点击版本号检查更新弹窗、`versionBadge` 内层样式及非可用更新兜底提示单测 | `[NEWDEE]` | 寇子轩 | 2026-12-10 |
 | console/src/layouts/index.module.less | 重设更新弹窗横幅为新小蝶蓝渐变风格并搭配右侧探出的新小蝶机器人布局 | `[NEWDEE]` | 寇子轩 | 2026-12-09 |
 | src/qwenpaw/tauri/entry.py | 桌面端入口默认设置 `QWENPAW_DISABLE_KEYRING=1`，跳过系统钥匙串改用 `.master_key`（0600），避免 ad-hoc 签名打包或升级后触发 macOS 钥匙串密码弹窗 | `[NEWDEE]` | 寇子轩 | 2026-12-10 |
 | tests/unit/tauri/test_entry.py | 补充桌面端默认禁用系统钥匙串及保留显式环境变量覆盖的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-10 |

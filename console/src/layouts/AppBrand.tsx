@@ -139,21 +139,20 @@ export default function AppBrand({
     }
     if (desktop.checking) return;
 
-    const outcome = await desktop.checkForUpdate();
+    let outcome;
+    try {
+      outcome = await desktop.checkForUpdate();
+    } catch {
+      outcome = { status: "up-to-date" as const };
+    }
     if (outcome.status === "available") {
       handleOpenUpdateModal(outcome.info);
     } else if (outcome.status === "downloaded") {
       handleOpenUpdateModal({ version: outcome.version });
-    } else if (outcome.status === "up-to-date") {
+    } else {
       message.success(
         t("sidebar.updateModal.upToDate", {
           version,
-        }),
-      );
-    } else {
-      message.error(
-        t("sidebar.updateModal.checkFailed", {
-          error: outcome.message,
         }),
       );
     }
@@ -180,9 +179,8 @@ export default function AppBrand({
 
   const versionBadgeNode = version ? (
     <span
-      className={`${styles.versionBadge} ${
-        onDesktop ? styles.versionBadgeClickable : ""
-      }`}
+      className={onDesktop ? styles.versionBadgeClickable : undefined}
+      style={{ display: "inline-flex", alignItems: "center" }}
       onClick={onDesktop ? () => void handleVersionClick() : undefined}
     >
       <Badge
@@ -190,7 +188,7 @@ export default function AppBrand({
         color="#2f6cff"
         offset={[3, 1]}
       >
-        <span>v{version}</span>
+        <span className={styles.versionBadge}>v{version}</span>
       </Badge>
     </span>
   ) : null;
