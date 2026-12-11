@@ -574,6 +574,7 @@ current_scope: ContextVar[dict[str, Any] | None] = ContextVar(
     default=None,
 )
 turn_scopes: dict[str, dict[str, Any]] = {}
+session_turn_accounting: dict[str, dict[str, Any]] = {}
 catalog_identity: dict[str, Any] = {}
 
 
@@ -813,6 +814,19 @@ def _prune_turn_scopes(keep_submission: str) -> None:
             break
 
 
+def pop_turn_accounting_for_session(session_id: str) -> dict[str, Any] | None:
+    """Return and consume enterprise accounting metadata for a finished turn."""
+    if not session_id:
+        return None
+    return session_turn_accounting.pop(session_id, None)
+
+
+def clear_turn_accounting_for_session(session_id: str) -> None:
+    """Discard staged enterprise accounting metadata on turn start or cancel."""
+    if session_id:
+        session_turn_accounting.pop(session_id, None)
+
+
 class EnterpriseBeginTurnHook(LifecycleHook):
     """Attach conversation and turn accounting metadata for Enterprise Hub calls."""
 
@@ -821,6 +835,8 @@ class EnterpriseBeginTurnHook(LifecycleHook):
     priority = 10
 
     async def run(self, ctx: HookContext) -> HookResult:
+        session_id = getattr(ctx, "session_id", "") or ""
+        clear_turn_accounting_for_session(session_id)
         request_context = getattr(ctx.request, "request_context", None)
         submission = (
             request_context.get("usage_submission_id")
@@ -834,11 +850,19 @@ class EnterpriseBeginTurnHook(LifecycleHook):
         connection = load_connection()
         if not connection:
             return HookResult()
-        if not catalog_identity:
+        if not (
+            catalog_identity.get("hub_id")
+            and catalog_identity.get("user_id")
+        ):
             try:
                 await refresh_catalog()
             except Exception:
                 return HookResult()
+        if not (
+            catalog_identity.get("hub_id")
+            and catalog_identity.get("user_id")
+        ):
+            return HookResult()
         conversation = hashlib.sha256(
             (
                 f"{connection.base_url}:"
@@ -855,6 +879,7 @@ class EnterpriseBeginTurnHook(LifecycleHook):
             "running_turns": 1,
             "calls": [],
             "connection": connection,
+            "session_id": session_id,
         }
         turn_scopes[submission] = scope
         _prune_turn_scopes(submission)
@@ -873,6 +898,22 @@ class EnterpriseEndTurnHook(LifecycleHook):
         scope = current_scope.get()
         if scope:
             scope["running_turns"] = 0
+            scope["running_calls"] = 0
+            session_id = scope.get("session_id")
+            if (
+                session_id
+                and scope.get("calls")
+                and scope.get("hub_bindings")
+            ):
+                if len(session_turn_accounting) >= 500:
+                    oldest_key = next(iter(session_turn_accounting))
+                    session_turn_accounting.pop(oldest_key, None)
+                session_turn_accounting[session_id] = {
+                    "schema_version": scope["schema_version"],
+                    "conversation_key": scope["conversation_key"],
+                    "turn_id": scope["turn_id"],
+                    "hub_bindings": [dict(b) for b in scope["hub_bindings"]],
+                }
         token = ctx.extras.pop("enterprise_scope_token", None)
         if token is not None:
             current_scope.reset(token)

@@ -229,6 +229,107 @@ async def test_turn_hooks_attach_headers_and_reset_scope(
     assert enterprise_hub.turn_scopes["a" * 32]["running_turns"] == 0
 
 
+async def test_turn_accounting_recorded_only_when_enterprise_provider_called(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from qwenpaw.token_usage import turn_usage
+    from qwenpaw.token_usage.model_wrapper import TokenRecordingModelWrapper
+
+    enterprise_hub.turn_scopes.clear()
+    enterprise_hub.session_turn_accounting.clear()
+    monkeypatch.setattr(
+        enterprise_hub,
+        "catalog_identity",
+        {"hub_id": "hub-1", "user_id": "user-1"},
+    )
+    conn = enterprise_hub.HubConnection(
+        "https://hub.example.com",
+        "member",
+        "session-secret",
+    )
+    monkeypatch.setattr(enterprise_hub, "load_connection", lambda: conn)
+    monkeypatch.setattr(
+        "qwenpaw.app.routers.enterprise_hub.load_connection",
+        lambda: conn,
+    )
+
+    class FakeRequest:
+        request_context = {"usage_submission_id": "b" * 32}
+
+    ctx = HookContext(
+        agent_id="default",
+        session_id="sess-acc",
+        root_session_id="sess-acc",
+        root_agent_id="default",
+        workspace_dir=Path("/tmp"),
+        workspace=None,
+        app_services=None,
+        request=FakeRequest(),
+    )
+
+    begin = enterprise_hub.EnterpriseBeginTurnHook()
+    end = enterprise_hub.EnterpriseEndTurnHook()
+    provider = EnterpriseHubProvider(
+        id=enterprise_hub.PROVIDER_ID,
+        name="Newdee Enterprise Hub",
+        base_url="https://hub.example.com/api/hub/model-runtime/v1",
+        api_key="model-secret",
+    )
+
+    # 1) When EnterpriseHubProvider is called, accounting is persisted to turn usage.
+    await begin.run(ctx)
+    provider.prepare_request("m1", "openai", {})
+    await end.run(ctx)
+
+    TokenRecordingModelWrapper._usage_by_session["sess-acc"] = {
+        "provider_id": enterprise_hub.PROVIDER_ID,
+        "model_name": "m1",
+        "prompt_tokens": 10,
+        "completion_tokens": 5,
+        "total_tokens": 15,
+    }
+    resolved_turn, _, _ = await turn_usage.resolve_turn_usage(
+        session_id="sess-acc",
+        agent_id="default",
+        session=None,
+        user_id="",
+        channel="console",
+    )
+    assert resolved_turn is not None
+    assert resolved_turn["accounting"]["turn_id"] == "b" * 32
+    assert resolved_turn["accounting"]["hub_bindings"] == [
+        {"hub_id": "hub-1", "user_id": "user-1"},
+    ]
+
+    # 2) When a non-enterprise model runs, no accounting is stored and /turn-scope clears bindings.
+    class FakeNonEnterpriseRequest:
+        request_context = {"usage_submission_id": "c" * 32}
+
+    ctx2 = HookContext(
+        agent_id="default",
+        session_id="sess-acc",
+        root_session_id="sess-acc",
+        root_agent_id="default",
+        workspace_dir=Path("/tmp"),
+        workspace=None,
+        app_services=None,
+        request=FakeNonEnterpriseRequest(),
+    )
+    await begin.run(ctx2)
+    await end.run(ctx2)
+    assert enterprise_hub.pop_turn_accounting_for_session("sess-acc") is None
+
+    app = FastAPI()
+    app.include_router(enterprise_hub_router, prefix="/api")
+    client = TestClient(app)
+    resp = client.get(
+        "/api/newdee-enterprise-hub/turn-scope",
+        params={"submission_id": "c" * 32},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["hub_bindings"] == []
+
+
 def test_legacy_enterprise_hub_plugin_is_suppressed_from_loader_and_disk(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

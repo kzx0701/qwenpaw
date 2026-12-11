@@ -386,20 +386,22 @@
 
 .appBrandLogo {
   display: inline-flex;
-  min-width: 0;
+  flex: 0 0 auto;
   align-items: center;
-  overflow: hidden;
-
-  > * {
-    max-width: 100%;
-  }
 }
 
 .appBrandVersionArea {
   display: inline-flex;
+  flex: 1 1 auto;
   min-width: 0;
   align-items: center;
   gap: 6px;
+
+  :global(.ant-badge),
+  :global(.qwenpaw-badge) {
+    max-width: 100%;
+    min-width: 0;
+  }
 }
 
 .appBrandAction {
@@ -456,6 +458,7 @@
 .appBrandUpdateIcon,
 .appBrandReadyIcon,
 .appBrandFailedIcon {
+  flex: 0 0 auto;
   font-size: 13px;
   color: var(--app-accent);
 }
@@ -474,13 +477,13 @@
 .brandLockup {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 
 .brandMark {
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   object-fit: contain;
   flex-shrink: 0;
 }
@@ -495,10 +498,10 @@
 }
 
 .logoDivider {
-  width: 16px;
-  height: 0px;
-  transform: rotate(90deg);
-  border-top: 1px solid var(--app-border);
+  width: 1px;
+  height: 14px;
+  flex: 0 0 auto;
+  background: var(--app-border);
   margin: 0 8px;
 }
 
@@ -511,6 +514,11 @@
 }
 
 .versionBadge {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 12px;
   color: #1a171673;
   font-weight: 600;
@@ -518,6 +526,8 @@
 }
 
 .versionBadgeClickable {
+  min-width: 0;
+  max-width: 100%;
   cursor: pointer;
 }
 

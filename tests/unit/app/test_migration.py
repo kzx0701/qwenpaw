@@ -336,6 +336,42 @@ class TestEnsureDefaultAgent:
         assert agent_configs == ["default"]
         assert (working_dir / "workspaces" / "default").is_dir()
 
+    def test_fixes_brand_typo_in_existing_profile_md(
+        self,
+        working_dir,
+        monkeypatch,
+    ):
+        ws = working_dir / "workspaces" / "default"
+        ws.mkdir(parents=True, exist_ok=True)
+        profile = ws / "PROFILE.md"
+        profile.write_text(
+            "- **定位：** 新小蝶桌面端 AI 助手（由新碟数科提供）\n",
+            encoding="utf-8",
+        )
+        custom_ws = working_dir / "workspaces" / "custom"
+        custom_ws.mkdir(parents=True, exist_ok=True)
+        custom_profile = custom_ws / "PROFILE.md"
+        custom_profile.write_text(
+            "- **定位：** 自定义助手\n",
+            encoding="utf-8",
+        )
+        cfg = _config(
+            {
+                "default": _ref("default", str(ws)),
+                "custom": _ref("custom", str(custom_ws)),
+            },
+        )
+        monkeypatch.setattr(migration, "load_config", lambda: cfg)
+
+        migration.ensure_default_agent_exists()
+
+        assert "新蝶数科" in profile.read_text(encoding="utf-8")
+        assert "新碟数科" not in profile.read_text(encoding="utf-8")
+        assert (
+            custom_profile.read_text(encoding="utf-8")
+            == "- **定位：** 自定义助手\n"
+        )
+
 
 # ---------------------------------------------------------------------------
 # ensure_qa_agent_exists

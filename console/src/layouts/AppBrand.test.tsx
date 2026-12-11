@@ -229,4 +229,27 @@ describe("AppBrand", () => {
     });
     expect(mocks.message.error).not.toHaveBeenCalled();
   });
+
+  it("keeps version badge visually unchanged without flashing icon during manual check", async () => {
+    mocks.isDesktopApp.mockReturnValue(true);
+    mocks.desktopState.checking = true;
+
+    const { container } = render(<AppBrand version="2.3.0.post1010" />);
+
+    const textNode = await screen.findByText("v2.3.0.post1010");
+    expect(container.querySelector('[data-spinning="true"]')).toBeNull();
+    expect(container.querySelector('[data-checking="true"]')).toBeNull();
+    expect(textNode.closest('[aria-busy="true"]')).not.toBeNull();
+  });
+
+  it("still renders spinning icon for active background update download", async () => {
+    mocks.isDesktopApp.mockReturnValue(true);
+    mocks.desktopState.isBackground = true;
+    mocks.desktopState.phase = "downloading";
+
+    const { container } = render(<AppBrand version="2.3.0.post1010" />);
+
+    await screen.findByText("v2.3.0.post1010");
+    expect(container.querySelector('[data-spinning="true"]')).not.toBeNull();
+  });
 });

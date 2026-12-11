@@ -170,3 +170,27 @@
 | console/src/pages/Settings/PluginManager/components/InstalledPluginList.tsx | 移除已安装插件卡片与移动端行中的 `<CommunityFeedback />`，隐藏「重试社区关联 / 反馈与讨论」并停止后台社区探测 | `[NEWDEE]` | 寇子轩 | 2026-12-10 |
 | console/src/pages/Settings/PluginManager/hooks/usePluginColumns.tsx | 移除已安装插件桌面表格列中的 `<CommunityFeedback />` | `[NEWDEE]` | 寇子轩 | 2026-12-10 |
 | console/src/pages/Settings/PluginManager/components/InstalledPluginList.test.tsx | 补充卡片与列表视图不渲染社区关联/反馈按钮的单测断言 | `[NEWDEE]` | 寇子轩 | 2026-12-10 |
+| src/qwenpaw/app/migration.py | 启动时自动将已有工作区 `PROFILE.md` 中的“新碟数科”修正为“新蝶数科”，兼容在线更新后的旧工作区 | `[NEWDEE]` | 寇子轩 | 2026-12-10 |
+| console/src/layouts/AppBrand.tsx | 手动点击版本号检查更新时不再右侧闪现 `<SyncOutlined>` 图标，且检查期间保持版本号文案与 Tooltip 静态无感 | `[NEWDEE]` | 寇子轩 | 2026-12-10 |
+| console/src/layouts/index.module.less | 固定 `.appBrandLogo` `flex: 0 0 auto` 防止“新小蝶”被截断，改用 `1px` 竖线 `.logoDivider` 释放横向空间，并将 `.brandMark` 放大至 `28px` | `[NEWDEE]` | 寇子轩 | 2026-12-10 |
+| console/src/layouts/AppBrand.test.tsx | 补充手动检查更新无视觉闪烁、后台下载仍保留旋转图标的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-10 |
+| src/qwenpaw/constant.py | 新增 `BOOTSTRAP_GUIDANCE_MESSAGE_TAG` 并加入 `SYNTHETIC_USER_MESSAGE_TAGS`，将首次引导消息与真实用户输入分离 | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
+| src/qwenpaw/agents/context/scroll/memoryspace.py | `_SYNTHETIC_USER_TAGS` 同步补充 `bootstrap_guidance`，保持与 `SYNTHETIC_USER_MESSAGE_TAGS` 一致 | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
+| src/qwenpaw/hooks/bootstrap/bootstrap_hook.py | 首次引导不再改写用户消息正文，改为前置插入带 `BOOTSTRAP_GUIDANCE_MESSAGE_TAG` 的合成引导消息 | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
+| console/src/utils/agentDisplayName.ts | 兼容将旧版 `default` 智能体名称 `"Default"` 视为默认占位符并回显本地化“默认智能体” | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
+| console/src/pages/Settings/Agents/index.tsx | 编辑 `default` 智能体时复用 `isDefaultAgentPlaceholderName` 兼容 `"Default"` 占位符 | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
+| console/src/utils/utils.test.ts | 补充 `getAgentDisplayName` 对 `"Default"` 占位符的单元测试 | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
+| src/qwenpaw/services/enterprise_hub.py | 仅在真实调用 `EnterpriseHubProvider` 后记录轮次企业积分归因快照，避免非企业模型误挂载并补齐会话级清理 | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
+| src/qwenpaw/app/routers/enterprise_hub.py | `/turn-scope` 对已结束且未触发企业调用的轮次返回空 `hub_bindings` 并隐藏内部字段 | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
+| src/qwenpaw/token_usage/turn_usage.py | 在 `resolve_turn_usage` 中持久化写入 `accounting` 至 `qwenpaw_turn_usage.usage` 并随 SSE 下发 | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
+| src/qwenpaw/app/channels/base.py | 轮次清理 `_clear_session_turn_usage` 时同步清理企业归因暂存状态 | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
+| console/src/pages/Chat/turnUsage.ts | 兼容仅含 `accounting` 的 `turn_usage` 负载解析 | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
+| console/src/pages/Chat/HostBubbles.tsx | 将企业积分渲染迁移至 `responseFooter`，与复制按钮及消息时间共处同一底栏基线 | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
+| console/src/pages/Chat/HostBubbles.module.less | 新增 `.responseFooter` 统一底栏容器样式，实现底栏操作区与积分指示同排对齐 | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
+| console/src/pages/EnterpriseHub/TurnCredits.tsx | 重构为消息底栏一体式极简指示与点击展开“积分计费明细”浮层（去除“· 结算中”与冗余对账行，通过 `/models` 映射展示模型名称） | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
+| console/src/pages/EnterpriseHub/TurnCredits.module.less | 重构为底栏无边框触发器 + 分层不透明算力明细浮层样式，新增波形计量条动效与 `prefers-reduced-motion` 适配 | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
+| console/src/components/SessionItem/sessionItem.module.less | 修复桌面端 `.moreBtn` 撑高行高导致虚拟列表相邻选中/悬浮对话项垂直重叠的问题（`margin-block: -5px` 并留出 `4px` 行间距） | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
+| console/src/pages/EnterpriseHub/index.tsx | 移除「账号与额度」中与上方重复的 4 张汇总底卡，将有效字段（个人额度、重置日期）整合至右上角「配额分布」卡片 | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
+| console/src/pages/EnterpriseHub/index.module.less | 为右上角「配额分布」卡片新增底部分隔栏 `.gaugeMeta` 样式以展示个人额度与重置日期 | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
+| console/src/layouts/Sidebar.tsx | 隐藏左侧边栏底部「近 7 天用量」入口（保留独立 `SidebarUsage` 与设置页用量路由） | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
+| console/src/pages/EnterpriseHub/TurnCredits.test.tsx | 新增企业积分持久化回显、非企业模型隐藏、长轮次防闪回及超时手动刷新单测 | `[NEWDEE]` | 寇子轩 | 2026-12-11 |

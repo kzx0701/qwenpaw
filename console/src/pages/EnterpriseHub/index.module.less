@@ -1265,6 +1265,45 @@ button.metaChipInteractive:hover {
   color: var(--neh-text);
 }
 
+.gaugeMeta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--neh-line);
+}
+
+.gaugeMetaItem {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.gaugeMetaLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--neh-muted);
+}
+
+.gaugeMetaVal {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+  color: var(--neh-text);
+}
+
+.gaugeMetaSub {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--neh-faint);
+}
+
 @media (max-width: 820px) {
   .bentoHeroGrid {
     grid-template-columns: 1fr;

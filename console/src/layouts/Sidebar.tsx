@@ -34,7 +34,6 @@ import {
 import SidebarSessionList from "./SidebarSessionList";
 import DockableSidebar from "./DockableSidebar";
 import skin from "./sidebarA.module.less";
-import SidebarUsage from "./SidebarUsage";
 import { DEFAULT_AVATAR, useLocalAvatar } from "../stores/localAvatarStore";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { InteractiveCard } from "../components/interaction/InteractiveCard";
@@ -1095,12 +1094,6 @@ export default function Sidebar({
           </div>
         )}
 
-        {!collapsed && (
-          <SidebarUsage
-            mobile={isMobile}
-            agentId={selectedAgent ?? undefined}
-          />
-        )}
         <div className={styles.collapseToggleContainer}>
           {(() => {
             const enterpriseConnected = Boolean(

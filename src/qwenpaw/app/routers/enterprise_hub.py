@@ -93,9 +93,14 @@ async def enterprise_hub_turn_scope(submission_id: str):
         raise HTTPException(404, "turn_not_started")
     if scope["connection"] != load_connection():
         raise HTTPException(409, "hub_usage_account_changed")
-    return {
-        key: value for key, value in scope.items() if key != "connection"
+    payload = {
+        key: value
+        for key, value in scope.items()
+        if key not in {"connection", "session_id"}
     }
+    if not payload.get("running_turns") and not payload.get("calls"):
+        payload["hub_bindings"] = []
+    return payload
 
 
 @router.post("/connect")

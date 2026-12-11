@@ -178,6 +178,27 @@ async def snapshot_context_usage_for_state(
         return None
 
 
+def _attach_enterprise_accounting(
+    turn: dict[str, Any] | None,
+    accounting: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    if not accounting:
+        return turn
+    if turn is None:
+        return {"provider_id": "newdee-enterprise-hub", "accounting": accounting}
+    return {**turn, "accounting": accounting}
+
+
+def _pop_enterprise_accounting(session_id: str) -> dict[str, Any] | None:
+    try:
+        from ..services.enterprise_hub import pop_turn_accounting_for_session
+
+        return pop_turn_accounting_for_session(session_id)
+    except Exception:
+        logger.debug("Enterprise accounting lookup skipped", exc_info=True)
+        return None
+
+
 async def resolve_turn_usage(
     *,
     session_id: str,
@@ -188,8 +209,9 @@ async def resolve_turn_usage(
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None, Any | None]:
     """Resolve turn/ctx from provider usage + full agent-state estimate."""
     turn = TokenRecordingModelWrapper.pop_usage_for_session(session_id)
+    accounting = _pop_enterprise_accounting(session_id)
     if session is None:
-        return turn, None, None
+        return _attach_enterprise_accounting(turn, accounting), None, None
 
     agent_state = await _load_agent_state(
         session=session,
@@ -198,7 +220,7 @@ async def resolve_turn_usage(
         channel=channel,
     )
     if agent_state is None:
-        return turn, None, None
+        return _attach_enterprise_accounting(turn, accounting), None, None
 
     context_size = int((turn or {}).get("context_size", 0) or 0)
     stats = await snapshot_context_usage_for_state(
@@ -207,11 +229,12 @@ async def resolve_turn_usage(
         preferred_max_input_length=context_size,
     )
     if not stats:
+        resolved_turn = add_session_cache_usage(
+            turn,
+            getattr(agent_state, "context", None),
+        )
         return (
-            add_session_cache_usage(
-                turn,
-                getattr(agent_state, "context", None),
-            ),
+            _attach_enterprise_accounting(resolved_turn, accounting),
             None,
             agent_state,
         )
@@ -229,7 +252,7 @@ async def resolve_turn_usage(
         turn,
         getattr(agent_state, "context", None),
     )
-    return turn, ctx, agent_state
+    return _attach_enterprise_accounting(turn, accounting), ctx, agent_state
 
 
 def find_turn_closing_assistant_in_context(messages: Any) -> Any | None:

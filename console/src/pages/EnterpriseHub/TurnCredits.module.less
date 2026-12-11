@@ -1,65 +1,409 @@
-@keyframes pulseDot {
+@keyframes eqPulse {
   0%,
   100% {
+    transform: scaleY(0.42);
     opacity: 0.45;
-    transform: scale(0.85);
   }
+
   50% {
+    transform: scaleY(1);
     opacity: 1;
-    transform: scale(1.15);
   }
 }
 
-.turnPill {
-  font-size: 12px;
-  color: var(--app-text-secondary, #667085);
-  padding: 6px 0;
+@keyframes textShimmer {
+  0% {
+    background-position: 100% 50%;
+  }
+
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.footerAnchor {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-variant-numeric: tabular-nums;
+  min-width: 0;
 }
 
-.coinsIcon {
-  opacity: 0.72;
+.footerAnchor:not(:first-child)::before {
+  content: "";
+  display: inline-block;
+  width: 1px;
+  height: calc(11px * var(--app-font-scale, 1));
+  margin-right: 2px;
+  background: var(--app-border-strong);
+  opacity: 0.55;
   flex-shrink: 0;
 }
 
-.retryBtn {
-  border: 0;
-  background: none;
-  color: var(--app-accent, #2f6cff);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 0 2px;
-  font-size: 12px;
-}
-
-.summaryRow {
+.trigger {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  height: calc(24px * var(--app-font-scale, 1));
+  padding: 0 7px;
+  margin: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--app-text-tertiary);
+  font-size: var(--app-font-caption);
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--app-motion-fast) var(--app-easing-standard),
+    color var(--app-motion-fast) var(--app-easing-standard),
+    transform var(--app-motion-fast) var(--app-easing-standard);
 }
 
-.stateTag {
+.trigger:hover,
+.trigger[aria-expanded="true"] {
+  background: var(--app-fill-subtle);
+  color: var(--app-text-secondary);
+}
+
+.trigger:active {
+  transform: scale(0.97);
+}
+
+.trigger:focus-visible {
+  outline: var(--app-focus-ring-width) solid var(--app-focus-ring);
+  outline-offset: var(--app-focus-ring-offset);
+}
+
+.equalizer {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.5px;
+  height: 10px;
+  color: var(--app-accent);
+  flex-shrink: 0;
+}
+
+.equalizerBar {
+  width: 1.8px;
+  height: 10px;
+  border-radius: 999px;
+  background: currentColor;
+  transform-origin: center bottom;
+  animation: eqPulse 0.95s ease-in-out infinite;
+}
+
+.equalizerBar:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.equalizerBar:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+.checkIcon {
+  width: 12px;
+  height: 12px;
+  color: var(--app-success-text);
+  flex-shrink: 0;
+}
+
+.amberDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--app-warning);
+  flex-shrink: 0;
+}
+
+.settlingText {
+  display: inline-block;
+  font-weight: 500;
+  color: var(--app-text-tertiary);
+  background: linear-gradient(
+    90deg,
+    var(--app-text-tertiary) 0%,
+    var(--app-text-tertiary) 35%,
+    var(--app-text) 50%,
+    var(--app-text-tertiary) 65%,
+    var(--app-text-tertiary) 100%
+  );
+  background-size: 220% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: textShimmer 1.8s ease-in-out infinite;
+}
+
+.metricValueSlot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.metricValue {
+  display: inline-block;
+  color: var(--app-text-secondary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.trigger:hover .metricValue,
+.trigger[aria-expanded="true"] .metricValue {
+  color: var(--app-text);
+}
+
+.metricUnit {
+  color: var(--app-text-tertiary);
+  font-weight: 450;
+}
+
+.inlineTagSettling {
+  color: var(--app-accent);
+  font-weight: 500;
+}
+
+.inlineTagWarn {
+  color: var(--app-warning-text);
+  font-weight: 500;
+}
+
+.chevron {
+  width: 11px;
+  height: 11px;
+  color: var(--app-text-quaternary);
+  opacity: 0;
+  transform: translateX(-2px);
+  transition:
+    opacity var(--app-motion-fast) var(--app-easing-standard),
+    transform var(--app-motion-fast) var(--app-easing-standard),
+    color var(--app-motion-fast) var(--app-easing-standard);
+  flex-shrink: 0;
+}
+
+.trigger:hover .chevron,
+.trigger:focus-visible .chevron {
+  opacity: 1;
+  transform: translateX(0);
+  color: var(--app-text-tertiary);
+}
+
+.trigger[aria-expanded="true"] .chevron {
+  opacity: 1;
+  transform: rotate(180deg);
+  color: var(--app-accent-text);
+}
+
+.inlineAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: calc(20px * var(--app-font-scale, 1));
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--app-warning) 28%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--app-warning) 8%, transparent);
+  color: var(--app-warning-text);
+  font-size: calc(11px * var(--app-font-scale, 1));
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--app-motion-fast) var(--app-easing-standard),
+    border-color var(--app-motion-fast) var(--app-easing-standard),
+    transform var(--app-motion-fast) var(--app-easing-standard);
+}
+
+.inlineAction:hover {
+  background: color-mix(in srgb, var(--app-warning) 15%, transparent);
+  border-color: color-mix(in srgb, var(--app-warning) 44%, transparent);
+}
+
+.inlineAction:active {
+  transform: scale(0.95);
+}
+
+.receiptCard {
+  position: fixed;
+  z-index: 1050;
+  width: 256px;
+  border-radius: 12px;
+  border: 1px solid var(--app-border);
+  background: var(--app-surface-raised);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.1),
+    0 1px 4px rgba(0, 0, 0, 0.05);
+  color: var(--app-text);
+  overflow: hidden;
+}
+
+.receiptHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px 8px 12px;
+  border-bottom: 1px solid var(--app-border-subtle);
+  background: var(--app-surface-subtle);
+}
+
+.receiptTitle {
+  font-size: calc(12px * var(--app-font-scale, 1));
+  font-weight: 600;
+  color: var(--app-text);
+  letter-spacing: -0.01em;
+}
+
+.receiptHeaderRight {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
-  opacity: 0.75;
 }
 
-.settlingDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--app-accent, #2f6cff);
-  display: inline-block;
-  animation: pulseDot 1.4s ease-in-out infinite;
+.receiptBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: calc(11px * var(--app-font-scale, 1));
+  font-weight: 500;
+  line-height: 1.25;
 }
 
-.settledIcon {
-  color: #10b981;
+.receiptBadgeDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.receiptBadge[data-status="settled"] {
+  background: color-mix(in srgb, var(--app-success) 10%, transparent);
+  color: var(--app-success-text);
+}
+
+.receiptBadge[data-status="settling"] {
+  background: var(--app-accent-soft);
+  color: var(--app-accent-text);
+}
+
+.receiptBadge[data-status="delayed"],
+.receiptBadge[data-status="error"] {
+  background: color-mix(in srgb, var(--app-warning) 12%, transparent);
+  color: var(--app-warning-text);
+}
+
+.receiptSyncBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--app-text-tertiary);
+  cursor: pointer;
+  transition:
+    background-color var(--app-motion-fast) var(--app-easing-standard),
+    color var(--app-motion-fast) var(--app-easing-standard);
+}
+
+.receiptSyncBtn:hover {
+  background: var(--app-fill);
+  color: var(--app-accent);
+}
+
+.receiptSyncBtn svg {
+  transition: transform 0.35s var(--app-easing-emphasized);
+}
+
+.receiptSyncBtn:hover svg {
+  transform: rotate(90deg);
+}
+
+.receiptBody {
+  padding: 11px 12px 12px;
+}
+
+.receiptHero {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.receiptAmount {
+  font-size: calc(21px * var(--app-font-scale, 1));
+  font-weight: 650;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--app-text);
+}
+
+.receiptUnit {
+  font-size: var(--app-font-caption);
+  color: var(--app-text-tertiary);
+}
+
+.receiptDivider {
+  margin: 10px 0 8px;
+  border: 0;
+  border-top: 1px solid var(--app-border-subtle);
+}
+
+.receiptRows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.receiptRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: calc(11.5px * var(--app-font-scale, 1));
+  line-height: 1.35;
+}
+
+.receiptRowLabel {
+  color: var(--app-text-tertiary);
+  flex-shrink: 0;
+}
+
+.receiptRowValue {
+  color: var(--app-text-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trigger,
+  .chevron,
+  .inlineAction,
+  .receiptSyncBtn,
+  .receiptSyncBtn svg {
+    transition: none;
+  }
+
+  .equalizerBar {
+    animation: none;
+  }
+
+  .settlingText {
+    animation: none;
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    color: var(--app-text-tertiary);
+  }
 }

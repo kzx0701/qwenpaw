@@ -55,7 +55,10 @@ function parseTurnUsagePayload(raw: unknown): TurnUsageSnapshot | null {
   const usageTotal =
     readNumber(usage, "total_tokens") ||
     readNumber(usage, "prompt_tokens") + readNumber(usage, "completion_tokens");
-  const hasUsage = !!usage && usageTotal > 0;
+  const hasAccounting = Boolean(
+    usage && typeof (usage as Record<string, unknown>).accounting === "object",
+  );
+  const hasUsage = !!usage && (usageTotal > 0 || hasAccounting);
   const hasCtx = !!context && readNumber(context, "estimated_tokens") > 0;
   if (!hasUsage && !hasCtx) return null;
   return {
@@ -494,7 +497,10 @@ function parseTurnUsageSsePayload(
   const usageTotal =
     readNumber(usage, "total_tokens") ||
     readNumber(usage, "prompt_tokens") + readNumber(usage, "completion_tokens");
-  const hasUsage = usage && typeof usage === "object" && usageTotal > 0;
+  const hasAccounting = Boolean(
+    usage && typeof (usage as Record<string, unknown>).accounting === "object",
+  );
+  const hasUsage = usage && typeof usage === "object" && (usageTotal > 0 || hasAccounting);
   const hasCtx =
     ctx && typeof ctx === "object" && readNumber(ctx, "estimated_tokens") > 0;
   if (!hasUsage && !hasCtx) return null;

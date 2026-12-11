@@ -641,6 +641,51 @@ def _ensure_workspace_json_files(
                 logger.debug("Created %s for %s", filename, label)
 
 
+def _migrate_workspace_profile_brand_typo() -> None:
+    """Fix the legacy '新碟数科' -> '新蝶数科' typo in existing PROFILE.md files."""
+    config = load_config()
+    candidates: list[Path] = [
+        Path(f"{WORKING_DIR}/workspaces/default").expanduser(),
+        Path(WORKING_DIR).expanduser(),
+    ]
+    for agent_ref in config.agents.profiles.values():
+        ws = getattr(agent_ref, "workspace_dir", None)
+        if ws:
+            candidates.append(Path(ws).expanduser())
+
+    seen: set[Path] = set()
+    for ws_dir in candidates:
+        try:
+            resolved = ws_dir.resolve()
+        except OSError:
+            resolved = ws_dir
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+
+        profile_path = ws_dir / "PROFILE.md"
+        if not profile_path.is_file():
+            continue
+        try:
+            content = profile_path.read_text(encoding="utf-8")
+        except OSError as e:
+            logger.warning("Failed to read %s: %s", profile_path, e)
+            continue
+        if "新碟数科" not in content:
+            continue
+
+        updated = content.replace("新碟数科", "新蝶数科")
+        tmp_path = profile_path.with_name("PROFILE.md.tmp")
+        try:
+            tmp_path.write_text(updated, encoding="utf-8")
+            tmp_path.replace(profile_path)
+            logger.info("Updated brand name in %s", profile_path)
+        except OSError as e:
+            logger.warning("Failed to update %s: %s", profile_path, e)
+            if tmp_path.exists():
+                tmp_path.unlink(missing_ok=True)
+
+
 def ensure_default_agent_exists() -> None:
     """Ensure that the default agent exists in config.
 
@@ -650,6 +695,7 @@ def ensure_default_agent_exists() -> None:
     """
     try:
         _do_ensure_default_agent()
+        _migrate_workspace_profile_brand_typo()
     except Exception as e:
         logger.error(
             f"Failed to ensure default agent exists: {e}. "

@@ -13,6 +13,9 @@ describe("getAgentDisplayName", () => {
     expect(
       getAgentDisplayName({ id: "default", name: "Default Agent" }, t as any),
     ).toBe("agent.defaultDisplayName");
+    expect(
+      getAgentDisplayName({ id: "default", name: "Default" }, t as any),
+    ).toBe("agent.defaultDisplayName");
   });
 
   it('returns i18n key when id is "default" and name is empty', () => {

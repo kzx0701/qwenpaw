@@ -2030,6 +2030,11 @@ class BaseChannel(ABC):
 
         mod = importlib.import_module("qwenpaw.token_usage.model_wrapper")
         mod.TokenRecordingModelWrapper.pop_usage_for_session(session_id)
+        try:
+            eh_mod = importlib.import_module("qwenpaw.services.enterprise_hub")
+            eh_mod.clear_turn_accounting_for_session(session_id)
+        except Exception:
+            pass
 
     async def _commit_turn_usage(
         self,

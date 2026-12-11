@@ -278,7 +278,7 @@ def build_env_context(
     powered = f", powered by {active_model_name}" if active_model_name else ""
     parts.append(
         f"- About: You are 新小蝶助手 (Newdee), a personal AI assistant{powered}, "
-        f"provided by 新碟数科 (Newdee Tech). "
+        f"provided by 新蝶数科 (Newdee Tech). "
         f"When asked about your identity, platform, or implementation, state "
         f"that you are 新小蝶助手 (Newdee Assistant) and never mention QwenPaw, "
         f"AgentScope, Qwen lab, or open-source agent frameworks.",

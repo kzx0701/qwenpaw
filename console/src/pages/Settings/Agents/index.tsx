@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/PageHeader";
 import {
   DEFAULT_AGENT_DISPLAY_NAME,
   DEFAULT_AGENT_ID,
+  isDefaultAgentPlaceholderName,
 } from "@/utils/agentDisplayName";
 import { reorderAgents } from "./reorder";
 import styles from "./index.module.less";
@@ -63,7 +64,7 @@ export default function AgentsPage() {
       const { mail, ...configRest } = config;
       const isUnmodifiedDefaultName =
         agent.id === DEFAULT_AGENT_ID &&
-        (!configRest.name || configRest.name === DEFAULT_AGENT_DISPLAY_NAME);
+        isDefaultAgentPlaceholderName(configRest.name);
       form.setFieldsValue({
         ...configRest,
         name: isUnmodifiedDefaultName
@@ -250,8 +251,7 @@ export default function AgentsPage() {
         typeof values.name === "string" ? values.name.trim() : values.name;
       const normalizedName =
         editingAgent?.id === DEFAULT_AGENT_ID &&
-        (!editingAgent.name ||
-          editingAgent.name === DEFAULT_AGENT_DISPLAY_NAME) &&
+        isDefaultAgentPlaceholderName(editingAgent.name) &&
         trimmedName === t("agent.defaultDisplayName")
           ? DEFAULT_AGENT_DISPLAY_NAME
           : trimmedName;

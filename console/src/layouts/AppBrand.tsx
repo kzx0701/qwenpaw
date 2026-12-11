@@ -180,6 +180,7 @@ export default function AppBrand({
   const versionBadgeNode = version ? (
     <span
       className={onDesktop ? styles.versionBadgeClickable : undefined}
+      aria-busy={isCheckingManual || undefined}
       style={{ display: "inline-flex", alignItems: "center" }}
       onClick={onDesktop ? () => void handleVersionClick() : undefined}
     >
@@ -199,11 +200,9 @@ export default function AppBrand({
         (onDesktop ? (
           <Tooltip
             title={
-              isCheckingManual
-                ? t("sidebar.updateModal.checking")
-                : hasUpdate && desktop.version
-                  ? t("sidebar.newVersion", { version: desktop.version })
-                  : t("sidebar.updateModal.clickToCheck")
+              hasUpdate && desktop.version
+                ? t("sidebar.newVersion", { version: desktop.version })
+                : t("sidebar.updateModal.clickToCheck")
             }
           >
             {versionBadgeNode}
@@ -211,14 +210,8 @@ export default function AppBrand({
         ) : (
           versionBadgeNode
         ))}
-      {(isBackgroundActive || isCheckingManual) && (
-        <Tooltip
-          title={
-            isCheckingManual
-              ? t("sidebar.updateModal.checking")
-              : backgroundDownloadTitle
-          }
-        >
+      {isBackgroundActive && (
+        <Tooltip title={backgroundDownloadTitle}>
           <SyncOutlined
             size="1em"
             data-spinning={true}

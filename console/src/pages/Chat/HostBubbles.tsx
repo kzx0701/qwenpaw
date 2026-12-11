@@ -327,7 +327,13 @@ function DefaultHostResponseCard({
       {AgentScopeRuntimeResponseBuilder.maybeDone(data) ? (
         <ResponseArtifactList messages={messages} />
       ) : null}
-      <ResponseActions data={data} messageId={messageId} isLast={isLast} />
+      <div className={styles.responseFooter}>
+        <ResponseActions data={data} messageId={messageId} isLast={isLast} />
+        <EnterpriseTurnCredits
+          data={data as unknown as ChatResponseData}
+          isLast={isLast}
+        />
+      </div>
     </>
   );
 }
@@ -435,20 +441,20 @@ function HostResponseCardContent(props: {
         ))}
       </>
     );
-  const contentAppend = (
-    <>
-      {appendList.map((e) => (
-        <PluginSlotBoundary
-          key={e.item.id}
-          slot={ChatList.responseAppend}
-          pluginId={e.pluginId}
-        >
-          {e.item.render({ data: props.data, isLast: props.isLast })}
-        </PluginSlotBoundary>
-      ))}
-      <EnterpriseTurnCredits data={props.data} isLast={props.isLast} />
-    </>
-  );
+  const contentAppend =
+    appendList.length === 0 ? null : (
+      <>
+        {appendList.map((e) => (
+          <PluginSlotBoundary
+            key={e.item.id}
+            slot={ChatList.responseAppend}
+            pluginId={e.pluginId}
+          >
+            {e.item.render({ data: props.data, isLast: props.isLast })}
+          </PluginSlotBoundary>
+        ))}
+      </>
+    );
 
   const fallback = () => (
     <DefaultHostResponseCard

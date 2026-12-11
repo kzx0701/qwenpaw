@@ -625,46 +625,45 @@ function CreditLedger({
                 </strong>
               </div>
               <div className={styles.gaugeStatRow}>
-                <span className={styles.gaugeStatLabel}>
-                  <i className={`${styles.dot} ${styles.dotReserved}`} />
-                  {text.reserved}
-                </span>
+                <Tooltip title={text.reservedTip}>
+                  <span
+                    className={`${styles.gaugeStatLabel} ${styles.legendInteractive}`}
+                  >
+                    <i className={`${styles.dot} ${styles.dotReserved}`} />
+                    {text.reserved}
+                  </span>
+                </Tooltip>
                 <strong className={styles.gaugeStatVal}>
                   {format(balance.reserved)}
                 </strong>
               </div>
             </div>
           </div>
-        </section>
-      </div>
 
-      <div className={styles.bentoGrid}>
-        <MetricTile
-          icon={Coins}
-          label={text.charged}
-          value={format(balance.charged)}
-          accentDot="var(--neh-brand)"
-        />
-        <MetricTile
-          icon={Activity}
-          label={text.reserved}
-          value={format(balance.reserved)}
-          tip={text.reservedTip}
-          accentDot="#f59e0b"
-        />
-        <MetricTile
-          icon={Gauge}
-          label={text.limit}
-          value={
-            balance.limit === null ? text.unlimited : format(balance.limit)
-          }
-        />
-        <MetricTile
-          icon={Clock}
-          label={text.reset}
-          value={formatDate(usage.reset_at, locale, usage.timezone)}
-          note={usage.timezone}
-        />
+          <div className={styles.gaugeMeta}>
+            <div className={styles.gaugeMetaItem}>
+              <span className={styles.gaugeMetaLabel}>
+                <Gauge size={13} strokeWidth={1.75} />
+                {text.limit}
+              </span>
+              <strong className={styles.gaugeMetaVal}>
+                {balance.limit === null ? text.unlimited : format(balance.limit)}
+              </strong>
+            </div>
+            <div className={styles.gaugeMetaItem}>
+              <span className={styles.gaugeMetaLabel}>
+                <Clock size={13} strokeWidth={1.75} />
+                {text.reset}
+              </span>
+              <strong className={styles.gaugeMetaVal}>
+                <span>{formatDate(usage.reset_at, locale, usage.timezone)}</span>
+                {usage.timezone ? (
+                  <small className={styles.gaugeMetaSub}>{usage.timezone}</small>
+                ) : null}
+              </strong>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   );

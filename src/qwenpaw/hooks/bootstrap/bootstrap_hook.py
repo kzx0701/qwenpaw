@@ -45,8 +45,24 @@ class BootstrapHook(LifecycleHook):
             return HookResult()
 
         try:
+            from agentscope.message import Msg, TextBlock
+
             from ...agents.prompt import build_bootstrap_guidance
-            from ...agents.utils import prepend_to_message_content
+            from ...constant import (
+                BOOTSTRAP_GUIDANCE_MESSAGE_TAG,
+                QWENPAW_MESSAGE_TAG_KEY,
+            )
+
+            first_user_idx = next(
+                (
+                    idx
+                    for idx, msg in enumerate(ctx.input_msgs)
+                    if msg.role == "user"
+                ),
+                None,
+            )
+            if first_user_idx is None:
+                return HookResult()
 
             language = "zh"
             agent_config = ctx.agent_config
@@ -54,11 +70,15 @@ class BootstrapHook(LifecycleHook):
                 language = getattr(agent_config, "language", "zh") or "zh"
 
             bootstrap_guidance = build_bootstrap_guidance(language)
-
-            for msg in ctx.input_msgs:
-                if msg.role == "user":
-                    prepend_to_message_content(msg, bootstrap_guidance)
-                    break
+            guidance_msg = Msg(
+                name="bootstrap",
+                role="user",
+                content=[TextBlock(type="text", text=bootstrap_guidance)],
+                metadata={
+                    QWENPAW_MESSAGE_TAG_KEY: BOOTSTRAP_GUIDANCE_MESSAGE_TAG,
+                },
+            )
+            ctx.input_msgs.insert(first_user_idx, guidance_msg)
 
             bootstrap_completed_flag.touch()
             logger.debug("Bootstrap guidance injected into input_msgs")
