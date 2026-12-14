@@ -25,6 +25,7 @@ POLICY_EFFECTS: Final[frozenset[str]] = frozenset(
 )
 
 PROTOCOL_MCP: Final = "mcp"
+ENTERPRISE_HUB_MCP_OWNER: Final = "newdee-enterprise-hub"
 CAPABILITY_KIND_TOOL: Final[Literal["tool"]] = "tool"
 DRIVER_OPERATION_INVOKE: Final = "invoke"
 

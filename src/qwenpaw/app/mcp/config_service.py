@@ -38,6 +38,7 @@ from ...drivers.constants import (
     CREDENTIAL_ALIAS_STATIC,
     CREDENTIAL_KIND_OAUTH_AUTH_CODE,
     CREDENTIAL_KIND_STATIC,
+    ENTERPRISE_HUB_MCP_OWNER,
     POLICY_EFFECT_ALLOW,
     POLICY_EFFECT_ASK,
     POLICY_EFFECT_DENY,
@@ -112,9 +113,12 @@ class MCPConfigService:
                 else mcp_oauth_credential_ref(card.name)
             ),
         )
-        return MCPClientInfo.model_validate(
-            build_mcp_client_info_payload(card, credential, oauth_credential),
+        info = build_mcp_client_info_payload(
+            card, credential, oauth_credential
         )
+        if card.config.get("managed_by") == ENTERPRISE_HUB_MCP_OWNER:
+            info["headers"] = {}
+        return MCPClientInfo.model_validate(info)
 
     async def list_clients(self) -> list[MCPClientInfo]:
         return list(
@@ -172,6 +176,7 @@ class MCPConfigService:
             tools: List of tool names to whitelist, or None to remove.
         """
         card = await self.load_card(client_key)
+        ensure_mcp_connection_editable(card)
         card.config = dict(card.config)
         card.config["tools"] = tools
         await self._driver_config.save_card(card, reload_driver=False)
@@ -309,6 +314,7 @@ class MCPConfigService:
         updates: MCPClientUpdateRequest,
     ) -> MCPClientInfo:
         existing_card = await self.load_card(client_key)
+        ensure_mcp_connection_editable(existing_card)
         existing_info = await self.build_info_from_card(existing_card)
         merged_client = merge_update_with_existing(existing_info, updates)
         await ensure_mcp_display_name_unique(
@@ -363,6 +369,11 @@ class MCPConfigService:
         return {
             "message": f"MCP client '{client_key}' deleted successfully",
         }
+
+
+def ensure_mcp_connection_editable(card: DriverCard) -> None:
+    if card.config.get("managed_by") == ENTERPRISE_HUB_MCP_OWNER:
+        raise HTTPException(409, detail="MCP connection is managed by the Hub")
 
 
 def validate_client_key(client_key: str) -> None:

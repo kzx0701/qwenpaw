@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import asyncio
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 import json
 import logging
@@ -19,13 +19,14 @@ import os
 from pathlib import Path
 import re
 import tempfile
+from types import SimpleNamespace
 from typing import Any
-from urllib.parse import urljoin
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
 from ..constant import WORKING_DIR
+from ..drivers.constants import ENTERPRISE_HUB_MCP_OWNER
 from ..hooks.base import LifecycleHook
 from ..providers.provider_manager import ProviderManager
 from ..runtime.hooks import HookContext, HookResult
@@ -34,9 +35,9 @@ from ..security.secret_store import decrypt, encrypt
 
 PLUGIN_ID = "newdee-enterprise-hub"
 PROVIDER_ID = "newdee-enterprise-hub"
+_ENTERPRISE_MCP_PROXY_PATH = "/api/hub/enterprise-mcp/"
 _ENTERPRISE_MCP_PATH = "/api/hub/my/enterprise-mcp"
 _ENTERPRISE_MCP_KEY_PREFIX = "enterprise-hub-"
-_ENTERPRISE_MCP_MANAGED_BY = "newdee-enterprise-hub"
 STATE_PATH = WORKING_DIR / "plugin-data" / PLUGIN_ID / "connection.json"
 LAST_ACCOUNT_PATH = STATE_PATH.with_name("last_account.json")
 SAVED_PROFILES_PATH = STATE_PATH.with_name("saved_profiles.json")
@@ -58,7 +59,7 @@ class HubError(RuntimeError):
 class HubConnection:
     base_url: str
     username: str
-    session_token: str
+    session_token: str = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -311,13 +312,11 @@ class HubClient:
             if not isinstance(payload, dict):
                 raise HubError("server_error_invalid_response")
             items = payload.get("items")
-            if not isinstance(items, list):
+            if not isinstance(items, list) or any(
+                not isinstance(item, dict) for item in items
+            ):
                 raise HubError("server_error_invalid_response")
-            return [
-                item
-                for item in items
-                if isinstance(item, dict)
-            ]
+            return items
         except HubError:
             raise
         except (httpx.HTTPError, OSError) as exc:
@@ -614,6 +613,7 @@ def saved_preferences_payload(
 
 client = HubClient()
 catalog_lock = asyncio.Lock()
+_hub_connection_lock = asyncio.Lock()
 current_scope: ContextVar[dict[str, Any] | None] = ContextVar(
     "enterprise_turn_scope",
     default=None,
@@ -680,49 +680,42 @@ async def refresh_catalog() -> None:
             )
 
 
-async def sync_catalog_on_startup() -> None:
-    """Best-effort catalog refresh during app startup."""
+async def sync_catalog_on_startup(registry: Any = None) -> None:
+    """Refresh the catalog and reconcile the running default workspace."""
     try:
         await refresh_catalog()
     except Exception:
         logger.warning("Enterprise model catalog refresh unavailable")
-    try:
-        await sync_enterprise_mcp_for_default_workspace()
-    except Exception:
-        logger.warning("Enterprise MCP sync unavailable")
-
-
-async def sync_enterprise_mcp_for_default_workspace() -> int:
-    from ..app.workspace_registry import WorkspaceRegistry
-
-    registry = WorkspaceRegistry()
+    if registry is None:
+        return
     workspace = registry.agents.get("default")
-    if workspace is None:
-        return 0
-    return await sync_enterprise_mcp(workspace)
+    if workspace is not None:
+        await sync_enterprise_mcp_best_effort(workspace)
 
 
-def _enterprise_mcp_service(item: dict[str, Any]) -> dict[str, Any] | None:
+def _enterprise_mcp_service(item: dict[str, Any]) -> dict[str, Any]:
     service_id = str(item.get("service_id") or "").strip()
     name = str(item.get("name") or "").strip()
     proxy_url = str(item.get("proxy_url") or "").strip()
-    if not service_id or not name or not proxy_url.startswith("/"):
-        return None
+    if (
+        not _REF_RE.fullmatch(service_id)
+        or not name
+        or proxy_url != _ENTERPRISE_MCP_PROXY_PATH + service_id
+    ):
+        raise HubError("server_error_invalid_response")
     allowed_tools = item.get("allowed_tools")
     if allowed_tools is not None:
         if not isinstance(allowed_tools, list) or any(
             not isinstance(tool, str) or not tool.strip()
             for tool in allowed_tools
         ):
-            return None
-        allowed_tools = [
-            tool.strip() for tool in allowed_tools if tool.strip()
-        ]
+            raise HubError("server_error_invalid_response")
+        allowed_tools = [tool.strip() for tool in allowed_tools]
     if allowed_tools == []:
         allowed_tools = None
     revision = item.get("revision")
     if revision is not None and not isinstance(revision, int):
-        return None
+        raise HubError("server_error_invalid_response")
     return {
         "service_id": service_id,
         "name": name,
@@ -733,144 +726,142 @@ def _enterprise_mcp_service(item: dict[str, Any]) -> dict[str, Any] | None:
 
 
 async def _save_enterprise_mcp_card(
-    workspace: Any,
+    driver_config: Any,
     connection: HubConnection,
     service: dict[str, Any],
 ) -> bool:
-    from ..app.driver_config_service import DriverConfigService
     from ..app.mcp.schemas import MCPClientCreateRequest
     from ..drivers.adapters.mcp_card_builder import (
         build_mcp_credential_record,
         build_mcp_driver_card,
         mcp_credential_ref,
     )
+
     client_key = _ENTERPRISE_MCP_KEY_PREFIX + service["service_id"]
-    driver_config = DriverConfigService(workspace)
+    stored_path = await driver_config.card_store.stored_path(client_key)
     existing = None
-    try:
-        existing = await driver_config.load_card(
-            client_key,
-            protocol="mcp",
-        )
-    except Exception:
-        existing = None
+    if stored_path is not None:
+        existing = await driver_config.card_store.load_path(stored_path)
+        if existing.protocol != "mcp" or not _is_enterprise_mcp_card(existing):
+            return False
     request = MCPClientCreateRequest(
         name=service["name"],
         description="Managed by Newdee Enterprise Hub",
+        enabled=existing.enabled if existing else True,
         transport="streamable_http",
-        url=urljoin(connection.base_url, service["proxy_url"]),
-        headers={
-            "Authorization": f"Bearer {connection.session_token}",
-        },
+        url=connection.base_url + service["proxy_url"],
+        headers={"Authorization": f"Bearer {connection.session_token}"},
         tools=service["allowed_tools"],
     )
-    existing_credential = (
-        await driver_config.load_optional_credential(
-            mcp_credential_ref(client_key),
-        )
+    previous_credential = await driver_config.load_optional_credential(
+        mcp_credential_ref(client_key),
     )
     credential = build_mcp_credential_record(
         client_key,
         request,
-        existing=existing_credential,
+        existing=previous_credential,
     )
     card = build_mcp_driver_card(
         client_key,
         request,
         credential.ref,
         credential_record=credential,
-        existing=existing,
     )
-    card.config = dict(card.config)
-    card.config["managed_by"] = _ENTERPRISE_MCP_MANAGED_BY
+    card.config["managed_by"] = ENTERPRISE_HUB_MCP_OWNER
     card.config["service_revision"] = service["revision"]
-    if credential.secrets:
+    if existing is not None:
+        card.policy = existing.policy
+    elif not await driver_config.save_card_if_absent(card):
+        return False
+
+    credential_changed = (
+        previous_credential is None
+        or previous_credential.secrets != credential.secrets
+    )
+    if credential_changed:
         await driver_config.credential_store.put(credential)
-    else:
-        await driver_config.credential_store.delete(credential.ref)
-    await driver_config.save_card(card)
+    if existing is None or card != existing:
+        await driver_config.save_card(card)
+    elif credential_changed:
+        await driver_config.reload_driver_best_effort(card.name)
     return True
+
+
+def _is_enterprise_mcp_card(card: Any) -> bool:
+    return card.config.get("managed_by") == ENTERPRISE_HUB_MCP_OWNER
+
+
+async def _delete_enterprise_mcp_card(driver_config: Any, card: Any) -> None:
+    from ..drivers.adapters.mcp_card_builder import mcp_credential_ref
+
+    await driver_config.credential_store.delete(mcp_credential_ref(card.name))
+    await driver_config.delete_driver_best_effort(card.name)
+
+
+async def _sync_enterprise_mcp(
+    workspace: Any,
+    connection: HubConnection | None,
+) -> int:
+    from ..app.driver_config_service import DriverConfigService
+
+    items = await client.enterprise_mcp(connection) if connection else []
+    services = [_enterprise_mcp_service(item) for item in items]
+    keys = {
+        _ENTERPRISE_MCP_KEY_PREFIX + service["service_id"]
+        for service in services
+    }
+    if len(keys) != len(services):
+        raise HubError("server_error_invalid_response")
+
+    driver_config = DriverConfigService(workspace)
+    for card in await driver_config.list_cards(protocol="mcp"):
+        if _is_enterprise_mcp_card(card) and card.name not in keys:
+            await _delete_enterprise_mcp_card(driver_config, card)
+    if connection is None:
+        return 0
+    count = 0
+    for service in services:
+        if await _save_enterprise_mcp_card(driver_config, connection, service):
+            count += 1
+    return count
 
 
 async def sync_enterprise_mcp(
     workspace: Any,
     connection: HubConnection | None = None,
 ) -> int:
-    """Sync member-authorized enterprise MCP services to local Drivers."""
-    from ..app.driver_config_service import DriverConfigService
-
-    connection = connection or load_connection()
-    if connection is None:
-        return 0
-    services = [
-        service
-        for service in (
-            _enterprise_mcp_service(item)
-            for item in await client.enterprise_mcp(connection)
-        )
-        if service is not None
-    ]
-    valid_ids = {service["service_id"] for service in services}
-    driver_config = DriverConfigService(workspace)
-    for card in await driver_config.list_cards(protocol="mcp"):
-        if (
-            card.config.get("managed_by") == _ENTERPRISE_MCP_MANAGED_BY
-            and card.name.removeprefix(_ENTERPRISE_MCP_KEY_PREFIX)
-            not in valid_ids
-        ):
-            await _delete_enterprise_mcp_card(workspace, card)
-    for service in services:
-        await _save_enterprise_mcp_card(workspace, connection, service)
-    return len(services)
-
-
-async def _delete_enterprise_mcp_cards(workspace: Any) -> int:
-    from ..app.driver_config_service import DriverConfigService
-    from ..drivers.contracts import iter_credential_refs
-
-    driver_config = DriverConfigService(workspace)
-    cards = await driver_config.list_cards(protocol="mcp")
-    deleted = 0
-    for card in cards:
-        is_managed = card.config.get("managed_by") == _ENTERPRISE_MCP_MANAGED_BY
-        if not is_managed and not card.name.startswith(
-            _ENTERPRISE_MCP_KEY_PREFIX,
-        ):
-            continue
-        store = driver_config.credential_store
-        for ref in iter_credential_refs(card).values():
-            if ref.ref and ref.ref.startswith("mcp/"):
-                await store.delete(ref.ref)
-        await driver_config.delete_driver_best_effort(card.name)
-        deleted += 1
-    return deleted
-
-
-async def _delete_enterprise_mcp_card(workspace: Any, card: Any) -> None:
-    """Delete a Hub-managed card and its local MCP credential."""
-    from ..app.driver_config_service import DriverConfigService
-    from ..drivers.contracts import iter_credential_refs
-
-    driver_config = DriverConfigService(workspace)
-    for ref in iter_credential_refs(card).values():
-        if ref.ref and ref.ref.startswith("mcp/"):
-            await driver_config.credential_store.delete(ref.ref)
-    await driver_config.delete_driver_best_effort(card.name)
+    """Reconcile the current connection, including any signed-out leftovers."""
+    async with _hub_connection_lock:
+        current = load_connection()
+        if connection is not None and connection != current:
+            return 0
+        return await _sync_enterprise_mcp(workspace, current)
 
 
 async def sync_enterprise_mcp_best_effort(
     workspace: Any,
     connection: HubConnection | None = None,
 ) -> int:
-    """Refresh Hub-managed MCP clients without failing the caller."""
     try:
         return await sync_enterprise_mcp(workspace, connection)
     except Exception:
-        logger.warning(
-            "Enterprise MCP sync unavailable",
-            exc_info=True,
-        )
+        logger.warning("Enterprise MCP sync unavailable")
         return 0
+
+
+async def _clear_managed_mcp(registry: Any) -> None:
+    if registry is None:
+        return
+    from ..config.utils import get_agent_dirs
+
+    loaded = {
+        workspace.workspace_dir.resolve(): workspace
+        for workspace in registry.agents.values()
+    }
+    for path in await asyncio.to_thread(get_agent_dirs):
+        loaded.setdefault(path.resolve(), SimpleNamespace(workspace_dir=path))
+    for workspace in loaded.values():
+        await _sync_enterprise_mcp(workspace, None)
 
 
 def safe_status_payload(
@@ -916,13 +907,13 @@ def safe_status_payload(
     }
 
 
-async def _clear_expired_connection() -> None:
-    global catalog_identity
-    result = await disconnect_hub()
-    if result is None:
-        delete_connection()
-        catalog_identity = {}
-        turn_scopes.clear()
+async def _clear_expired_connection(
+    connection: HubConnection,
+    registry: Any,
+) -> None:
+    async with _hub_connection_lock:
+        if load_connection() == connection:
+            await _disconnect_hub(registry, expired=True)
 
 
 async def get_status(request: Any | None = None) -> dict[str, Any]:
@@ -957,24 +948,28 @@ async def get_status(request: Any | None = None) -> dict[str, Any]:
         logger.warning(
             "Enterprise Hub session unauthorized; clearing connection",
         )
-        await _clear_expired_connection()
+        registry = _workspace_registry(request)
+        await _clear_expired_connection(connection, registry)
         return safe_status_payload(
-            None,
+            load_connection(),
             last_account=load_last_account(),
             preferences=load_saved_preferences(),
         )
 
-    payload = safe_status_payload(
-        connection,
-        usage,
-        preferences=prefs,
-    )
     enterprise_mcp_count = 0
     if request is not None:
         enterprise_mcp_count = await _sync_enterprise_mcp_for_request(
             request,
             connection,
         )
+    current = load_connection()
+    if current != connection:
+        return safe_status_payload(
+            current,
+            last_account=load_last_account(),
+            preferences=load_saved_preferences(),
+        )
+    payload = safe_status_payload(connection, usage, preferences=prefs)
     payload["enterpriseMcp"] = {"count": enterprise_mcp_count}
     return payload
 
@@ -987,9 +982,33 @@ async def connect_hub(
     remember_account: bool = True,
     remember_password: bool = False,
     workspace: Any | None = None,
+    registry: Any = None,
+) -> dict[str, Any]:
+    result = await client.connect(base_url, username, password)
+    async with _hub_connection_lock:
+        return await _connect_hub(
+            result,
+            password,
+            remember_account,
+            remember_password,
+            workspace,
+            registry,
+        )
+
+
+async def _connect_hub(
+    result: HubConnectResult,
+    password: str,
+    remember_account: bool,
+    remember_password: bool,
+    workspace: Any,
+    registry: Any,
 ) -> dict[str, Any]:
     global catalog_identity
-    result = await client.connect(base_url, username, password)
+    if load_connection() != result.connection:
+        await _clear_managed_mcp(registry)
+        turn_scopes.clear()
+        session_turn_accounting.clear()
     manager = ProviderManager.get_instance()
     updated = await manager.update_provider_async(
         PROVIDER_ID,
@@ -1013,10 +1032,13 @@ async def connect_hub(
     catalog_identity = _extract_usage_identity(result.catalog)
     enterprise_mcp_count = 0
     if workspace is not None:
-        enterprise_mcp_count = await sync_enterprise_mcp_best_effort(
-            workspace,
-            result.connection,
-        )
+        try:
+            enterprise_mcp_count = await _sync_enterprise_mcp(
+                workspace,
+                result.connection,
+            )
+        except Exception:
+            logger.warning("Enterprise MCP sync unavailable")
     logger.info("Enterprise Hub connected")
     return {
         "baseUrl": result.connection.base_url,
@@ -1027,7 +1049,16 @@ async def connect_hub(
     }
 
 
-async def disconnect_hub() -> dict[str, Any] | None:
+async def disconnect_hub(registry: Any = None) -> dict[str, Any] | None:
+    async with _hub_connection_lock:
+        return await _disconnect_hub(registry)
+
+
+async def _disconnect_hub(
+    registry: Any,
+    *,
+    expired: bool = False,
+) -> dict[str, Any] | None:
     global catalog_identity
     manager = ProviderManager.get_instance()
     updated = await manager.update_provider_async(
@@ -1039,12 +1070,13 @@ async def disconnect_hub() -> dict[str, Any] | None:
             "extra_models": [],
         },
     )
-    if not updated:
+    if not updated and not expired:
         return None
     delete_connection()
     catalog_identity = {}
     turn_scopes.clear()
-    await _delete_enterprise_mcp_cards_for_manager()
+    session_turn_accounting.clear()
+    await _clear_managed_mcp(registry)
     logger.info("Enterprise Hub disconnected")
     return {
         "ok": True,
@@ -1059,18 +1091,18 @@ async def _sync_enterprise_mcp_for_request(
 ) -> int:
     from ..app.agent_context import get_agent_for_request
 
-    workspace = await get_agent_for_request(request)
+    try:
+        workspace = await get_agent_for_request(request)
+    except Exception:
+        logger.warning("Enterprise MCP workspace unavailable")
+        return 0
     return await sync_enterprise_mcp_best_effort(workspace, connection)
 
 
-async def _delete_enterprise_mcp_cards_for_manager() -> int:
-    from ..app.workspace_registry import WorkspaceRegistry
-
-    registry = WorkspaceRegistry()
-    deleted = 0
-    for workspace in registry.agents.values():
-        deleted += await _delete_enterprise_mcp_cards(workspace)
-    return deleted
+def _workspace_registry(request: Any) -> Any:
+    if request is None:
+        return None
+    return getattr(request.app.state, "multi_agent_manager", None)
 
 
 def _prune_turn_scopes(keep_submission: str) -> None:

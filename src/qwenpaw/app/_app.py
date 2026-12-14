@@ -649,7 +649,7 @@ async def lifespan(  # pylint: disable=too-many-statements,too-many-branches
             from ..services.enterprise_hub import sync_catalog_on_startup
 
             asyncio.create_task(
-                sync_catalog_on_startup(),
+                sync_catalog_on_startup(workspace_registry),
                 name="qwenpaw-enterprise-hub-catalog-sync",
             )
 

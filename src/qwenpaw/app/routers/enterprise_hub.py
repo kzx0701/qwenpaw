@@ -21,6 +21,7 @@ from ...services.enterprise_hub import (
 )
 
 from ..agent_context import get_agent_for_request
+
 logger = logging.getLogger("qwenpaw.app.routers.enterprise_hub")
 
 router = APIRouter(
@@ -114,6 +115,7 @@ async def enterprise_hub_connect(body: ConnectBody, request: Request):
             remember_account=body.remember_account,
             remember_password=body.remember_password,
             workspace=await get_agent_for_request(request),
+            registry=getattr(request.app.state, "multi_agent_manager", None),
         )
     except HubError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -126,8 +128,9 @@ async def enterprise_hub_connect(body: ConnectBody, request: Request):
 
 
 @router.post("/disconnect")
-async def enterprise_hub_disconnect():
-    result = await disconnect_hub()
+async def enterprise_hub_disconnect(request: Request):
+    registry = getattr(request.app.state, "multi_agent_manager", None)
+    result = await disconnect_hub(registry)
     if result is None:
         raise HTTPException(
             status_code=503,

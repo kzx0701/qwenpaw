@@ -24,6 +24,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from ..driver_config_service import DriverConfigService
+from ..mcp.config_service import ensure_mcp_connection_editable
 from ...drivers.adapters.mcp_console import (
     attach_mcp_oauth_credential,
     detach_mcp_oauth_credential,
@@ -453,6 +454,7 @@ async def oauth_start(
     agent = await get_agent_for_request(request)
     agent_id = agent.agent_id
     card = await _load_mcp_card_for_oauth(agent, client_key)
+    ensure_mcp_connection_editable(card)
     endpoint_url = str(card.endpoint.get("url") or body.url or "")
     if not endpoint_url:
         raise HTTPException(
@@ -659,8 +661,12 @@ async def _load_mcp_card_for_oauth(workspace, client_key: str):
 
 async def _load_mcp_card_for_oauth_value_error(workspace, client_key: str):
     try:
-        return await _load_mcp_card_for_oauth(workspace, client_key)
+        card = await _load_mcp_card_for_oauth(workspace, client_key)
+        ensure_mcp_connection_editable(card)
+        return card
     except HTTPException as exc:
+        if exc.status_code == 409:
+            raise ValueError(exc.detail) from exc
         raise ValueError(
             f"MCP client '{client_key}' not found. "
             "Please create the client first, then re-authorize.",
@@ -792,6 +798,7 @@ async def oauth_revoke(
 
     agent = await get_agent_for_request(request)
     card = await _load_mcp_card_for_oauth(agent, client_key)
+    ensure_mcp_connection_editable(card)
     config_service = DriverConfigService(agent)
     store = config_service.credential_store
     await store.delete(mcp_oauth_credential_ref(client_key))

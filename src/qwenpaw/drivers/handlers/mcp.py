@@ -20,6 +20,7 @@ from ..capabilities import (
     parse_capability_id,
 )
 from ..constants import (
+    ENTERPRISE_HUB_MCP_OWNER,
     CAPABILITY_KIND_TOOL,
     DRIVER_OPERATION_INVOKE,
     PRINCIPAL_SOURCE_CHANNEL,
@@ -103,7 +104,9 @@ class MCPDriverHandler(DriverHandler):
                 if http_timeout is not None
                 else {}
             )
-            connect_kwargs = extra
+            connect_kwargs = dict(extra)
+            if self._card.config.get("managed_by") == ENTERPRISE_HUB_MCP_OWNER:
+                extra["follow_redirects"] = False
             self._client = client_cls(
                 name=self._card.name,
                 transport=transport,

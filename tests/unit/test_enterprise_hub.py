@@ -5,8 +5,9 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 import httpx
 import pytest
@@ -357,6 +358,209 @@ async def test_sync_enterprise_mcp_creates_and_prunes_managed_cards(
     assert cards == []
 
 
+async def test_startup_and_disconnect_use_real_workspaces(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from qwenpaw.app.driver_config_service import DriverConfigService
+    from qwenpaw.app.mcp.config_service import MCPConfigService
+    from qwenpaw.app.mcp.schemas import (
+        MCPClientCreateRequest,
+        MCPClientUpdateRequest,
+    )
+    from qwenpaw.config import utils
+    from qwenpaw.drivers.adapters.mcp_card_builder import mcp_credential_ref
+
+    default = FakeWorkspace(tmp_path / "default")
+    stopped = FakeWorkspace(tmp_path / "stopped")
+    registry = SimpleNamespace(agents={"default": default})
+    monkeypatch.setattr(
+        utils, "get_agent_dirs", lambda: [stopped.workspace_dir]
+    )
+    connection = enterprise_hub.HubConnection(
+        "https://hub.example.com/team",
+        "member",
+        "session-secret",
+    )
+    items = [
+        {
+            "service_id": "orders",
+            "name": "Orders",
+            "proxy_url": "/api/hub/enterprise-mcp/orders",
+            "allowed_tools": ["query_order"],
+            "revision": 1,
+        }
+    ]
+
+    def catalog(_request):
+        return httpx.Response(200, json={"items": items})
+
+    async def refresh():
+        pass
+
+    async def update_provider(*_args):
+        return True
+
+    def disconnect():
+        nonlocal connection
+        connection = None
+
+    monkeypatch.setattr(enterprise_hub, "load_connection", lambda: connection)
+    monkeypatch.setattr(enterprise_hub, "refresh_catalog", refresh)
+    monkeypatch.setattr(enterprise_hub, "delete_connection", disconnect)
+    monkeypatch.setattr(
+        enterprise_hub, "saved_preferences_payload", lambda: {}
+    )
+    monkeypatch.setattr(
+        ProviderManager,
+        "get_instance",
+        lambda: SimpleNamespace(
+            update_provider_async=update_provider,
+        ),
+    )
+    monkeypatch.setattr(
+        enterprise_hub,
+        "client",
+        enterprise_hub.HubClient(
+            transport=httpx.MockTransport(catalog),
+        ),
+    )
+
+    await MCPConfigService(default).create_client(
+        "enterprise-hub-personal",
+        MCPClientCreateRequest(name="Personal"),
+    )
+    await enterprise_hub.sync_catalog_on_startup(registry)
+    await enterprise_hub.sync_enterprise_mcp(stopped)
+    service_key = "enterprise-hub-orders"
+    config = DriverConfigService(default)
+    managed = await config.load_card(service_key, protocol="mcp")
+    assert managed.endpoint["url"] == (
+        "https://hub.example.com/team/api/hub/enterprise-mcp/orders"
+    )
+
+    mcp_config = MCPConfigService(default)
+    assert (await mcp_config.build_info_from_card(managed)).headers == {}
+    with pytest.raises(HTTPException) as blocked:
+        await mcp_config.update_client(
+            service_key,
+            MCPClientUpdateRequest(url="https://other.example/mcp"),
+        )
+    assert blocked.value.status_code == 409
+
+    # An invalid directory reply must not replace good local configuration.
+    items[0]["proxy_url"] = "/wrong-proxy"
+    with pytest.raises(enterprise_hub.HubError):
+        await enterprise_hub.sync_enterprise_mcp(default)
+    assert await config.load_card(service_key, protocol="mcp") == managed
+
+    app = FastAPI()
+    app.state.multi_agent_manager = registry
+    app.include_router(enterprise_hub_router)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://desktop",
+    ) as http:
+        response = await http.post("/newdee-enterprise-hub/disconnect")
+    assert response.json()["ok"] is True
+    assert [card.name for card in await config.list_cards(protocol="mcp")] == [
+        "enterprise-hub-personal",
+    ]
+    assert await DriverConfigService(stopped).list_cards(protocol="mcp") == []
+    assert (
+        await config.load_optional_credential(mcp_credential_ref(service_key))
+        is None
+    )
+
+
+async def test_switch_account_clears_previous_grants_even_if_sync_fails(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from qwenpaw.app.driver_config_service import DriverConfigService
+    from qwenpaw.config import utils
+
+    first = enterprise_hub.HubConnection(
+        "https://hub.example", "first", "first-token"
+    )
+    second = enterprise_hub.HubConnection(
+        "https://hub.example", "second", "second-token"
+    )
+    connection = first
+    workspace = FakeWorkspace(tmp_path)
+    registry = SimpleNamespace(agents={"default": workspace})
+
+    def directory(req):
+        if req.headers["Authorization"] == "Bearer second-token":
+            return httpx.Response(503)
+        return httpx.Response(
+            200,
+            json={
+                "items": [
+                    {
+                        "service_id": "orders",
+                        "name": "Orders",
+                        "allowed_tools": [],
+                        "revision": 1,
+                        "proxy_url": "/api/hub/enterprise-mcp/orders",
+                    }
+                ]
+            },
+        )
+
+    async def connect(*_args):
+        return enterprise_hub.HubConnectResult(
+            second,
+            second.base_url,
+            "model-token",
+            {"models": [{"id": "test-model"}]},
+            None,
+        )
+
+    async def update_provider(*_args):
+        return True
+
+    def save_connection(value):
+        nonlocal connection
+        connection = value
+
+    client = enterprise_hub.HubClient(transport=httpx.MockTransport(directory))
+    monkeypatch.setattr(client, "connect", connect)
+    monkeypatch.setattr(enterprise_hub, "client", client)
+    monkeypatch.setattr(enterprise_hub, "load_connection", lambda: connection)
+    monkeypatch.setattr(enterprise_hub, "save_connection", save_connection)
+    monkeypatch.setattr(
+        enterprise_hub, "save_saved_preferences", lambda *a, **k: None
+    )
+    monkeypatch.setattr(
+        enterprise_hub, "saved_preferences_payload", lambda *_: {}
+    )
+    monkeypatch.setattr(utils, "get_agent_dirs", lambda: [])
+    monkeypatch.setattr(
+        ProviderManager,
+        "get_instance",
+        lambda: SimpleNamespace(
+            update_provider_async=update_provider,
+        ),
+    )
+
+    assert await enterprise_hub.sync_enterprise_mcp(workspace) == 1
+    status = await enterprise_hub.connect_hub(
+        second.base_url,
+        second.username,
+        "password",
+        workspace=workspace,
+        registry=registry,
+    )
+
+    assert status["username"] == "second"
+    assert (
+        await DriverConfigService(workspace).list_cards(protocol="mcp") == []
+    )
+    # A delayed status refresh for the first account cannot recreate cards.
+    assert await enterprise_hub.sync_enterprise_mcp(workspace, first) == 0
+
+
 async def test_turn_accounting_recorded_only_when_enterprise_provider_called(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -670,18 +874,23 @@ async def test_get_status_clears_connection_on_unauthorized(
     async def fake_refresh_catalog() -> None:
         return None
 
-    async def fake_disconnect_hub() -> dict[str, Any]:
+    async def fake_disconnect_hub(registry, *, expired: bool):
         nonlocal disconnected
+        assert expired
         disconnected = True
         return {"ok": True}
 
     monkeypatch.setattr(
         enterprise_hub,
         "load_connection",
-        lambda: enterprise_hub.HubConnection(
-            "https://hub.example.com",
-            "alice",
-            "expired-token",
+        lambda: (
+            None
+            if disconnected
+            else enterprise_hub.HubConnection(
+                "https://hub.example.com",
+                "alice",
+                "expired-token",
+            )
         ),
     )
     monkeypatch.setattr(
@@ -699,8 +908,10 @@ async def test_get_status_clears_connection_on_unauthorized(
             profiles=(),
         ),
     )
-    monkeypatch.setattr(enterprise_hub, "refresh_catalog", fake_refresh_catalog)
-    monkeypatch.setattr(enterprise_hub, "disconnect_hub", fake_disconnect_hub)
+    monkeypatch.setattr(
+        enterprise_hub, "refresh_catalog", fake_refresh_catalog
+    )
+    monkeypatch.setattr(enterprise_hub, "_disconnect_hub", fake_disconnect_hub)
     monkeypatch.setattr(
         enterprise_hub,
         "client",
