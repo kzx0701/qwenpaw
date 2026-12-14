@@ -61,6 +61,7 @@ import type { AuthStatusResponse } from "./api/modules/auth";
 import {
   ENTERPRISE_HUB_STATUS_EVENT,
   enterpriseHubApi,
+  isDesktopAccessAuthorized,
   type HubStatus,
 } from "./api/modules/enterpriseHub";
 import { hubApi, type HubHealth } from "./api/modules/hub";
@@ -233,7 +234,9 @@ export function EnterpriseHubGuard({
       .getStatus()
       .then((nextStatus) => {
         if (!cancelled) {
-          setStatus(nextStatus.connected ? "ok" : "connect-required");
+          setStatus(
+            isDesktopAccessAuthorized(nextStatus) ? "ok" : "connect-required",
+          );
         }
       })
       .catch((error: unknown) => {
@@ -255,7 +258,9 @@ export function EnterpriseHubGuard({
     const handleStatusChange = (event: Event) => {
       const detail = (event as CustomEvent<HubStatus | undefined>).detail;
       if (detail) {
-        setStatus(detail.connected ? "ok" : "connect-required");
+        setStatus(
+          isDesktopAccessAuthorized(detail) ? "ok" : "connect-required",
+        );
         return;
       }
       setRetryKey((current) => current + 1);

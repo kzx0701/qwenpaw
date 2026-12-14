@@ -64,6 +64,8 @@ interface SidebarSettingsPanelProps {
   authEnabled?: boolean;
   onOpenAccount?: () => void;
   onLogout?: () => void;
+  personalMode?: boolean;
+  onExitPersonalMode?: () => void;
 }
 
 interface FlyoutItemProps {
@@ -185,6 +187,8 @@ export default function SidebarSettingsPanel({
   authEnabled = false,
   onOpenAccount,
   onLogout,
+  personalMode = false,
+  onExitPersonalMode,
 }: SidebarSettingsPanelProps) {
   const { t, i18n } = useTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -425,24 +429,36 @@ export default function SidebarSettingsPanel({
         <span>{t("sidebar.quickMenu.settings", "Settings")}</span>
       </button>
 
-      {authEnabled && (
+      {(authEnabled || personalMode) && (
         <>
           <div className={styles.divider} />
-          <button
-            type="button"
-            className={styles.menuItem}
-            onClick={() => onOpenAccount && finishAction(onOpenAccount)}
-          >
-            <UserRound size={16} />
-            <span>{t("account.title", "Account")}</span>
-          </button>
+          {authEnabled && (
+            <button
+              type="button"
+              className={styles.menuItem}
+              onClick={() => onOpenAccount && finishAction(onOpenAccount)}
+            >
+              <UserRound size={16} />
+              <span>{t("account.title", "Account")}</span>
+            </button>
+          )}
           <button
             type="button"
             className={`${styles.menuItem} ${styles.dangerItem}`}
-            onClick={() => onLogout && finishAction(onLogout)}
+            onClick={() => {
+              if (authEnabled && onLogout) {
+                finishAction(onLogout);
+              } else if (onExitPersonalMode) {
+                finishAction(onExitPersonalMode);
+              }
+            }}
           >
             <LogOut size={16} />
-            <span>{t("login.logout", "Logout")}</span>
+            <span>
+              {authEnabled
+                ? t("login.logout", "Logout")
+                : t("sidebar.switchLoginMode", "切换登录模式")}
+            </span>
           </button>
         </>
       )}

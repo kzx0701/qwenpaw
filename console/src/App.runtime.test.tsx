@@ -18,8 +18,9 @@ vi.mock("./api/modules/hub", async (importOriginal) => {
 });
 
 vi.mock("./api/modules/enterpriseHub", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("./api/modules/enterpriseHub")>();
+  const actual = await importOriginal<
+    typeof import("./api/modules/enterpriseHub")
+  >();
   return { ...actual, enterpriseHubApi: enterpriseHubApiMock };
 });
 
@@ -225,6 +226,51 @@ describe("EnterpriseHubGuard", () => {
     act(() => {
       emitEnterpriseHubStatusChanged({
         connected: false,
+        baseUrl: null,
+        username: null,
+        usage: null,
+      });
+    });
+
+    expect(screen.getByText("enterprise connect page")).toBeInTheDocument();
+    expect(screen.queryByText("main console")).not.toBeInTheDocument();
+  });
+
+  it("allows access in personal mode and redirects when personal mode exits", async () => {
+    enterpriseHubApiMock.getStatus.mockResolvedValue({
+      connected: false,
+      personalMode: true,
+      baseUrl: null,
+      username: null,
+      usage: null,
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/chat"]}>
+        <Routes>
+          <Route
+            path="/enterprise-hub/connect"
+            element={<div>enterprise connect page</div>}
+          />
+          <Route
+            path="/*"
+            element={
+              <EnterpriseHubGuard enabled>
+                <div>main console</div>
+              </EnterpriseHubGuard>
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await act(async () => {});
+
+    expect(screen.getByText("main console")).toBeInTheDocument();
+
+    act(() => {
+      emitEnterpriseHubStatusChanged({
+        connected: false,
+        personalMode: false,
         baseUrl: null,
         username: null,
         usage: null,

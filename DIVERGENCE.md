@@ -194,3 +194,18 @@
 | console/src/pages/EnterpriseHub/index.module.less | 为右上角「配额分布」卡片新增底部分隔栏 `.gaugeMeta` 样式以展示个人额度与重置日期 | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
 | console/src/layouts/Sidebar.tsx | 隐藏左侧边栏底部「近 7 天用量」入口（保留独立 `SidebarUsage` 与设置页用量路由） | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
 | console/src/pages/EnterpriseHub/TurnCredits.test.tsx | 新增企业积分持久化回显、非企业模型隐藏、长轮次防闪回及超时手动刷新单测 | `[NEWDEE]` | 寇子轩 | 2026-12-11 |
+| src/qwenpaw/services/enterprise_hub.py | 新增个人模式本地状态持久化（`personal_mode.json`）、固定测试邀请码校验及与企业登录互斥的身份切换逻辑 | `[NEWDEE]` | 寇子轩 | 2026-12-14 |
+| src/qwenpaw/app/routers/enterprise_hub.py | 新增 `/personal-connect` 与 `/personal-disconnect` 接口支持个人邀请码登录与退出 | `[NEWDEE]` | 寇子轩 | 2026-12-14 |
+| tests/unit/test_enterprise_hub.py | 同步更新 `/status` 断言并补充个人模式启用、校验与模式切换单测 | `[NEWDEE]` | 寇子轩 | 2026-12-14 |
+| console/src/api/modules/enterpriseHub.ts | 扩展 `personalMode` 状态字段、`isDesktopAccessAuthorized` 及个人模式登录/退出 API | `[NEWDEE]` | 寇子轩 | 2026-12-14 |
+| console/src/App.tsx | `EnterpriseHubGuard` 支持企业登录或个人模式双态准入放行 | `[NEWDEE]` | 寇子轩 | 2026-12-14 |
+| console/src/App.runtime.test.tsx | 补充 `EnterpriseHubGuard` 在个人模式准入与退出退回的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-14 |
+| console/src/layouts/Sidebar.tsx | 个人模式下隐藏企业 Hub 菜单、左下角显示个人模式状态并点击打开快捷菜单 | `[NEWDEE]` | 寇子轩 | 2026-12-14 |
+| console/src/layouts/SidebarSettingsPanel.tsx | 个人模式下提供「切换登录模式」入口以退出个人模式并返回登录页 | `[NEWDEE]` | 寇子轩 | 2026-12-14 |
+| console/src/layouts/Sidebar.render.test.tsx | 补充个人模式身份展示、隐藏 Hub 导航与切换登录模式单测 | `[NEWDEE]` | 寇子轩 | 2026-12-14 |
+| console/src/pages/Settings/Models/index.tsx | 个人模式/未连接企业 Hub 时隐藏 `newdee-enterprise-hub` 模型提供商卡片 | `[NEWDEE]` | 寇子轩 | 2026-12-14 |
+| console/src/locales/zh.json | 新增个人模式侧边栏及切换登录模式中文文案 | `[NEWDEE]` | 寇子轩 | 2026-12-14 |
+| console/src/locales/en.json | 新增个人模式侧边栏及切换登录模式英文文案 | `[NEWDEE]` | 寇子轩 | 2026-12-14 |
+| console/src/pages/EnterpriseHub/index.tsx | 重构独立登录页为居中卡片与「企业用户 / 个人用户」双 Tab（默认企业用户），接入个人邀请码登录并锁定双 Tab 高度 | `[NEWDEE]` | 寇子轩 | 2026-12-14 |
+| console/src/pages/EnterpriseHub/index.module.less | 新增居中磨砂卡片、无框 Logo、新小蝶机器人背景图、滑动 Tab 指示器与固定高度表单样式 | `[NEWDEE]` | 寇子轩 | 2026-12-14 |
+| console/src/pages/EnterpriseHub/index.test.tsx | 新增独立双 Tab 登录页默认选中、切换与邀请码校验单测 | `[NEWDEE]` | 寇子轩 | 2026-12-14 |

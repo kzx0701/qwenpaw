@@ -12,7 +12,9 @@ from pydantic import BaseModel
 from ...services.enterprise_hub import (
     HubError,
     connect_hub,
+    connect_personal,
     disconnect_hub,
+    disconnect_personal,
     get_status,
     is_valid_submission_id,
     is_valid_usage_ref,
@@ -34,6 +36,10 @@ class ConnectBody(BaseModel):
     password: str
     remember_account: bool = True
     remember_password: bool = False
+
+
+class PersonalConnectBody(BaseModel):
+    invite_code: str
 
 
 @router.get("/status")
@@ -132,3 +138,22 @@ async def enterprise_hub_disconnect():
             detail="provider_unavailable",
         )
     return result
+
+
+@router.post("/personal-connect")
+async def personal_mode_connect(body: PersonalConnectBody):
+    try:
+        return await connect_personal(body.invite_code)
+    except HubError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Personal mode activation failed")
+        raise HTTPException(
+            status_code=500,
+            detail="local_configuration_failed",
+        ) from exc
+
+
+@router.post("/personal-disconnect")
+async def personal_mode_disconnect():
+    return await disconnect_personal()

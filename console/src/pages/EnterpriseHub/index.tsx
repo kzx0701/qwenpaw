@@ -2,6 +2,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -23,23 +24,29 @@ import {
   theme,
   type InputRef,
 } from "antd";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import {
   Activity,
   AlertCircle,
+  Building2,
   Check,
   Clock,
   Coins,
   Copy,
+  Cpu,
   Gauge,
   Globe,
   HelpCircle,
   KeyRound,
+  Laptop,
   Loader2,
   LogIn,
   LogOut,
   RefreshCw,
   ShieldCheck,
+  Ticket,
   User,
+  UserRound,
   type LucideIcon,
 } from "lucide-react";
 
@@ -70,6 +77,12 @@ interface ConnectValues {
   username: string;
   password: string;
 }
+
+interface PersonalValues {
+  inviteCode: string;
+}
+
+type LoginModeTab = "enterprise" | "personal";
 
 interface RememberedAccount {
   baseUrl: string;
@@ -123,6 +136,21 @@ const zhCopy = {
   loginWelcome: "欢迎登录",
   loginSubtitle: "使用企业账号进入工作空间",
   heroTag: "NEWDEE DESKTOP",
+  tabEnterprise: "企业用户",
+  tabPersonal: "个人用户",
+  personalLead: "使用个人邀请码进入工作空间",
+  inviteCodeLabel: "邀请码",
+  inviteCodePlaceholder: "请输入邀请码",
+  inviteCodeRequired: "请输入邀请码",
+  personalHint: "个人模式无需连接企业 Hub，可使用本地或自定义模型",
+  personalFeature1Title: "无需连接企业 Hub",
+  personalFeature1Desc: "即刻进入个人工作空间，不受企业网关限制",
+  personalFeature2Title: "灵活配置模型",
+  personalFeature2Desc: "支持本地模型与自定义第三方 API Key",
+  personalFeature3Title: "本地隐私留存",
+  personalFeature3Desc: "对话记录与配置仅保存在当前设备",
+  personalSubmit: "进入工作空间",
+  invalidInviteCode: "邀请码无效，请检查后重试",
   disconnected: "尚未登录",
   connectingBadge: "正在登录…",
   connected: "已登录",
@@ -195,6 +223,23 @@ const enCopy: typeof zhCopy = {
   loginWelcome: "Welcome back",
   loginSubtitle: "Access your enterprise workspace",
   heroTag: "NEWDEE DESKTOP",
+  tabEnterprise: "Enterprise",
+  tabPersonal: "Personal",
+  personalLead: "Sign in with a personal invitation code",
+  inviteCodeLabel: "Invitation Code",
+  inviteCodePlaceholder: "Enter invitation code",
+  inviteCodeRequired: "Please enter an invitation code",
+  personalHint:
+    "Personal mode does not connect to Enterprise Hub and uses local or custom models",
+  personalFeature1Title: "No Enterprise Hub required",
+  personalFeature1Desc: "Enter your personal workspace without Hub connection",
+  personalFeature2Title: "Flexible model setup",
+  personalFeature2Desc:
+    "Works with local models and custom third-party API keys",
+  personalFeature3Title: "Stored locally",
+  personalFeature3Desc: "Conversations and settings stay on this device",
+  personalSubmit: "Enter workspace",
+  invalidInviteCode: "Invalid invitation code",
   disconnected: "Signed out",
   connectingBadge: "Signing in…",
   connected: "Signed in",
@@ -274,6 +319,7 @@ function describeError(error: unknown, text: typeof zhCopy): string {
   if (code.includes("invalid_url")) return text.invalidUrl;
   if (code.includes("unreachable")) return text.unreachable;
   if (code.includes("invalid_credentials")) return text.invalidCredentials;
+  if (code.includes("invalid_invite_code")) return text.invalidInviteCode;
   if (code.includes("hub_byoc_disabled")) return text.byocDisabled;
   const match = code.match(/server_error_([^\s"']+)/);
   if (match) return `${text.serverError} (${match[1]})`;
@@ -487,16 +533,16 @@ function CreditLedger({
   const tone: "brand" | "warn" | "danger" = exhausted
     ? "danger"
     : low
-      ? "warn"
-      : "brand";
+    ? "warn"
+    : "brand";
 
   const statusLabel = exhausted
     ? text.statusExhausted
     : low
-      ? text.statusLow
-      : balance.remaining === null
-        ? text.unlimited
-        : text.statusHealthy;
+    ? text.statusLow
+    : balance.remaining === null
+    ? text.unlimited
+    : text.statusHealthy;
 
   const heroClass = [
     styles.heroCard,
@@ -511,8 +557,8 @@ function CreditLedger({
     tone === "danger"
       ? styles.statusChipDanger
       : tone === "warn"
-        ? styles.statusChipWarn
-        : styles.statusChipBrand,
+      ? styles.statusChipWarn
+      : styles.statusChipBrand,
   ].join(" ");
 
   return (
@@ -647,7 +693,9 @@ function CreditLedger({
                 {text.limit}
               </span>
               <strong className={styles.gaugeMetaVal}>
-                {balance.limit === null ? text.unlimited : format(balance.limit)}
+                {balance.limit === null
+                  ? text.unlimited
+                  : format(balance.limit)}
               </strong>
             </div>
             <div className={styles.gaugeMetaItem}>
@@ -656,9 +704,13 @@ function CreditLedger({
                 {text.reset}
               </span>
               <strong className={styles.gaugeMetaVal}>
-                <span>{formatDate(usage.reset_at, locale, usage.timezone)}</span>
+                <span>
+                  {formatDate(usage.reset_at, locale, usage.timezone)}
+                </span>
                 {usage.timezone ? (
-                  <small className={styles.gaugeMetaSub}>{usage.timezone}</small>
+                  <small className={styles.gaugeMetaSub}>
+                    {usage.timezone}
+                  </small>
                 ) : null}
               </strong>
             </div>
@@ -700,8 +752,8 @@ function LegacyUsage({
   const tone: "brand" | "warn" | "danger" = exhausted
     ? "danger"
     : remainingPct !== null && remainingPct <= 15
-      ? "warn"
-      : "brand";
+    ? "warn"
+    : "brand";
 
   const heroClass = [
     styles.heroCard,
@@ -872,6 +924,10 @@ export default function EnterpriseHubPage({
   }, [navigate, redirectTarget]);
 
   const [form] = Form.useForm<ConnectValues>();
+  const [personalForm] = Form.useForm<PersonalValues>();
+  const [loginTab, setLoginTab] = useState<LoginModeTab>("enterprise");
+  const [tabMinHeight, setTabMinHeight] = useState<number>(340);
+  const enterprisePanelRef = useRef<HTMLDivElement | null>(null);
   const [status, setStatus] = useState<HubStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
@@ -895,7 +951,10 @@ export default function EnterpriseHubPage({
   const [rememberPassword, setRememberPassword] = useState(false);
 
   const applySavedPreferences = useCallback(
-    (prefs: HubSavedPreferences & { lastBaseUrl?: string | null }, fill: boolean) => {
+    (
+      prefs: HubSavedPreferences & { lastBaseUrl?: string | null },
+      fill: boolean,
+    ) => {
       const profiles = prefs.savedProfiles ?? [];
       const remAccount = prefs.rememberAccount ?? true;
       const remPassword = remAccount && (prefs.rememberPassword ?? false);
@@ -904,16 +963,25 @@ export default function EnterpriseHubPage({
       setRememberPassword(remPassword);
       if (!fill) return;
       const url = prefs.lastBaseUrl || profiles[0]?.baseUrl;
-      const profile = profiles.find((item) => item.baseUrl === url) ?? profiles[0];
+      const profile =
+        profiles.find((item) => item.baseUrl === url) ?? profiles[0];
       if (url && !form.isFieldTouched?.("baseUrl")) {
         form.setFieldValue("baseUrl", url);
         setWatchedUrl(url);
       }
       if (!profile) return;
-      if (remAccount && profile.username && !form.isFieldTouched?.("username")) {
+      if (
+        remAccount &&
+        profile.username &&
+        !form.isFieldTouched?.("username")
+      ) {
         form.setFieldValue("username", profile.username);
       }
-      if (remPassword && profile.password && !form.isFieldTouched?.("password")) {
+      if (
+        remPassword &&
+        profile.password &&
+        !form.isFieldTouched?.("password")
+      ) {
         form.setFieldValue("password", profile.password);
       }
     },
@@ -975,6 +1043,23 @@ export default function EnterpriseHubPage({
     };
   }, [hubMode, refresh, status?.connected]);
 
+  useLayoutEffect(() => {
+    if (!standalone || loginTab !== "enterprise") return undefined;
+    const el = enterprisePanelRef.current;
+    if (!el) return undefined;
+    const syncHeight = () => {
+      const next = Math.ceil(el.getBoundingClientRect().height);
+      if (next > 0) {
+        setTabMinHeight((prev) => (next > prev ? next : prev));
+      }
+    };
+    syncHeight();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(syncHeight);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [loading, loginTab, standalone]);
+
   useEffect(() => {
     if (!loading && !status?.connected && focusPasswordOnMount.current) {
       focusPasswordOnMount.current = false;
@@ -983,9 +1068,23 @@ export default function EnterpriseHubPage({
   }, [loading, status?.connected]);
 
   useEffect(() => {
-    if (!standalone || hubMode || loading || !status?.connected) return;
+    if (
+      !standalone ||
+      hubMode ||
+      loading ||
+      (!status?.connected && !status?.personalMode)
+    ) {
+      return;
+    }
     finishStandaloneNavigation();
-  }, [finishStandaloneNavigation, hubMode, loading, standalone, status?.connected]);
+  }, [
+    finishStandaloneNavigation,
+    hubMode,
+    loading,
+    standalone,
+    status?.connected,
+    status?.personalMode,
+  ]);
 
   const urlValid = useMemo(() => looksLikeUrl(watchedUrl), [watchedUrl]);
 
@@ -993,7 +1092,11 @@ export default function EnterpriseHubPage({
     return <Navigate to="/chat" replace />;
   }
 
-  if (standalone && !loading && status?.connected) {
+  if (!standalone && !loading && status?.personalMode) {
+    return <Navigate to="/chat" replace />;
+  }
+
+  if (standalone && !loading && (status?.connected || status?.personalMode)) {
     return null;
   }
 
@@ -1021,6 +1124,7 @@ export default function EnterpriseHubPage({
       applySavedPreferences(result, false);
       const nextStatus: HubStatus = {
         connected: true,
+        personalMode: false,
         baseUrl: result.baseUrl,
         username: result.username,
         usage: result.usage,
@@ -1041,6 +1145,37 @@ export default function EnterpriseHubPage({
     } finally {
       if (current === sequence.current) setConnecting(false);
     }
+  };
+
+  const connectPersonal = async (values: PersonalValues) => {
+    if (connecting) return;
+    const current = ++sequence.current;
+    setConnecting(true);
+    setConnectError("");
+    setStale(false);
+    try {
+      const nextStatus = await enterpriseHubApi.connectPersonal(
+        values.inviteCode.trim(),
+      );
+      if (current !== sequence.current) return;
+      setStatus(nextStatus);
+      emitEnterpriseHubStatusChanged(nextStatus);
+      personalForm.resetFields();
+      message.success(text.connectedToast);
+    } catch (error) {
+      if (current === sequence.current) {
+        setConnectError(describeError(error, text));
+        setShakeKey((k) => k + 1);
+      }
+    } finally {
+      if (current === sequence.current) setConnecting(false);
+    }
+  };
+
+  const switchLoginTab = (nextTab: LoginModeTab) => {
+    if (connecting || nextTab === loginTab) return;
+    setLoginTab(nextTab);
+    setConnectError("");
   };
 
   const disconnect = async () => {
@@ -1077,7 +1212,7 @@ export default function EnterpriseHubPage({
         baseUrl: nextRemembered.baseUrl,
         username: nextRemembered.username,
         password: disconnectResult.rememberPassword
-          ? (reconnectProfile?.password ?? "")
+          ? reconnectProfile?.password ?? ""
           : "",
       });
       setStale(false);
@@ -1105,12 +1240,13 @@ export default function EnterpriseHubPage({
   const stageState: "idle" | "connecting" | "error" = connecting
     ? "connecting"
     : connectError
-      ? "error"
-      : "idle";
+    ? "error"
+    : "idle";
 
   const pageStyle = {
     "--neh-bg": token.colorBgContainer || "#ffffff",
-    "--neh-bg-canvas": token.colorBgLayout || token.colorBgContainer || "#f5f7fb",
+    "--neh-bg-canvas":
+      token.colorBgLayout || token.colorBgContainer || "#f5f7fb",
     "--neh-bg-elevated":
       token.colorBgElevated || token.colorBgContainer || "#ffffff",
     "--neh-bg-soft": token.colorFillTertiary || "rgba(15, 23, 42, 0.03)",
@@ -1238,261 +1374,504 @@ export default function EnterpriseHubPage({
           )}
         </div>
       ) : standalone ? (
-        <div key="standalone-login" className={styles.loginSplit}>
-          <aside className={styles.loginShowcase} aria-hidden="true">
-            <div className={styles.showcaseOrbs}>
+        <MotionConfig reducedMotion="user">
+          <div key="standalone-login" className={styles.standaloneStage}>
+            <div className={styles.showcaseOrbs} aria-hidden="true">
               <span className={`${styles.orb} ${styles.orbPrimary}`} />
               <span className={`${styles.orb} ${styles.orbSecondary}`} />
+              <span className={`${styles.orb} ${styles.orbAccent}`} />
             </div>
-            <div className={styles.showcaseGrid} />
-
-            <div className={styles.showcaseMinimal}>
-              <div
-                className={`${styles.brandStage} ${
-                  stageState === "connecting" ? styles.brandStageActive : ""
-                }`}
-              >
-                <span className={styles.brandAura} />
-                <img
-                  src={logoUrl}
-                  alt={text.brandName}
-                  className={styles.brandHeroLogo}
-                  draggable={false}
-                />
-              </div>
-
-              <div className={styles.showcaseBrandBlock}>
-                <div className={styles.showcaseTitleRow}>
-                  <h2 className={styles.showcaseTitle}>{text.brandName}</h2>
-                  <span className={styles.showcaseEdition}>
-                    {text.brandEdition}
-                  </span>
-                </div>
-                <span className={styles.showcaseSub}>{text.heroTag}</span>
-              </div>
+            <div className={styles.showcaseGrid} aria-hidden="true" />
+            <div className={styles.stageRings} aria-hidden="true">
+              <span className={styles.stageRingOuter} />
+              <span className={styles.stageRingInner} />
             </div>
-          </aside>
 
-          <section className={styles.loginWorkspace}>
-            <div className={styles.workspaceBackdrop} aria-hidden="true">
-              <span className={styles.workspaceGlow} />
+            <div
+              className={`${styles.stageMascotWrap} ${
+                stageState === "connecting" ? styles.stageMascotActive : ""
+              }`}
+              aria-hidden="true"
+            >
+              <span className={styles.stageMascotAura} />
               <img
                 src={DEFAULT_AVATAR}
                 alt=""
-                className={styles.workspaceMascot}
+                className={styles.stageMascotImg}
                 draggable={false}
               />
             </div>
 
-            <div className={styles.loginFormShell}>
-              <div className={styles.loginMobileBrand}>
-                <div className={styles.loginLogoWrap}>
-                  <img
-                    src={logoUrl}
-                    alt={text.title}
-                    className={styles.loginLogo}
-                    draggable={false}
-                  />
-                </div>
-                <span>{text.title}</span>
+            <section className={`${styles.loginCenterCard} ${styles.fadeUp}`}>
+              <div
+                key={stageState === "error" ? `brand-err-${shakeKey}` : "brand"}
+                className={`${styles.standaloneLogoWrap} ${
+                  stageState === "connecting"
+                    ? styles.standaloneLogoConnecting
+                    : ""
+                } ${stageState === "error" ? styles.loginBrandError : ""}`}
+              >
+                <img
+                  src={logoUrl}
+                  alt={text.title}
+                  className={styles.standaloneLogo}
+                  draggable={false}
+                />
               </div>
 
               <header
                 key={stageState === "error" ? `head-err-${shakeKey}` : "head"}
-                className={`${styles.loginHeader} ${
+                className={`${styles.loginCenterHeader} ${
                   stageState === "error" ? styles.loginHeaderError : ""
                 }`}
               >
-                <h1 className={styles.loginWelcome}>{text.loginWelcome}</h1>
+                <div className={styles.loginCenterTitleRow}>
+                  <h1 className={styles.loginCenterTitle}>{text.brandName}</h1>
+                </div>
                 {stageState === "error" && connectError ? (
                   <div className={styles.loginErrorBanner} role="alert">
                     <AlertCircle size={15} />
                     <span>{connectError}</span>
                   </div>
                 ) : (
-                  <p className={styles.loginLead}>{text.loginSubtitle}</p>
+                  <div className={styles.loginLeadSlot}>
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.p
+                        key={loginTab}
+                        className={styles.loginCenterLead}
+                        initial={{ opacity: 0, y: 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{
+                          duration: 0.16,
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
+                      >
+                        {loginTab === "enterprise"
+                          ? text.loginSubtitle
+                          : text.personalLead}
+                      </motion.p>
+                    </AnimatePresence>
+                  </div>
                 )}
               </header>
 
-              <Form
-                form={form}
-                layout="vertical"
-                className={`${styles.form} ${styles.loginFormAnimated}`}
-                requiredMark={false}
-                initialValues={{
-                  baseUrl: remembered.baseUrl || DEFAULT_HUB_URL,
-                  username: remembered.username,
-                  password: rememberPassword
-                    ? (savedProfiles.find(
-                        (item) => item.baseUrl === remembered.baseUrl,
-                      )?.password ?? "")
-                    : "",
-                }}
-                onValuesChange={(changed: Partial<ConnectValues>) => {
-                  if (typeof changed.baseUrl === "string") {
-                    setWatchedUrl(changed.baseUrl);
-                    const typed = changed.baseUrl.trim().replace(/\/+$/, "").toLowerCase();
-                    const matched = savedProfiles.find(
-                      (item) => item.baseUrl.toLowerCase() === typed,
-                    );
-                    if (matched) {
-                      if (rememberAccount && matched.username) {
-                        form.setFieldValue("username", matched.username);
-                      }
-                      if (rememberPassword && matched.password) {
-                        form.setFieldValue("password", matched.password);
-                      }
-                    }
-                  }
-                  if (connectError) setConnectError("");
-                }}
-                onFinish={(values: ConnectValues) => void connect(values)}
+              <div
+                className={styles.modeTabs}
+                role="tablist"
+                aria-label={text.title}
               >
-                <Form.Item
-                  name="baseUrl"
-                  label={
-                    <span className={styles.fieldLabel}>
-                      <span>{text.server}</span>
-                      <Tooltip title={text.serverExample}>
-                        <span className={styles.tipTrigger} tabIndex={0}>
-                          <HelpCircle size={12} />
-                        </span>
-                      </Tooltip>
-                    </span>
-                  }
-                  rules={[
-                    { required: true, whitespace: true, message: text.invalidUrl },
-                  ]}
-                >
-                  <AutoComplete
-                    size="large"
-                    disabled={connecting}
-                    className={styles.hubUrlSelect}
-                    popupClassName={styles.hubUrlPopup}
-                    options={savedProfiles.map((item) => ({
-                      value: item.baseUrl,
-                      label: (
-                        <span className={styles.hubOption}>
-                          <Globe size={13} />
-                          <span className={styles.hubOptionUrl}>{item.baseUrl}</span>
-                        </span>
-                      ),
-                    }))}
-                    filterOption={(input, option) =>
-                      !input ||
-                      String(option?.value ?? "")
-                        .toLowerCase()
-                        .includes(input.trim().toLowerCase())
-                    }
-                  >
-                    <Input
-                      size="large"
-                      placeholder="https://hub.example.com"
-                      autoComplete="off"
-                      prefix={<Globe size={16} className={styles.inputIcon} />}
-                      suffix={
-                        <span
-                          className={`${styles.urlDot} ${
-                            urlValid ? styles.urlDotOk : styles.urlDotBad
-                          }`}
-                          aria-hidden="true"
-                        />
-                      }
-                    />
-                  </AutoComplete>
-                </Form.Item>
-
-                <Form.Item
-                  name="username"
-                  label={<span className={styles.fieldLabel}>{text.username}</span>}
-                  rules={[
-                    {
-                      required: true,
-                      whitespace: true,
-                      message: text.usernamePlaceholder,
-                    },
-                  ]}
-                >
-                  <Input
-                    size="large"
-                    disabled={connecting}
-                    placeholder={text.usernamePlaceholder}
-                    autoComplete="username"
-                    prefix={<User size={16} className={styles.inputIcon} />}
-                  />
-                </Form.Item>
-
-                <Form.Item
-                  name="password"
-                  label={
-                    <span className={styles.fieldLabel}>
-                      <span>{text.password}</span>
-                      <Tooltip title={text.passwordTip}>
-                        <span className={styles.inlineShield} tabIndex={0}>
-                          <ShieldCheck size={13} />
-                        </span>
-                      </Tooltip>
-                    </span>
-                  }
-                  rules={[{ required: true, message: text.passwordPlaceholder }]}
-                >
-                  <Input.Password
-                    ref={passwordInputRef}
-                    size="large"
-                    disabled={connecting}
-                    placeholder={text.passwordPlaceholder}
-                    autoComplete="current-password"
-                    prefix={<KeyRound size={16} className={styles.inputIcon} />}
-                  />
-                </Form.Item>
-
-                <div className={styles.rememberRow}>
-                  <Checkbox
-                    checked={rememberAccount}
-                    disabled={connecting}
-                    onChange={(event) => {
-                      setRememberAccount(event.target.checked);
-                      if (!event.target.checked) setRememberPassword(false);
-                    }}
-                  >
-                    {text.rememberAccount}
-                  </Checkbox>
-                  <Checkbox
-                    checked={rememberPassword}
-                    disabled={connecting}
-                    onChange={(event) => {
-                      setRememberPassword(event.target.checked);
-                      if (event.target.checked) setRememberAccount(true);
-                    }}
-                  >
-                    {text.rememberPassword}
-                  </Checkbox>
-                </div>
-
-                <Button
-                  type="primary"
-                  size="large"
-                  block
-                  htmlType="submit"
-                  disabled={false}
-                  autoInsertSpace={false}
-                  className={`${styles.btnPrimary} ${styles.submitBtn} ${
-                    connecting ? styles.btnPrimaryConnecting : ""
+                <button
+                  type="button"
+                  role="tab"
+                  id="login-tab-enterprise"
+                  aria-selected={loginTab === "enterprise"}
+                  aria-controls="login-panel-enterprise"
+                  disabled={connecting}
+                  className={`${styles.modeTab} ${
+                    loginTab === "enterprise" ? styles.modeTabActive : ""
                   }`}
-                  icon={
-                    connecting ? (
-                      <Loader2 size={16} className={styles.spin} />
-                    ) : (
-                      <LogIn size={16} />
-                    )
-                  }
+                  onClick={() => switchLoginTab("enterprise")}
                 >
-                  {connecting ? text.connecting : text.connect}
-                </Button>
-              </Form>
-            </div>
-          </section>
-        </div>
+                  {loginTab === "enterprise" && (
+                    <motion.span
+                      layoutId="login-mode-tab-pill"
+                      className={styles.modeTabPill}
+                      transition={{
+                        type: "spring",
+                        stiffness: 460,
+                        damping: 36,
+                      }}
+                    />
+                  )}
+                  <span className={styles.modeTabLabel}>
+                    <Building2 size={15} aria-hidden="true" />
+                    <span>{text.tabEnterprise}</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id="login-tab-personal"
+                  aria-selected={loginTab === "personal"}
+                  aria-controls="login-panel-personal"
+                  disabled={connecting}
+                  className={`${styles.modeTab} ${
+                    loginTab === "personal" ? styles.modeTabActive : ""
+                  }`}
+                  onClick={() => switchLoginTab("personal")}
+                >
+                  {loginTab === "personal" && (
+                    <motion.span
+                      layoutId="login-mode-tab-pill"
+                      className={styles.modeTabPill}
+                      transition={{
+                        type: "spring",
+                        stiffness: 460,
+                        damping: 36,
+                      }}
+                    />
+                  )}
+                  <span className={styles.modeTabLabel}>
+                    <UserRound size={15} aria-hidden="true" />
+                    <span>{text.tabPersonal}</span>
+                  </span>
+                </button>
+              </div>
+
+              <div
+                className={styles.tabViewport}
+                style={{ minHeight: tabMinHeight }}
+              >
+                <AnimatePresence mode="wait" initial={false}>
+                  {loginTab === "enterprise" ? (
+                    <motion.div
+                      ref={enterprisePanelRef}
+                      key="panel-enterprise"
+                      role="tabpanel"
+                      id="login-panel-enterprise"
+                      aria-labelledby="login-tab-enterprise"
+                      className={styles.tabPanel}
+                      initial={{ opacity: 0, x: -14 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: 14 }}
+                      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                      <Form
+                        form={form}
+                        layout="vertical"
+                        className={`${styles.form} ${styles.tabForm}`}
+                        requiredMark={false}
+                        initialValues={{
+                          baseUrl: remembered.baseUrl || DEFAULT_HUB_URL,
+                          username: remembered.username,
+                          password: rememberPassword
+                            ? savedProfiles.find(
+                                (item) => item.baseUrl === remembered.baseUrl,
+                              )?.password ?? ""
+                            : "",
+                        }}
+                        onValuesChange={(changed: Partial<ConnectValues>) => {
+                          if (typeof changed.baseUrl === "string") {
+                            setWatchedUrl(changed.baseUrl);
+                            const typed = changed.baseUrl
+                              .trim()
+                              .replace(/\/+$/, "")
+                              .toLowerCase();
+                            const matched = savedProfiles.find(
+                              (item) => item.baseUrl.toLowerCase() === typed,
+                            );
+                            if (matched) {
+                              if (rememberAccount && matched.username) {
+                                form.setFieldValue(
+                                  "username",
+                                  matched.username,
+                                );
+                              }
+                              if (rememberPassword && matched.password) {
+                                form.setFieldValue(
+                                  "password",
+                                  matched.password,
+                                );
+                              }
+                            }
+                          }
+                          if (connectError) setConnectError("");
+                        }}
+                        onFinish={(values: ConnectValues) =>
+                          void connect(values)
+                        }
+                      >
+                        <Form.Item
+                          name="baseUrl"
+                          label={
+                            <span className={styles.fieldLabel}>
+                              <span>{text.server}</span>
+                              <Tooltip title={text.serverExample}>
+                                <span
+                                  className={styles.tipTrigger}
+                                  tabIndex={0}
+                                >
+                                  <HelpCircle size={12} />
+                                </span>
+                              </Tooltip>
+                            </span>
+                          }
+                          rules={[
+                            {
+                              required: true,
+                              whitespace: true,
+                              message: text.invalidUrl,
+                            },
+                          ]}
+                        >
+                          <AutoComplete
+                            size="large"
+                            disabled={connecting}
+                            className={styles.hubUrlSelect}
+                            popupClassName={styles.hubUrlPopup}
+                            options={savedProfiles.map((item) => ({
+                              value: item.baseUrl,
+                              label: (
+                                <span className={styles.hubOption}>
+                                  <Globe size={13} />
+                                  <span className={styles.hubOptionUrl}>
+                                    {item.baseUrl}
+                                  </span>
+                                </span>
+                              ),
+                            }))}
+                            filterOption={(input, option) =>
+                              !input ||
+                              String(option?.value ?? "")
+                                .toLowerCase()
+                                .includes(input.trim().toLowerCase())
+                            }
+                          >
+                            <Input
+                              size="large"
+                              placeholder="https://hub.example.com"
+                              autoComplete="off"
+                              prefix={
+                                <Globe size={16} className={styles.inputIcon} />
+                              }
+                              suffix={
+                                <span
+                                  className={`${styles.urlDot} ${
+                                    urlValid
+                                      ? styles.urlDotOk
+                                      : styles.urlDotBad
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                              }
+                            />
+                          </AutoComplete>
+                        </Form.Item>
+
+                        <Form.Item
+                          name="username"
+                          label={
+                            <span className={styles.fieldLabel}>
+                              {text.username}
+                            </span>
+                          }
+                          rules={[
+                            {
+                              required: true,
+                              whitespace: true,
+                              message: text.usernamePlaceholder,
+                            },
+                          ]}
+                        >
+                          <Input
+                            size="large"
+                            disabled={connecting}
+                            placeholder={text.usernamePlaceholder}
+                            autoComplete="username"
+                            prefix={
+                              <User size={16} className={styles.inputIcon} />
+                            }
+                          />
+                        </Form.Item>
+
+                        <Form.Item
+                          name="password"
+                          label={
+                            <span className={styles.fieldLabel}>
+                              <span>{text.password}</span>
+                              <Tooltip title={text.passwordTip}>
+                                <span
+                                  className={styles.inlineShield}
+                                  tabIndex={0}
+                                >
+                                  <ShieldCheck size={13} />
+                                </span>
+                              </Tooltip>
+                            </span>
+                          }
+                          rules={[
+                            {
+                              required: true,
+                              message: text.passwordPlaceholder,
+                            },
+                          ]}
+                        >
+                          <Input.Password
+                            ref={passwordInputRef}
+                            size="large"
+                            disabled={connecting}
+                            placeholder={text.passwordPlaceholder}
+                            autoComplete="current-password"
+                            prefix={
+                              <KeyRound
+                                size={16}
+                                className={styles.inputIcon}
+                              />
+                            }
+                          />
+                        </Form.Item>
+
+                        <div className={styles.rememberRow}>
+                          <Checkbox
+                            checked={rememberAccount}
+                            disabled={connecting}
+                            onChange={(event) => {
+                              setRememberAccount(event.target.checked);
+                              if (!event.target.checked)
+                                setRememberPassword(false);
+                            }}
+                          >
+                            {text.rememberAccount}
+                          </Checkbox>
+                          <Checkbox
+                            checked={rememberPassword}
+                            disabled={connecting}
+                            onChange={(event) => {
+                              setRememberPassword(event.target.checked);
+                              if (event.target.checked)
+                                setRememberAccount(true);
+                            }}
+                          >
+                            {text.rememberPassword}
+                          </Checkbox>
+                        </div>
+
+                        <Button
+                          type="primary"
+                          size="large"
+                          block
+                          htmlType="submit"
+                          disabled={false}
+                          autoInsertSpace={false}
+                          className={`${styles.btnPrimary} ${
+                            styles.submitBtn
+                          } ${styles.tabSubmitBtn} ${
+                            connecting ? styles.btnPrimaryConnecting : ""
+                          }`}
+                          icon={
+                            connecting ? (
+                              <Loader2 size={16} className={styles.spin} />
+                            ) : (
+                              <LogIn size={16} />
+                            )
+                          }
+                        >
+                          {connecting ? text.connecting : text.connect}
+                        </Button>
+                      </Form>
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="panel-personal"
+                      role="tabpanel"
+                      id="login-panel-personal"
+                      aria-labelledby="login-tab-personal"
+                      className={styles.tabPanel}
+                      initial={{ opacity: 0, x: 14 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: -14 }}
+                      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                      <Form
+                        form={personalForm}
+                        layout="vertical"
+                        className={`${styles.form} ${styles.tabForm}`}
+                        requiredMark={false}
+                        onValuesChange={() => {
+                          if (connectError) setConnectError("");
+                        }}
+                        onFinish={(values: PersonalValues) =>
+                          void connectPersonal(values)
+                        }
+                      >
+                        <Form.Item
+                          name="inviteCode"
+                          label={
+                            <span className={styles.fieldLabel}>
+                              {text.inviteCodeLabel}
+                            </span>
+                          }
+                          rules={[
+                            {
+                              required: true,
+                              whitespace: true,
+                              message: text.inviteCodeRequired,
+                            },
+                          ]}
+                        >
+                          <Input
+                            size="large"
+                            disabled={connecting}
+                            placeholder={text.inviteCodePlaceholder}
+                            autoComplete="off"
+                            maxLength={128}
+                            prefix={
+                              <Ticket size={16} className={styles.inputIcon} />
+                            }
+                          />
+                        </Form.Item>
+
+                        <div className={styles.personalInfoCard}>
+                          <div className={styles.personalInfoItem}>
+                            <span className={styles.personalInfoIcon}>
+                              <Laptop size={14} />
+                            </span>
+                            <div>
+                              <strong>{text.personalFeature1Title}</strong>
+                              <span>{text.personalFeature1Desc}</span>
+                            </div>
+                          </div>
+                          <div className={styles.personalInfoItem}>
+                            <span className={styles.personalInfoIcon}>
+                              <Cpu size={14} />
+                            </span>
+                            <div>
+                              <strong>{text.personalFeature2Title}</strong>
+                              <span>{text.personalFeature2Desc}</span>
+                            </div>
+                          </div>
+                          <div className={styles.personalInfoItem}>
+                            <span className={styles.personalInfoIcon}>
+                              <ShieldCheck size={14} />
+                            </span>
+                            <div>
+                              <strong>{text.personalFeature3Title}</strong>
+                              <span>{text.personalFeature3Desc}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <Button
+                          type="primary"
+                          size="large"
+                          block
+                          htmlType="submit"
+                          disabled={false}
+                          autoInsertSpace={false}
+                          className={`${styles.btnPrimary} ${
+                            styles.submitBtn
+                          } ${styles.tabSubmitBtn} ${
+                            connecting ? styles.btnPrimaryConnecting : ""
+                          }`}
+                          icon={
+                            connecting ? (
+                              <Loader2 size={16} className={styles.spin} />
+                            ) : (
+                              <LogIn size={16} />
+                            )
+                          }
+                        >
+                          {connecting ? text.connecting : text.personalSubmit}
+                        </Button>
+                      </Form>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            </section>
+          </div>
+        </MotionConfig>
       ) : (
         <div
           key="disconnected"
@@ -1544,15 +1923,18 @@ export default function EnterpriseHubPage({
                 baseUrl: remembered.baseUrl || DEFAULT_HUB_URL,
                 username: remembered.username,
                 password: rememberPassword
-                  ? (savedProfiles.find(
+                  ? savedProfiles.find(
                       (item) => item.baseUrl === remembered.baseUrl,
-                    )?.password ?? "")
+                    )?.password ?? ""
                   : "",
               }}
               onValuesChange={(changed: Partial<ConnectValues>) => {
                 if (typeof changed.baseUrl === "string") {
                   setWatchedUrl(changed.baseUrl);
-                  const typed = changed.baseUrl.trim().replace(/\/+$/, "").toLowerCase();
+                  const typed = changed.baseUrl
+                    .trim()
+                    .replace(/\/+$/, "")
+                    .toLowerCase();
                   const matched = savedProfiles.find(
                     (item) => item.baseUrl.toLowerCase() === typed,
                   );
@@ -1582,7 +1964,11 @@ export default function EnterpriseHubPage({
                   </span>
                 }
                 rules={[
-                  { required: true, whitespace: true, message: text.invalidUrl },
+                  {
+                    required: true,
+                    whitespace: true,
+                    message: text.invalidUrl,
+                  },
                 ]}
               >
                 <AutoComplete
@@ -1595,7 +1981,9 @@ export default function EnterpriseHubPage({
                     label: (
                       <span className={styles.hubOption}>
                         <Globe size={13} />
-                        <span className={styles.hubOptionUrl}>{item.baseUrl}</span>
+                        <span className={styles.hubOptionUrl}>
+                          {item.baseUrl}
+                        </span>
                       </span>
                     ),
                   }))}
@@ -1625,7 +2013,9 @@ export default function EnterpriseHubPage({
 
               <Form.Item
                 name="username"
-                label={<span className={styles.fieldLabel}>{text.username}</span>}
+                label={
+                  <span className={styles.fieldLabel}>{text.username}</span>
+                }
                 rules={[
                   {
                     required: true,
