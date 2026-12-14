@@ -439,10 +439,12 @@ def test_router_status_and_turn_scope_endpoints(
             ),
         ),
     )
+    monkeypatch.setattr(enterprise_hub, "load_personal_mode", lambda: False)
     resp = client.get("/api/newdee-enterprise-hub/status")
     assert resp.status_code == 200
     assert resp.json() == {
         "connected": False,
+        "personalMode": False,
         "baseUrl": None,
         "username": None,
         "lastBaseUrl": "https://hub.example.com",
@@ -579,5 +581,86 @@ async def test_get_status_clears_connection_on_unauthorized(
     status = await enterprise_hub.get_status()
     assert disconnected is True
     assert status["connected"] is False
+    assert status["personalMode"] is False
     assert status["baseUrl"] is None
     assert status["username"] is None
+
+
+def test_personal_mode_endpoints_and_mode_switching(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    personal_path = tmp_path / "personal_mode.json"
+    conn_path = tmp_path / "connection.json"
+    last_path = tmp_path / "last_account.json"
+    profiles_path = tmp_path / "saved_profiles.json"
+
+    monkeypatch.setattr(enterprise_hub, "PERSONAL_STATE_PATH", personal_path)
+    monkeypatch.setattr(enterprise_hub, "STATE_PATH", conn_path)
+    monkeypatch.setattr(enterprise_hub, "LAST_ACCOUNT_PATH", last_path)
+    monkeypatch.setattr(enterprise_hub, "SAVED_PROFILES_PATH", profiles_path)
+    monkeypatch.setattr(enterprise_hub, "encrypt", lambda value: f"ENC:{value}")
+    monkeypatch.setattr(
+        enterprise_hub,
+        "decrypt",
+        lambda value: value.removeprefix("ENC:"),
+    )
+
+    class FakeProvider:
+        enabled = False
+
+    class FakeManager:
+        @staticmethod
+        def get_instance():
+            return FakeManager()
+
+        def get_provider(self, _pid: str):
+            return FakeProvider()
+
+        async def update_provider_async(self, _pid: str, _patch: dict):
+            return True
+
+    monkeypatch.setattr(enterprise_hub, "ProviderManager", FakeManager)
+
+    app = FastAPI()
+    app.include_router(enterprise_hub_router, prefix="/api")
+    client = TestClient(app)
+
+    bad = client.post(
+        "/api/newdee-enterprise-hub/personal-connect",
+        json={"invite_code": "wrong-code"},
+    )
+    assert bad.status_code == 400
+    assert bad.json()["detail"] == "invalid_invite_code"
+    assert not personal_path.exists()
+
+    # Seed an enterprise connection to ensure personal-connect switches identity cleanly.
+    enterprise_hub.save_connection(
+        enterprise_hub.HubConnection(
+            "https://hub.example.com",
+            "alice",
+            "secret",
+        ),
+        conn_path,
+    )
+
+    ok = client.post(
+        "/api/newdee-enterprise-hub/personal-connect",
+        json={"invite_code": " newdee2026 "},
+    )
+    assert ok.status_code == 200
+    assert ok.json()["connected"] is False
+    assert ok.json()["personalMode"] is True
+    assert personal_path.exists()
+    assert not conn_path.exists()
+
+    status = client.get("/api/newdee-enterprise-hub/status")
+    assert status.status_code == 200
+    assert status.json()["connected"] is False
+    assert status.json()["personalMode"] is True
+
+    exited = client.post("/api/newdee-enterprise-hub/personal-disconnect")
+    assert exited.status_code == 200
+    assert exited.json()["ok"] is True
+    assert exited.json()["personalMode"] is False
+    assert not personal_path.exists()

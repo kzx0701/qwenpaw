@@ -259,14 +259,20 @@ export default function Sidebar({
       ),
     [focusItemIdSet, hiddenPluginItemIdSet, visibleAgentMenu],
   );
+  const personalMode = Boolean(
+    !hubMode && !enterpriseStatus?.connected && enterpriseStatus?.personalMode,
+  );
   const selectedSettingsMenu = useMemo(
     () =>
       filterSidebarMenuItems(
         rawSettingsMenu,
         focusItemIdSet,
         hiddenPluginItemIdSet,
-      ).filter((item) => !hubMode || item.id !== "core.enterprise-hub"),
-    [focusItemIdSet, hiddenPluginItemIdSet, hubMode, rawSettingsMenu],
+      ).filter(
+        (item) =>
+          (!hubMode && !personalMode) || item.id !== "core.enterprise-hub",
+      ),
+    [focusItemIdSet, hiddenPluginItemIdSet, hubMode, personalMode, rawSettingsMenu],
   );
 
   const selectedFlatNav = useMemo(() => {
@@ -318,7 +324,7 @@ export default function Sidebar({
       .then((res) => {
         if (cancelled) return;
         setEnterpriseStatus(res);
-        if (!res.connected) {
+        if (!res.connected && !res.personalMode) {
           emitEnterpriseHubStatusChanged(res);
         }
       })
@@ -559,6 +565,16 @@ export default function Sidebar({
       window.location.pathname,
       "/login",
     );
+  }, []);
+
+  const handleExitPersonalMode = useCallback(async () => {
+    try {
+      const result = await enterpriseHubApi.disconnectPersonal();
+      setEnterpriseStatus(result);
+      emitEnterpriseHubStatusChanged(result);
+    } catch {
+      /* ignore exit failure */
+    }
   }, []);
 
   /** Preload the selected session while sidebar polling is paused. */
@@ -1099,6 +1115,9 @@ export default function Sidebar({
             const enterpriseConnected = Boolean(
               !hubMode && enterpriseStatus?.connected,
             );
+            const personalActive = Boolean(
+              !hubMode && !enterpriseConnected && enterpriseStatus?.personalMode,
+            );
             const credits = enterpriseStatus?.usage?.member?.credits;
             const creditRemainingZero =
               isCreditBalance(credits) &&
@@ -1113,18 +1132,21 @@ export default function Sidebar({
             const identityPrimaryLabel =
               enterpriseConnected && enterpriseStatus?.username
                 ? enterpriseStatus.username
-                : authUsername || t("sidebar.localWorkspace");
-            const identityTitle = hubMode
-              ? t("sidebar.quickMenu.settings", "Settings")
-              : enterpriseConnected
-              ? [
-                  t("nav.enterpriseHub", "Enterprise Hub"),
-                  enterpriseStatus?.username,
-                  enterpriseStatus?.baseUrl,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")
-              : t("sidebar.connectEnterpriseHub");
+                : personalActive
+                  ? authUsername || t("sidebar.personalModeTitle", "个人模式")
+                  : authUsername || t("sidebar.localWorkspace");
+            const identityTitle =
+              hubMode || personalActive
+                ? t("sidebar.quickMenu.settings", "Settings")
+                : enterpriseConnected
+                  ? [
+                      t("nav.enterpriseHub", "Enterprise Hub"),
+                      enterpriseStatus?.username,
+                      enterpriseStatus?.baseUrl,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : t("sidebar.connectEnterpriseHub");
             const hubHostLabel = enterpriseStatus?.baseUrl
               ? enterpriseStatus.baseUrl
                   .replace(/^https?:\/\//i, "")
@@ -1146,6 +1168,16 @@ export default function Sidebar({
                   {enterpriseExhausted
                     ? t("sidebar.enterpriseHubExhausted")
                     : hubHostLabel}
+                </span>
+              </span>
+            ) : personalActive ? (
+              <span className={skin.identityStatus}>
+                <span
+                  className={`${skin.identityDot} ${skin.identityDotOnline}`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {t("sidebar.personalModeSubtitle", "独立工作空间")}
                 </span>
               </span>
             ) : authEnabled ? (
@@ -1180,6 +1212,8 @@ export default function Sidebar({
                   authEnabled={authEnabled}
                   onOpenAccount={handleOpenAccount}
                   onLogout={handleLogout}
+                  personalMode={personalActive}
+                  onExitPersonalMode={handleExitPersonalMode}
                 />
               </div>
             );
@@ -1218,13 +1252,13 @@ export default function Sidebar({
                   data-press
                   title={identityTitle}
                   aria-label={
-                    hubMode
+                    hubMode || personalActive
                       ? t("sidebar.quickMenu.settings", "Settings")
                       : t("nav.enterpriseHub", "Enterprise Hub")
                   }
                   className={skin.identityMain}
                   onClick={() => {
-                    if (hubMode) {
+                    if (hubMode || personalActive) {
                       setSettingsOpen((prev) => !prev);
                       return;
                     }

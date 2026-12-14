@@ -34,10 +34,25 @@ const mocks = vi.hoisted(() => ({
   authStatus: { enabled: false, mode: "normal" },
   enterpriseHubStatus: {
     connected: false,
-    baseUrl: null as string | null,
-    username: null as string | null,
-    usage: null as Record<string, any> | null,
+    personalMode: false,
+    baseUrl: null,
+    username: null,
+    usage: null,
+  } as {
+    connected: boolean;
+    personalMode?: boolean;
+    baseUrl: string | null;
+    username: string | null;
+    usage: Record<string, unknown> | null;
   },
+  disconnectPersonal: vi.fn().mockResolvedValue({
+    ok: true,
+    connected: false,
+    personalMode: false,
+    baseUrl: null,
+    username: null,
+    usage: null,
+  }),
   inboxEvents: [] as unknown[],
   approvals: [] as Array<{ request_id: string }>,
   getInboxEvents: vi.fn(),
@@ -173,6 +188,7 @@ vi.mock("../api/modules/enterpriseHub", () => ({
   ENTERPRISE_HUB_STATUS_EVENT: "qwenpaw:enterprise-hub-updated",
   enterpriseHubApi: {
     getStatus: () => Promise.resolve(mocks.enterpriseHubStatus),
+    disconnectPersonal: () => mocks.disconnectPersonal(),
   },
 }));
 
@@ -485,6 +501,49 @@ describe("Sidebar", () => {
     ).toBeInTheDocument();
   });
 
+  it("displays personal mode identity, opens settings instead of hub page, and hides hub nav", async () => {
+    mocks.enterpriseHubStatus = {
+      connected: false,
+      personalMode: true,
+      baseUrl: null,
+      username: null,
+      usage: null,
+    };
+    mocks.menuItems = [
+      workspaceItem,
+      inboxItem,
+      modelsItem,
+      {
+        id: "core.enterprise-hub",
+        label: "Enterprise Hub",
+        labelKey: "nav.enterpriseHub",
+        parentId: "settings",
+      },
+    ];
+    mocks.routes = [
+      { id: "core.workspace", path: "/workspace" },
+      { id: "core.inbox", path: "/inbox" },
+      { id: "core.models", path: "/models" },
+      { id: "core.enterprise-hub", path: "/enterprise-hub" },
+      { id: "core.chat", path: "/chat" },
+    ];
+    mocks.renderActualSettingsPanel = true;
+
+    renderSidebar({ selectedKey: "core.chat" });
+    expect(await screen.findByText("个人模式")).toBeInTheDocument();
+    expect(screen.getByText("独立工作空间")).toBeInTheDocument();
+    expect(screen.queryByText("Enterprise Hub")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("个人模式").closest("button")!);
+    const switchBtn = await screen.findByText("切换登录模式");
+    expect(screen.getByTestId("probe-path")).toHaveTextContent("/chat");
+
+    fireEvent.click(switchBtn);
+    await waitFor(() => {
+      expect(mocks.disconnectPersonal).toHaveBeenCalledTimes(1);
+    });
+  });
+
   beforeEach(() => {
     mockMobileViewport(false);
     localStorage.removeItem("qwenpaw_sidebar_collapsed");
@@ -501,10 +560,12 @@ describe("Sidebar", () => {
     mocks.authStatus = { enabled: false, mode: "normal" };
     mocks.enterpriseHubStatus = {
       connected: false,
+      personalMode: false,
       baseUrl: null,
       username: null,
       usage: null,
     };
+    mocks.disconnectPersonal.mockClear();
     mocks.inboxEvents = [];
     mocks.approvals = [];
     mocks.getInboxEvents

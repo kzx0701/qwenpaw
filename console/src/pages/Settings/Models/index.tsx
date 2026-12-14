@@ -164,6 +164,9 @@ function ModelsPage() {
     // Separate local vs cloud first
     const allCloud: ProviderInfo[] = [];
     for (const p of providers) {
+      if (p.id === "newdee-enterprise-hub" && !getIsConfigured(p)) {
+        continue;
+      }
       if (p.is_local || p.is_custom) {
         if (isEmbedded(p) || isReady(p)) localConf.push(p);
         else localAvail.push(p);

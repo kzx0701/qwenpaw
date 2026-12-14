@@ -30,11 +30,18 @@ export interface HubSavedPreferences {
 
 export interface HubStatus extends HubSavedPreferences {
   connected: boolean;
+  personalMode?: boolean;
   baseUrl: string | null;
   username: string | null;
   lastBaseUrl?: string | null;
   lastUsername?: string | null;
   usage: HubUsage | null;
+}
+
+export function isDesktopAccessAuthorized(
+  status: Pick<HubStatus, "connected" | "personalMode"> | null | undefined,
+): boolean {
+  return Boolean(status?.connected || status?.personalMode);
 }
 
 export interface HubConnectPayload {
@@ -102,6 +109,20 @@ export const enterpriseHubApi = {
     request<HubDisconnectResult>("/newdee-enterprise-hub/disconnect", {
       method: "POST",
     }),
+
+  connectPersonal: (inviteCode: string) =>
+    request<HubStatus>("/newdee-enterprise-hub/personal-connect", {
+      method: "POST",
+      body: JSON.stringify({ invite_code: inviteCode }),
+    }),
+
+  disconnectPersonal: () =>
+    request<HubStatus & { ok: boolean }>(
+      "/newdee-enterprise-hub/personal-disconnect",
+      {
+        method: "POST",
+      },
+    ),
 
   getTurnScope: (submissionId: string) =>
     request<TurnScope>(

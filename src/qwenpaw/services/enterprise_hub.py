@@ -36,6 +36,9 @@ PROVIDER_ID = "newdee-enterprise-hub"
 STATE_PATH = WORKING_DIR / "plugin-data" / PLUGIN_ID / "connection.json"
 LAST_ACCOUNT_PATH = STATE_PATH.with_name("last_account.json")
 SAVED_PROFILES_PATH = STATE_PATH.with_name("saved_profiles.json")
+PERSONAL_STATE_PATH = STATE_PATH.with_name("personal_mode.json")
+
+TEST_PERSONAL_INVITE_CODE = "NEWDEE2026"
 
 _MAX_SAVED_PROFILES = 20
 
@@ -387,6 +390,30 @@ def delete_last_account(path: Path = LAST_ACCOUNT_PATH) -> None:
     path.unlink(missing_ok=True)
 
 
+def verify_personal_invite_code(invite_code: str) -> str:
+    """Validate a personal-mode invite code against the test code."""
+    normalized = str(invite_code or "").strip().upper()
+    if not normalized or normalized != TEST_PERSONAL_INVITE_CODE:
+        raise HubError("invalid_invite_code")
+    return normalized
+
+
+def load_personal_mode(path: Path = PERSONAL_STATE_PATH) -> bool:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        return bool(isinstance(payload, dict) and payload.get("active"))
+    except Exception:
+        return False
+
+
+def save_personal_mode(path: Path = PERSONAL_STATE_PATH) -> None:
+    _write_json_atomic(path, {"active": True})
+
+
+def delete_personal_mode(path: Path = PERSONAL_STATE_PATH) -> None:
+    path.unlink(missing_ok=True)
+
+
 def _decode_saved_profile(raw: Any) -> SavedHubProfile | None:
     if not isinstance(raw, dict):
         return None
@@ -648,6 +675,8 @@ def safe_status_payload(
     usage: dict[str, Any] | None = None,
     last_account: LastAccount | None = None,
     preferences: SavedHubPreferences | None = None,
+    *,
+    personal_mode: bool = False,
 ) -> dict[str, Any]:
     prefs = preferences or load_saved_preferences()
     pref_payload = saved_preferences_payload(prefs)
@@ -668,6 +697,7 @@ def safe_status_payload(
         )
         return {
             "connected": False,
+            "personalMode": bool(personal_mode),
             "baseUrl": None,
             "username": None,
             "lastBaseUrl": fallback_url,
@@ -677,6 +707,7 @@ def safe_status_payload(
         }
     return {
         "connected": True,
+        "personalMode": False,
         "baseUrl": connection.base_url,
         "username": connection.username,
         "lastBaseUrl": connection.base_url,
@@ -703,6 +734,7 @@ async def get_status() -> dict[str, Any]:
             None,
             last_account=load_last_account(),
             preferences=prefs,
+            personal_mode=load_personal_mode(),
         )
     auth_invalid = False
     try:
@@ -764,6 +796,7 @@ async def connect_hub(
     if not updated:
         raise HubError("provider_unavailable")
     save_connection(result.connection)
+    delete_personal_mode()
     saved = save_saved_preferences(
         result.connection.base_url,
         result.connection.username,
@@ -796,12 +829,48 @@ async def disconnect_hub() -> dict[str, Any] | None:
     if not updated:
         return None
     delete_connection()
+    delete_personal_mode()
     catalog_identity = {}
     turn_scopes.clear()
     logger.info("Enterprise Hub disconnected")
     return {
         "ok": True,
         **saved_preferences_payload(),
+    }
+
+
+async def connect_personal(invite_code: str) -> dict[str, Any]:
+    """Activate personal mode using an invite code without connecting Hub."""
+    verify_personal_invite_code(invite_code)
+    if load_connection() is not None:
+        await _clear_expired_connection()
+    else:
+        manager = ProviderManager.get_instance()
+        provider = manager.get_provider(PROVIDER_ID)
+        if provider and provider.enabled:
+            await disconnect_hub()
+    save_personal_mode()
+    logger.info("Personal mode activated")
+    return safe_status_payload(
+        None,
+        last_account=load_last_account(),
+        preferences=load_saved_preferences(),
+        personal_mode=True,
+    )
+
+
+async def disconnect_personal() -> dict[str, Any]:
+    """Exit personal mode and return to the login gate."""
+    delete_personal_mode()
+    logger.info("Personal mode deactivated")
+    return {
+        "ok": True,
+        **safe_status_payload(
+            None,
+            last_account=load_last_account(),
+            preferences=load_saved_preferences(),
+            personal_mode=False,
+        ),
     }
 
 

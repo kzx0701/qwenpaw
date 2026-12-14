@@ -18,6 +18,370 @@
   background: var(--neh-bg-canvas, var(--neh-bg));
 }
 
+.standaloneStage {
+  position: relative;
+  min-height: 100vh;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  padding: 28px 20px;
+  overflow: hidden;
+  background: radial-gradient(
+      920px 520px at 18% 12%,
+      rgba(56, 189, 248, 0.14) 0%,
+      transparent 60%
+    ),
+    radial-gradient(
+      880px 540px at 84% 88%,
+      color-mix(in srgb, var(--neh-brand) 16%, transparent) 0%,
+      transparent 62%
+    ),
+    linear-gradient(145deg, #f2f6ff 0%, #f7f9fe 48%, #eef4ff 100%);
+}
+
+.orbAccent {
+  width: 320px;
+  height: 320px;
+  top: 22%;
+  right: 12%;
+  background: radial-gradient(
+    circle,
+    rgba(56, 189, 248, 0.22) 0%,
+    rgba(47, 108, 255, 0) 70%
+  );
+  animation: orbDriftA 20s ease-in-out infinite alternate-reverse;
+}
+
+.stageRings {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+
+.stageRingOuter,
+.stageRingInner {
+  position: absolute;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--neh-brand) 11%, transparent);
+}
+
+.stageRingOuter {
+  width: min(820px, 88vw);
+  height: min(820px, 88vw);
+  border-style: dashed;
+  opacity: 0.65;
+}
+
+.stageRingInner {
+  width: min(600px, 68vw);
+  height: min(600px, 68vw);
+  border-color: rgba(56, 189, 248, 0.16);
+}
+
+.stageMascotWrap {
+  position: absolute;
+  right: clamp(18px, 5vw, 74px);
+  bottom: clamp(4px, 3vh, 36px);
+  width: clamp(240px, 27vw, 370px);
+  height: clamp(240px, 27vw, 370px);
+  pointer-events: none;
+  z-index: 0;
+  display: grid;
+  place-items: center;
+}
+
+.stageMascotAura {
+  position: absolute;
+  width: 78%;
+  height: 78%;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle,
+    rgba(56, 189, 248, 0.28) 0%,
+    rgba(47, 108, 255, 0.12) 48%,
+    transparent 74%
+  );
+  filter: blur(22px);
+  animation: auraBreath 5s ease-in-out infinite;
+}
+
+.stageMascotActive .stageMascotAura {
+  animation-duration: 1.8s;
+  opacity: 0.95;
+}
+
+.stageMascotImg {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0.68;
+  filter: drop-shadow(0 24px 36px rgba(47, 108, 255, 0.18));
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.92) 72%,
+    rgba(0, 0, 0, 0.28) 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.92) 72%,
+    rgba(0, 0, 0, 0.28) 100%
+  );
+  animation: mascotFloat 6.8s ease-in-out infinite;
+}
+
+.loginCenterCard {
+  position: relative;
+  z-index: 1;
+  width: min(440px, 100%);
+  padding: 28px 32px 26px;
+  border-radius: 24px;
+  background: color-mix(
+    in srgb,
+    var(--neh-bg-elevated, #ffffff) 90%,
+    transparent
+  );
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 28px 68px -24px rgba(15, 23, 42, 0.16),
+    0 6px 20px -6px rgba(47, 108, 255, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.standaloneLogoWrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.standaloneLogoConnecting .standaloneLogo {
+  animation: logoFloat 1.8s ease-in-out infinite;
+}
+
+.standaloneLogo {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 8px 18px rgba(47, 108, 255, 0.22));
+}
+
+.loginCenterHeader {
+  text-align: center;
+  margin-bottom: 16px;
+}
+
+.loginCenterTitleRow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.loginCenterTitle {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 680;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  color: var(--neh-text);
+}
+
+.loginCenterEdition {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 560;
+  line-height: 1.3;
+  color: var(--neh-brand);
+  background: color-mix(in srgb, var(--neh-brand) 11%, transparent);
+  border: 1px solid color-mix(in srgb, var(--neh-brand) 22%, transparent);
+}
+
+.loginLeadSlot {
+  height: 22px;
+  margin-top: 8px;
+  overflow: clip;
+}
+
+.loginCenterLead {
+  margin: 0;
+  height: 22px;
+  font-size: 13.5px;
+  line-height: 22px;
+  color: var(--neh-muted);
+}
+
+.modeTabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 16px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--neh-bg-soft) 92%, transparent);
+  border: 1px solid var(--neh-line);
+}
+
+.modeTab {
+  position: relative;
+  appearance: none;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--neh-muted);
+  height: 36px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13.5px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: color 0.2s var(--neh-ease);
+}
+
+.modeTab:hover:not(:disabled):not(.modeTabActive) {
+  color: var(--neh-text);
+}
+
+.modeTab:focus-visible {
+  outline: 2px solid var(--neh-brand);
+  outline-offset: 2px;
+}
+
+.modeTabActive {
+  color: var(--neh-brand);
+}
+
+.modeTabPill {
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  background: var(--neh-bg-elevated, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--neh-brand) 18%, var(--neh-line));
+  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.08);
+  z-index: 0;
+}
+
+.modeTabLabel {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.tabViewport {
+  min-height: 340px;
+  display: flex;
+  flex-direction: column;
+  margin-inline: -4px;
+  padding: 0 4px;
+  overflow: clip;
+}
+
+.tabPanel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.tabForm {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.tabSubmitBtn {
+  margin-top: auto !important;
+}
+
+.personalInfoCard {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin: 4px 0 14px;
+  padding: 14px 14px;
+  border-radius: 14px;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--neh-brand) 5%, transparent),
+    rgba(56, 189, 248, 0.04)
+  );
+  border: 1px solid color-mix(in srgb, var(--neh-brand) 14%, var(--neh-line));
+}
+
+.personalInfoItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.personalInfoItem > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.personalInfoItem strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--neh-text);
+  line-height: 1.35;
+}
+
+.personalInfoItem span {
+  font-size: 11.5px;
+  color: var(--neh-muted);
+  line-height: 1.4;
+}
+
+.personalInfoIcon {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: var(--neh-brand);
+  background: color-mix(in srgb, var(--neh-brand) 10%, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--neh-brand) 16%, transparent);
+}
+
+@media (max-width: 900px) {
+  .stageMascotWrap {
+    right: -28px;
+    bottom: -24px;
+    width: 240px;
+    height: 240px;
+  }
+  .stageMascotImg {
+    opacity: 0.28;
+  }
+}
+
+@media (max-width: 520px) {
+  .loginCenterCard {
+    padding: 26px 20px 24px;
+    border-radius: 18px;
+  }
+  .stageMascotWrap {
+    display: none;
+  }
+}
+
 .loginSplit {
   min-height: 100vh;
   width: 100%;
@@ -30,8 +394,7 @@
   overflow: hidden;
   display: flex;
   padding: 36px 48px;
-  background:
-    linear-gradient(
+  background: linear-gradient(
       155deg,
       rgba(47, 108, 255, 0.06) 0%,
       rgba(99, 102, 241, 0.04) 50%,
@@ -413,8 +776,7 @@
     display: none;
   }
   .loginWorkspace {
-    background:
-      radial-gradient(
+    background: radial-gradient(
         800px 440px at 50% -10%,
         var(--neh-brand-soft, rgba(47, 108, 255, 0.1)) 0%,
         transparent 60%
@@ -715,7 +1077,12 @@
   inset: 7px 0;
   height: 2px;
   border-radius: 999px;
-  background: linear-gradient(90deg, transparent, var(--neh-brand), transparent);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--neh-brand),
+    transparent
+  );
   opacity: 0;
   transition: opacity 0.3s var(--neh-ease);
 }
@@ -875,16 +1242,20 @@
   flex-shrink: 0;
 }
 
-.form :global(.ant-form-item) {
-  margin-bottom: 12px;
+.form :global(.ant-form-item),
+.form :global(.qwenpaw-form-item) {
+  margin-bottom: 15px;
 }
 
-.form :global(.ant-form-item-label) {
-  padding-bottom: 4px;
+.form :global(.ant-form-item-label),
+.form :global(.qwenpaw-form-item-label) {
+  padding-bottom: 5px !important;
 }
 
 .form :global(.ant-input-affix-wrapper),
-.form :global(.ant-input) {
+.form :global(.ant-input),
+.form :global(.qwenpaw-input-affix-wrapper),
+.form :global(.qwenpaw-input) {
   border-radius: 10px;
   transition: all 0.25s var(--neh-ease);
 }
@@ -957,8 +1328,7 @@
   background: var(--neh-brand) !important;
   border-color: var(--neh-brand) !important;
   color: #ffffff !important;
-  box-shadow: 0 6px 18px -6px
-    color-mix(in srgb, var(--neh-brand) 50%, transparent);
+  box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--neh-brand) 50%, transparent);
   transition:
     transform 0.24s var(--neh-spring),
     box-shadow 0.28s var(--neh-ease),
@@ -969,14 +1339,12 @@
 .shell button.btnPrimary:not(.btnPrimaryConnecting):not(:disabled):hover {
   background: var(--neh-brand-hover) !important;
   border-color: var(--neh-brand-hover) !important;
-  box-shadow: 0 10px 26px -7px
-    color-mix(in srgb, var(--neh-brand) 62%, transparent);
+  box-shadow: 0 10px 26px -7px color-mix(in srgb, var(--neh-brand) 62%, transparent);
 }
 
 .shell button.btnPrimary:not(.btnPrimaryConnecting):not(:disabled):active {
   transform: scale(0.988);
-  box-shadow: 0 4px 12px -4px
-    color-mix(in srgb, var(--neh-brand) 48%, transparent);
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--neh-brand) 48%, transparent);
 }
 
 .shell button.btnPrimaryConnecting {
@@ -987,8 +1355,7 @@
     color-mix(in srgb, var(--neh-brand) 82%, #1d4ed8)
   ) !important;
   border-color: transparent !important;
-  box-shadow: 0 8px 22px -6px
-    color-mix(in srgb, var(--neh-brand) 55%, transparent);
+  box-shadow: 0 8px 22px -6px color-mix(in srgb, var(--neh-brand) 55%, transparent);
 }
 
 .shell button.btnPrimaryConnecting::after {
@@ -1150,7 +1517,11 @@ button.metaChipInteractive:hover {
 
 .btnSoft:not(:disabled):hover {
   transform: translateY(-1px);
-  border-color: color-mix(in srgb, var(--neh-brand) 40%, var(--neh-line)) !important;
+  border-color: color-mix(
+    in srgb,
+    var(--neh-brand) 40%,
+    var(--neh-line)
+  ) !important;
   color: var(--neh-brand) !important;
 }
 
@@ -1711,6 +2082,6 @@ button.metaChipInteractive:hover {
   display: flex;
   align-items: center;
   gap: 20px;
-  margin: 2px 0 12px;
+  margin: 0 0 14px;
   font-size: 13px;
 }
