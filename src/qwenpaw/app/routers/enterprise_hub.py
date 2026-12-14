@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 import httpx
 from pydantic import BaseModel
 
@@ -20,6 +20,7 @@ from ...services.enterprise_hub import (
     turn_scopes,
 )
 
+from ..agent_context import get_agent_for_request
 logger = logging.getLogger("qwenpaw.app.routers.enterprise_hub")
 
 router = APIRouter(
@@ -37,8 +38,8 @@ class ConnectBody(BaseModel):
 
 
 @router.get("/status")
-async def enterprise_hub_status():
-    return await get_status()
+async def enterprise_hub_status(request: Request):
+    return await get_status(request)
 
 
 @router.get("/conversation-usage")
@@ -104,7 +105,7 @@ async def enterprise_hub_turn_scope(submission_id: str):
 
 
 @router.post("/connect")
-async def enterprise_hub_connect(body: ConnectBody):
+async def enterprise_hub_connect(body: ConnectBody, request: Request):
     try:
         return await connect_hub(
             body.base_url,
@@ -112,6 +113,7 @@ async def enterprise_hub_connect(body: ConnectBody):
             body.password,
             remember_account=body.remember_account,
             remember_password=body.remember_password,
+            workspace=await get_agent_for_request(request),
         )
     except HubError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

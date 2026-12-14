@@ -229,6 +229,134 @@ async def test_turn_hooks_attach_headers_and_reset_scope(
     assert enterprise_hub.turn_scopes["a" * 32]["running_turns"] == 0
 
 
+class FakeWorkspace:
+    def __init__(self, tmp_path: Path) -> None:
+        self.workspace_dir = tmp_path
+
+
+@pytest.mark.asyncio
+async def test_enterprise_mcp_fetch_uses_session_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        assert request.url.path == "/api/hub/my/enterprise-mcp"
+        assert request.headers["Authorization"] == "Bearer session-secret"
+        return httpx.Response(
+            200,
+            json={
+                "items": [
+                    {
+                        "service_id": "svc-1",
+                        "name": "Order MCP",
+                        "proxy_url": "/api/hub/enterprise-mcp/svc-1",
+                        "allowed_tools": ["query_order"],
+                        "revision": 2,
+                    },
+                ],
+            },
+        )
+
+    monkeypatch.setattr(
+        enterprise_hub,
+        "client",
+        enterprise_hub.HubClient(transport=httpx.MockTransport(handler)),
+    )
+    items = await enterprise_hub.client.enterprise_mcp(
+        enterprise_hub.HubConnection(
+            "https://hub.example.com",
+            "member",
+            "session-secret",
+        ),
+    )
+    assert len(requests) == 1
+    assert items[0]["service_id"] == "svc-1"
+
+
+@pytest.mark.asyncio
+async def test_sync_enterprise_mcp_creates_and_prunes_managed_cards(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service = {
+        "service_id": "svc-1",
+        "name": "Order MCP",
+        "proxy_url": "/api/hub/enterprise-mcp/svc-1",
+        "allowed_tools": ["query_order"],
+        "revision": 2,
+    }
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "items": [service],
+            },
+        )
+
+    monkeypatch.setattr(
+        enterprise_hub,
+        "client",
+        enterprise_hub.HubClient(transport=httpx.MockTransport(handler)),
+    )
+    connection = enterprise_hub.HubConnection(
+        "https://hub.example.com",
+        "member",
+        "session-secret",
+    )
+    monkeypatch.setattr(
+        enterprise_hub,
+        "load_connection",
+        lambda: connection,
+    )
+    workspace = FakeWorkspace(tmp_path)
+    count = await enterprise_hub.sync_enterprise_mcp(workspace, connection)
+    assert count == 1
+
+    from qwenpaw.app.driver_config_service import DriverConfigService
+
+    driver_config = DriverConfigService(workspace)
+    card = await driver_config.load_card(
+        "enterprise-hub-svc-1",
+        protocol="mcp",
+    )
+    assert card.endpoint["transport"] == "streamable_http"
+    assert card.endpoint["url"] == (
+        "https://hub.example.com/api/hub/enterprise-mcp/svc-1"
+    )
+    assert card.config["managed_by"] == "newdee-enterprise-hub"
+    assert card.config["tools"] == ["query_order"]
+    assert card.config["service_revision"] == 2
+    credential = await driver_config.load_optional_credential(
+        "mcp/enterprise-hub-svc-1",
+    )
+    assert credential is not None
+    assert credential.secrets
+
+    service = {
+        **service,
+        "allowed_tools": None,
+    }
+    await enterprise_hub.sync_enterprise_mcp(workspace)
+    card = await driver_config.load_card(
+        "enterprise-hub-svc-1",
+        protocol="mcp",
+    )
+    assert card.config["tools"] is None
+
+    handler = lambda _request: httpx.Response(200, json={"items": []})
+    monkeypatch.setattr(
+        enterprise_hub,
+        "client",
+        enterprise_hub.HubClient(transport=httpx.MockTransport(handler)),
+    )
+    await enterprise_hub.sync_enterprise_mcp(workspace)
+    cards = await driver_config.list_cards(protocol="mcp")
+    assert cards == []
+
+
 async def test_turn_accounting_recorded_only_when_enterprise_provider_called(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -564,14 +692,19 @@ async def test_get_status_clears_connection_on_unauthorized(
     monkeypatch.setattr(
         enterprise_hub,
         "load_saved_preferences",
-        lambda: enterprise_hub.SavedHubPreferences(),
+        lambda: enterprise_hub.SavedHubPreferences(
+            remember_account=False,
+            remember_password=False,
+            last_base_url=None,
+            profiles=(),
+        ),
     )
     monkeypatch.setattr(enterprise_hub, "refresh_catalog", fake_refresh_catalog)
     monkeypatch.setattr(enterprise_hub, "disconnect_hub", fake_disconnect_hub)
     monkeypatch.setattr(
         enterprise_hub,
         "client",
-        enterprise_hub.EnterpriseHubClient(
+        enterprise_hub.HubClient(
             transport=httpx.MockTransport(handler),
         ),
     )
