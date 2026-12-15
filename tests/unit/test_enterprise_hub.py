@@ -440,11 +440,13 @@ def test_router_status_and_turn_scope_endpoints(
         ),
     )
     monkeypatch.setattr(enterprise_hub, "load_personal_mode", lambda: False)
+    monkeypatch.setattr(enterprise_hub, "load_personal_license", lambda: None)
     resp = client.get("/api/newdee-enterprise-hub/status")
     assert resp.status_code == 200
     assert resp.json() == {
         "connected": False,
         "personalMode": False,
+        "personalLicense": None,
         "baseUrl": None,
         "username": None,
         "lastBaseUrl": "https://hub.example.com",
@@ -590,12 +592,48 @@ def test_personal_mode_endpoints_and_mode_switching(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    import base64
+    import time
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+        Ed25519PrivateKey,
+    )
+    from qwenpaw.services import personal_license
+
+    sk = Ed25519PrivateKey.generate()
+    pub_b64 = base64.b64encode(
+        sk.public_key().public_bytes(
+            serialization.Encoding.Raw,
+            serialization.PublicFormat.Raw,
+        ),
+    ).decode("ascii")
+    monkeypatch.setenv("NEWDEE_PERSONAL_PUBLIC_KEY", pub_b64)
+    monkeypatch.setattr(
+        personal_license,
+        "get_device_id",
+        lambda *_a, **_kw: "dev-abc-1234567890abcdef12345678",
+    )
+
+    def sign_invite(payload: dict) -> str:
+        raw = json.dumps(
+            payload,
+            ensure_ascii=False,
+            separators=(",", ":"),
+            sort_keys=True,
+        ).encode("utf-8")
+        p_b64 = base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+        sig = sk.sign(f"ND1.{p_b64}".encode("ascii"))
+        s_b64 = base64.urlsafe_b64encode(sig).rstrip(b"=").decode("ascii")
+        return f"ND1.{p_b64}.{s_b64}"
+
     personal_path = tmp_path / "personal_mode.json"
+    license_path = tmp_path / "personal_license.json"
     conn_path = tmp_path / "connection.json"
     last_path = tmp_path / "last_account.json"
     profiles_path = tmp_path / "saved_profiles.json"
 
     monkeypatch.setattr(enterprise_hub, "PERSONAL_STATE_PATH", personal_path)
+    monkeypatch.setattr(enterprise_hub, "PERSONAL_LICENSE_PATH", license_path)
     monkeypatch.setattr(enterprise_hub, "STATE_PATH", conn_path)
     monkeypatch.setattr(enterprise_hub, "LAST_ACCOUNT_PATH", last_path)
     monkeypatch.setattr(enterprise_hub, "SAVED_PROFILES_PATH", profiles_path)
@@ -626,13 +664,79 @@ def test_personal_mode_endpoints_and_mode_switching(
     app.include_router(enterprise_hub_router, prefix="/api")
     client = TestClient(app)
 
-    bad = client.post(
-        "/api/newdee-enterprise-hub/personal-connect",
-        json={"invite_code": "wrong-code"},
+    req_resp = client.post(
+        "/api/newdee-enterprise-hub/personal-request",
+        json={
+            "company": "新蝶数科",
+            "username": "张三",
+            "phone": "13800138000",
+        },
     )
-    assert bad.status_code == 400
-    assert bad.json()["detail"] == "invalid_invite_code"
-    assert not personal_path.exists()
+    assert req_resp.status_code == 200
+    req_data = req_resp.json()
+    assert req_data["requestCode"].startswith("NDREQ1.")
+    decoded_req = personal_license.decode_personal_request(
+        req_data["requestCode"],
+    )
+    assert decoded_req["d"] == "dev-abc-1234567890abcdef12345678"
+    assert decoded_req["c"] == "新蝶数科"
+
+    file_resp = client.get(
+        "/api/newdee-enterprise-hub/personal-request-file",
+        params={
+            "company": "新蝶数科",
+            "username": "张三",
+            "phone": "13800138000",
+        },
+    )
+    assert file_resp.status_code == 200
+    assert "NDREQ1." in file_resp.text
+
+    # Pasting request code into invite input is rejected clearly
+    req_as_invite = client.post(
+        "/api/newdee-enterprise-hub/personal-connect",
+        json={"invite_code": req_data["requestCode"]},
+    )
+    assert req_as_invite.status_code == 400
+    assert req_as_invite.json()["detail"] == "invalid_invite_code_is_request"
+
+    # Mismatched device code is rejected
+    other_device_code = sign_invite(
+        {
+            "v": 1,
+            "d": "other-device-id",
+            "c": "新蝶数科",
+            "u": "张三",
+            "p": "13800138000",
+            "iat": int(time.time()),
+            "exp": None,
+        },
+    )
+    mismatch = client.post(
+        "/api/newdee-enterprise-hub/personal-connect",
+        json={"invite_code": other_device_code},
+    )
+    assert mismatch.status_code == 400
+    assert mismatch.json()["detail"] == "invite_code_device_mismatch"
+
+    # Expired invite code is rejected
+    expired_code = sign_invite(
+        {
+            "v": 1,
+            "d": "dev-abc-1234567890abcdef12345678",
+            "c": "新蝶数科",
+            "u": "张三",
+            "p": "13800138000",
+            "iat": int(time.time()) - 200,
+            "exp": int(time.time()) - 10,
+        },
+    )
+    expired = client.post(
+        "/api/newdee-enterprise-hub/personal-connect",
+        json={"invite_code": expired_code},
+    )
+    assert expired.status_code == 400
+    assert expired.json()["detail"] == "invite_code_expired"
 
     # Seed an enterprise connection to ensure personal-connect switches identity cleanly.
     enterprise_hub.save_connection(
@@ -644,23 +748,73 @@ def test_personal_mode_endpoints_and_mode_switching(
         conn_path,
     )
 
+    valid_code = sign_invite(
+        {
+            "v": 1,
+            "d": "dev-abc-1234567890abcdef12345678",
+            "c": "新蝶数科",
+            "u": "张三",
+            "p": "13800138000",
+            "iat": int(time.time()),
+            "exp": int(time.time()) + 3600,
+        },
+    )
+    # Multiline formatted license file text is also accepted directly
+    formatted_license = (
+        "# 新小蝶个人授权文件\n"
+        "用户名: 张三\n"
+        f"{valid_code}\n"
+    )
+    # Activate-only saves license without entering personal mode session yet
+    act_only = client.post(
+        "/api/newdee-enterprise-hub/personal-activate",
+        json={"invite_code": formatted_license},
+    )
+    assert act_only.status_code == 200
+    assert act_only.json()["personalMode"] is False
+    assert act_only.json()["personalLicense"]["valid"] is True
+    assert act_only.json()["personalLicense"]["username"] == "张三"
+    assert license_path.exists()
+    assert not personal_path.exists()
+
     ok = client.post(
         "/api/newdee-enterprise-hub/personal-connect",
-        json={"invite_code": " newdee2026 "},
+        json={"invite_code": formatted_license},
     )
     assert ok.status_code == 200
     assert ok.json()["connected"] is False
     assert ok.json()["personalMode"] is True
+    assert ok.json()["personalLicense"]["valid"] is True
+    assert ok.json()["personalLicense"]["username"] == "张三"
     assert personal_path.exists()
+    assert license_path.exists()
     assert not conn_path.exists()
-
-    status = client.get("/api/newdee-enterprise-hub/status")
-    assert status.status_code == 200
-    assert status.json()["connected"] is False
-    assert status.json()["personalMode"] is True
 
     exited = client.post("/api/newdee-enterprise-hub/personal-disconnect")
     assert exited.status_code == 200
     assert exited.json()["ok"] is True
     assert exited.json()["personalMode"] is False
+    assert exited.json()["personalLicense"]["valid"] is True
     assert not personal_path.exists()
+    assert license_path.exists()
+
+    # One-click re-enter without re-typing invite code
+    reentered = client.post(
+        "/api/newdee-enterprise-hub/personal-connect",
+        json={},
+    )
+    assert reentered.status_code == 200
+    assert reentered.json()["personalMode"] is True
+    assert personal_path.exists()
+
+    # Built-in test invite code NEWDEE2026 works offline across reloads
+    test_ok = client.post(
+        "/api/newdee-enterprise-hub/personal-connect",
+        json={"invite_code": " newdee2026 "},
+    )
+    assert test_ok.status_code == 200
+    assert test_ok.json()["personalMode"] is True
+    assert test_ok.json()["personalLicense"]["username"] == "新小蝶"
+    assert test_ok.json()["personalLicense"]["company"] == "江苏新蝶数字科技有限公司"
+    assert test_ok.json()["personalLicense"]["phone"] == "无"
+    assert test_ok.json()["personalLicense"]["expiresAt"] is None

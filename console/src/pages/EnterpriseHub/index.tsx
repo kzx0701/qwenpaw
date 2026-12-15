@@ -2,7 +2,6 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -22,29 +21,32 @@ import {
   Tooltip,
   message,
   theme,
+  type FormInstance,
   type InputRef,
 } from "antd";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import {
   Activity,
   AlertCircle,
+  ArrowRight,
   Building2,
   Check,
+  CheckCircle2,
   Clock,
   Coins,
   Copy,
-  Cpu,
+  Download,
+  FileUp,
   Gauge,
   Globe,
   HelpCircle,
   KeyRound,
-  Laptop,
   Loader2,
   LogIn,
   LogOut,
+  Phone,
   RefreshCw,
   ShieldCheck,
-  Ticket,
   User,
   UserRound,
   type LucideIcon,
@@ -59,6 +61,8 @@ import {
   type HubSavedProfile,
   type HubStatus,
   type HubUsage,
+  type PersonalRequestPayload,
+  type PersonalRequestResult,
 } from "../../api/modules/enterpriseHub";
 import { HubModeContext } from "../../contexts/HubModeContext";
 import { DEFAULT_AVATAR } from "../../stores/localAvatarStore";
@@ -83,6 +87,12 @@ interface PersonalValues {
 }
 
 type LoginModeTab = "enterprise" | "personal";
+type PersonalStep =
+  | "request"
+  | "request-ready"
+  | "activate"
+  | "activating"
+  | "licensed";
 
 interface RememberedAccount {
   baseUrl: string;
@@ -138,28 +148,67 @@ const zhCopy = {
   heroTag: "NEWDEE DESKTOP",
   tabEnterprise: "企业用户",
   tabPersonal: "个人用户",
-  personalLead: "使用个人邀请码进入工作空间",
-  inviteCodeLabel: "邀请码",
-  inviteCodePlaceholder: "请输入邀请码",
-  inviteCodeRequired: "请输入邀请码",
-  personalHint: "个人模式无需连接企业 Hub，可使用本地或自定义模型",
-  personalFeature1Title: "无需连接企业 Hub",
-  personalFeature1Desc: "即刻进入个人工作空间，不受企业网关限制",
-  personalFeature2Title: "灵活配置模型",
-  personalFeature2Desc: "支持本地模型与自定义第三方 API Key",
-  personalFeature3Title: "本地隐私留存",
-  personalFeature3Desc: "对话记录与配置仅保存在当前设备",
-  personalSubmit: "进入工作空间",
-  invalidInviteCode: "邀请码无效，请检查后重试",
+  personalLead: "使用个人专属邀请码进入工作空间",
+  applicantCompanyLabel: "公司名称",
+  applicantCompanyPlaceholder: "输入所在公司或团队名称",
+  applicantCompanyRequired: "请输入公司名称",
+  applicantUsernameLabel: "用户名",
+  applicantUsernamePlaceholder: "输入您的姓名或常用用户名",
+  applicantUsernameRequired: "请输入用户名",
+  applicantPhoneLabel: "手机号",
+  applicantPhonePlaceholder: "输入用于联系的手机号",
+  applicantPhoneRequired: "请输入有效的手机号",
+  generateRequestBtn: "生成申请码",
+  generatingRequestBtn: "生成中…",
+  alreadyHaveCodeLink: "← 返回输入激活码",
+  backToRequestLink: "← 返回修改申请信息",
+  needRequestCodeLink: "还没有激活码？生成申请码",
+  requestReadyBadge: "申请码已生成",
+  requestReadyTip: "请复制或导出文件后联系管理员获取邀请码",
+  requestCodeFieldLabel: "设备申请码",
+  downloadRequestBtn: "下载申请码文件",
+  copyRequestBtn: "复制",
+  copiedRequestBtn: "已复制",
+  copiedRequestToast: "申请码已复制到剪贴板",
+  downloadRequestSuccess: "申请码文件已保存",
+  downloadRequestFailed: "保存申请码文件失败，请重试",
+  goActivateBtn: "前往激活",
+  inviteCodeLabel: "激活码",
+  inviteCodePlaceholder: "粘贴激活码（ND1....）",
+  inviteCodeRequired: "请拖入授权文件或输入激活码",
+  licenseDropTitle: "拖入授权文件直接激活",
+  licenseDropHint: "支持 .lic / .txt / .json · 点击选择本地文件",
+  licenseOrDivider: "或输入激活码",
+  invalidLicenseFile: "未在文件中识别到有效的授权码，请检查文件后重试",
+  licenseFileTooLarge: "授权文件体积过大，请确认选择的是正确的授权文件",
+  personalSubmit: "激活",
+  personalEnterBtn: "进入工作空间",
+  licensedBadge: "本机已激活",
+  licensedActiveSub: "设备离线授权校验通过",
+  licensedPermanent: "永久有效",
+  licensedExpiresAt: "有效期至",
+  licensedValidityLabel: "有效期限",
+  licensedExpiredBadge: "授权已过期",
+  licensedExpiredBanner: "本机个人授权已过期，请重新申请或输入新激活码",
+  switchInviteCodeLink: "更换激活码 / 重新申请",
+  invalidInviteCode: "邀请码格式无效或签名校验失败",
+  inviteCodeIsRequest: "您输入的是申请码，请将它发给管理员换取邀请码",
+  inviteCodeDeviceMismatch: "该邀请码已绑定其他设备，无法在当前电脑使用",
+  inviteCodeExpired: "该邀请码已过有效期，请联系管理员重新签发",
+  personalLicenseMissing: "本机暂无有效授权，请先激活",
+  invalidApplicantInfo: "请检查公司名称、用户名和手机号格式是否正确",
   disconnected: "尚未登录",
   connectingBadge: "正在登录…",
   connected: "已登录",
   server: "企业Hub 地址",
+  serverRequired: "请输入企业Hub 地址",
   serverExample:
     "支持域名（https://hub.example.com）或内网 IP（http://192.168.1.10:8000）",
   username: "账号",
+  usernameRequired: "请输入企业用户名",
   usernamePlaceholder: "输入企业用户名",
   password: "密码",
+  passwordRequired: "请输入登录密码",
   passwordPlaceholder: "输入登录密码",
   rememberAccount: "记住账号",
   rememberPassword: "记住密码",
@@ -205,6 +254,10 @@ const zhCopy = {
   tokenUsed: "已扣用量",
   tokenReserved: "在途预留",
   connectedToast: "登录成功",
+  activatedToast: "激活成功",
+  activatingTitle: "正在激活本机授权",
+  activatingPhase1: "正在校验签名与设备指纹…",
+  activatingPhase2: "正在写入本地离线凭证…",
   disconnectedToast: "已退出登录",
   invalidUrl: "服务器地址格式无效",
   unreachable: "无法连接服务器，请检查地址或网络",
@@ -225,30 +278,70 @@ const enCopy: typeof zhCopy = {
   heroTag: "NEWDEE DESKTOP",
   tabEnterprise: "Enterprise",
   tabPersonal: "Personal",
-  personalLead: "Sign in with a personal invitation code",
-  inviteCodeLabel: "Invitation Code",
-  inviteCodePlaceholder: "Enter invitation code",
-  inviteCodeRequired: "Please enter an invitation code",
-  personalHint:
-    "Personal mode does not connect to Enterprise Hub and uses local or custom models",
-  personalFeature1Title: "No Enterprise Hub required",
-  personalFeature1Desc: "Enter your personal workspace without Hub connection",
-  personalFeature2Title: "Flexible model setup",
-  personalFeature2Desc:
-    "Works with local models and custom third-party API keys",
-  personalFeature3Title: "Stored locally",
-  personalFeature3Desc: "Conversations and settings stay on this device",
-  personalSubmit: "Enter workspace",
-  invalidInviteCode: "Invalid invitation code",
+  personalLead: "Access your personal workspace with a device invite code",
+  applicantCompanyLabel: "Company",
+  applicantCompanyPlaceholder: "Enter company or team name",
+  applicantCompanyRequired: "Please enter your company name",
+  applicantUsernameLabel: "Username",
+  applicantUsernamePlaceholder: "Enter your name or username",
+  applicantUsernameRequired: "Please enter a username",
+  applicantPhoneLabel: "Phone",
+  applicantPhonePlaceholder: "Enter your phone number",
+  applicantPhoneRequired: "Please enter a valid phone number",
+  generateRequestBtn: "Generate Request Code",
+  generatingRequestBtn: "Generating…",
+  alreadyHaveCodeLink: "← Back to activation",
+  backToRequestLink: "← Edit applicant info",
+  needRequestCodeLink: "Need an activation code? Generate request",
+  requestReadyBadge: "Request code ready",
+  requestReadyTip:
+    "Copy or download the file, then contact your administrator for an invite code.",
+  requestCodeFieldLabel: "Device Request Code",
+  downloadRequestBtn: "Download Request File",
+  copyRequestBtn: "Copy",
+  copiedRequestBtn: "Copied",
+  copiedRequestToast: "Request code copied",
+  downloadRequestSuccess: "Request file saved",
+  downloadRequestFailed: "Failed to save request file",
+  goActivateBtn: "Continue to Activate",
+  inviteCodeLabel: "Activation Code",
+  inviteCodePlaceholder: "Paste activation code (ND1....)",
+  inviteCodeRequired: "Drop a license file or enter an activation code",
+  licenseDropTitle: "Drop license file to activate",
+  licenseDropHint: ".lic, .txt, .json · Click to browse local file",
+  licenseOrDivider: "or enter activation code",
+  invalidLicenseFile: "No valid activation code found in the selected file.",
+  licenseFileTooLarge: "License file is too large. Please select a valid license file.",
+  personalSubmit: "Activate",
+  personalEnterBtn: "Enter Workspace",
+  licensedBadge: "Device Activated",
+  licensedActiveSub: "Offline device license verified",
+  licensedPermanent: "Permanent",
+  licensedExpiresAt: "Valid until",
+  licensedValidityLabel: "Validity",
+  licensedExpiredBadge: "License Expired",
+  licensedExpiredBanner:
+    "Your personal license has expired. Generate a new request or enter a new code.",
+  switchInviteCodeLink: "Switch code / Re-apply",
+  invalidInviteCode: "Invalid invitation code or signature",
+  inviteCodeIsRequest:
+    "This is a request code. Send it to your admin to get an invite code.",
+  inviteCodeDeviceMismatch: "This invitation code is bound to another device.",
+  inviteCodeExpired: "This invitation code has expired.",
+  personalLicenseMissing: "No active device license found.",
+  invalidApplicantInfo: "Please verify company, username, and phone format.",
   disconnected: "Signed out",
   connectingBadge: "Signing in…",
   connected: "Signed in",
   server: "Enterprise Hub URL",
+  serverRequired: "Please enter the Enterprise Hub URL",
   serverExample:
     "HTTPS domain (https://hub.example.com) or LAN IP (http://192.168.1.10:8000)",
   username: "Account",
+  usernameRequired: "Please enter your enterprise username",
   usernamePlaceholder: "Enter enterprise username",
   password: "Password",
+  passwordRequired: "Please enter your password",
   passwordPlaceholder: "Enter password",
   rememberAccount: "Remember account",
   rememberPassword: "Remember password",
@@ -297,6 +390,10 @@ const enCopy: typeof zhCopy = {
   tokenUsed: "Charged",
   tokenReserved: "Reserved",
   connectedToast: "Signed in",
+  activatedToast: "Activated",
+  activatingTitle: "Activating Device License",
+  activatingPhase1: "Verifying signature and device fingerprint…",
+  activatingPhase2: "Writing offline device credential…",
   disconnectedToast: "Signed out",
   invalidUrl: "Invalid server URL",
   unreachable: "Server unreachable; check URL or network",
@@ -305,6 +402,50 @@ const enCopy: typeof zhCopy = {
   serverError: "Server error",
   unknownError: "Sign-in failed",
 };
+
+function readFileAsText(file: File): Promise<string> {
+  if (typeof file.text === "function") {
+    return file.text();
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(reader.error ?? new Error("read_failed"));
+    reader.readAsText(file);
+  });
+}
+
+const INVITE_CODE_TOKEN_RE = /ND1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/;
+const REQUEST_CODE_TOKEN_RE = /NDREQ1\.[A-Za-z0-9_-]+\.[0-9a-fA-F]{8}/;
+const BUILTIN_TEST_CODE_RE = /(?:^|[^A-Za-z0-9])(NEWDEE2026)(?:[^A-Za-z0-9]|$)/i;
+
+function parseInviteCodeFromContent(
+  rawText: string,
+):
+  | { kind: "invite"; code: string }
+  | { kind: "request" }
+  | { kind: "invalid" } {
+  const inviteMatch = INVITE_CODE_TOKEN_RE.exec(rawText);
+  if (inviteMatch) {
+    return { kind: "invite", code: inviteMatch[0] };
+  }
+  if (BUILTIN_TEST_CODE_RE.test(rawText)) {
+    return { kind: "invite", code: "NEWDEE2026" };
+  }
+  if (REQUEST_CODE_TOKEN_RE.test(rawText)) {
+    return { kind: "request" };
+  }
+  return { kind: "invalid" };
+}
+
+const ACTIVATION_MIN_DURATION_MS =
+  import.meta.env.MODE === "test" ? 0 : 1350;
+const ACTIVATION_ERROR_MIN_MS = import.meta.env.MODE === "test" ? 0 : 420;
+
+function sleepMs(ms: number): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
 
 function errorCode(error: unknown): string {
   if (typeof error === "string") return error;
@@ -319,6 +460,14 @@ function describeError(error: unknown, text: typeof zhCopy): string {
   if (code.includes("invalid_url")) return text.invalidUrl;
   if (code.includes("unreachable")) return text.unreachable;
   if (code.includes("invalid_credentials")) return text.invalidCredentials;
+  if (code.includes("invalid_invite_code_is_request"))
+    return text.inviteCodeIsRequest;
+  if (code.includes("invite_code_device_mismatch"))
+    return text.inviteCodeDeviceMismatch;
+  if (code.includes("invite_code_expired")) return text.inviteCodeExpired;
+  if (code.includes("personal_license_missing"))
+    return text.personalLicenseMissing;
+  if (code.includes("invalid_applicant_")) return text.invalidApplicantInfo;
   if (code.includes("invalid_invite_code")) return text.invalidInviteCode;
   if (code.includes("hub_byoc_disabled")) return text.byocDisabled;
   const match = code.match(/server_error_([^\s"']+)/);
@@ -924,10 +1073,21 @@ export default function EnterpriseHubPage({
   }, [navigate, redirectTarget]);
 
   const [form] = Form.useForm<ConnectValues>();
+  const [requestForm] = Form.useForm<PersonalRequestPayload>();
   const [personalForm] = Form.useForm<PersonalValues>();
   const [loginTab, setLoginTab] = useState<LoginModeTab>("enterprise");
-  const [tabMinHeight, setTabMinHeight] = useState<number>(340);
-  const enterprisePanelRef = useRef<HTMLDivElement | null>(null);
+  const [personalStep, setPersonalStep] = useState<PersonalStep>("activate");
+  const [personalStepInitialized, setPersonalStepInitialized] = useState(false);
+  const [requestArtifact, setRequestArtifact] =
+    useState<PersonalRequestResult | null>(null);
+  const [lastRequestPayload, setLastRequestPayload] =
+    useState<PersonalRequestPayload | null>(null);
+  const [copiedRequest, setCopiedRequest] = useState(false);
+  const [downloadingRequest, setDownloadingRequest] = useState(false);
+  const [activatingPhase, setActivatingPhase] = useState<1 | 2>(1);
+  const [licenseDragOver, setLicenseDragOver] = useState(false);
+  const licenseDragDepth = useRef(0);
+  const licenseFileInputRef = useRef<HTMLInputElement | null>(null);
   const [status, setStatus] = useState<HubStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
@@ -996,6 +1156,12 @@ export default function EnterpriseHubPage({
         const result = await enterpriseHubApi.getStatus();
         if (current !== sequence.current) return;
         setStatus(result);
+        if (!personalStepInitialized) {
+          setPersonalStep(
+            result.personalLicense?.valid ? "licensed" : "activate",
+          );
+          setPersonalStepInitialized(true);
+        }
         emitEnterpriseHubStatusChanged(result);
         const remoteUrl = result.baseUrl || result.lastBaseUrl;
         const remoteUser = result.username || result.lastUsername;
@@ -1027,7 +1193,7 @@ export default function EnterpriseHubPage({
         }
       }
     },
-    [applySavedPreferences, form],
+    [applySavedPreferences, form, personalStepInitialized],
   );
 
   useEffect(() => {
@@ -1042,23 +1208,6 @@ export default function EnterpriseHubPage({
       window.clearInterval(timer);
     };
   }, [hubMode, refresh, status?.connected]);
-
-  useLayoutEffect(() => {
-    if (!standalone || loginTab !== "enterprise") return undefined;
-    const el = enterprisePanelRef.current;
-    if (!el) return undefined;
-    const syncHeight = () => {
-      const next = Math.ceil(el.getBoundingClientRect().height);
-      if (next > 0) {
-        setTabMinHeight((prev) => (next > prev ? next : prev));
-      }
-    };
-    syncHeight();
-    if (typeof ResizeObserver === "undefined") return undefined;
-    const observer = new ResizeObserver(syncHeight);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [loading, loginTab, standalone]);
 
   useEffect(() => {
     if (!loading && !status?.connected && focusPasswordOnMount.current) {
@@ -1147,7 +1296,116 @@ export default function EnterpriseHubPage({
     }
   };
 
-  const connectPersonal = async (values: PersonalValues) => {
+  const generatePersonalRequest = async (values: PersonalRequestPayload) => {
+    if (connecting) return;
+    const payload: PersonalRequestPayload = {
+      company: values.company.trim(),
+      username: values.username.trim(),
+      phone: values.phone.trim(),
+    };
+    const current = ++sequence.current;
+    setConnecting(true);
+    setConnectError("");
+    try {
+      const artifact = await enterpriseHubApi.createPersonalRequest(payload);
+      if (current !== sequence.current) return;
+      setLastRequestPayload(payload);
+      setRequestArtifact(artifact);
+      setCopiedRequest(false);
+      setPersonalStep("request-ready");
+    } catch (error) {
+      if (current === sequence.current) {
+        setConnectError(describeError(error, text));
+        setShakeKey((k) => k + 1);
+      }
+    } finally {
+      if (current === sequence.current) setConnecting(false);
+    }
+  };
+
+  const downloadPersonalRequest = async () => {
+    if (!lastRequestPayload || !requestArtifact || downloadingRequest) return;
+    setDownloadingRequest(true);
+    try {
+      const saved = await enterpriseHubApi.downloadPersonalRequestFile(
+        lastRequestPayload,
+        requestArtifact.filename,
+      );
+      if (saved) {
+        message.success(text.downloadRequestSuccess);
+      }
+    } catch {
+      message.error(text.downloadRequestFailed);
+    } finally {
+      setDownloadingRequest(false);
+    }
+  };
+
+  const copyPersonalRequest = () => {
+    if (!requestArtifact) return;
+    navigator.clipboard?.writeText(requestArtifact.requestCode).then(
+      () => {
+        setCopiedRequest(true);
+        message.success(text.copiedRequestToast);
+        window.setTimeout(() => setCopiedRequest(false), 1800);
+      },
+      () => {},
+    );
+  };
+
+  const activatePersonal = async (inviteCode: string) => {
+    if (connecting) return;
+    const trimmedCode = inviteCode.trim();
+    const current = ++sequence.current;
+    const startedAt = Date.now();
+    setConnecting(true);
+    setConnectError("");
+    setStale(false);
+    setActivatingPhase(1);
+    setPersonalStep("activating");
+    const phaseTimer =
+      ACTIVATION_MIN_DURATION_MS > 0
+        ? window.setTimeout(() => {
+            if (current === sequence.current) {
+              setActivatingPhase(2);
+            }
+          }, Math.round(ACTIVATION_MIN_DURATION_MS * 0.48))
+        : null;
+    try {
+      const nextStatus = await enterpriseHubApi.activatePersonal(trimmedCode);
+      const elapsed = Date.now() - startedAt;
+      const remaining = ACTIVATION_MIN_DURATION_MS - elapsed;
+      if (remaining > 0) {
+        await sleepMs(remaining);
+      }
+      if (current !== sequence.current) return;
+      setStatus(nextStatus);
+      personalForm.resetFields();
+      setPersonalStep("licensed");
+      message.success(text.activatedToast);
+    } catch (error) {
+      const elapsed = Date.now() - startedAt;
+      const remaining = ACTIVATION_ERROR_MIN_MS - elapsed;
+      if (remaining > 0) {
+        await sleepMs(remaining);
+      }
+      if (current === sequence.current) {
+        setPersonalStep("activate");
+        window.requestAnimationFrame(() => {
+          personalForm.setFieldValue("inviteCode", trimmedCode);
+        });
+        setConnectError(describeError(error, text));
+        setShakeKey((k) => k + 1);
+      }
+    } finally {
+      if (phaseTimer !== null) {
+        window.clearTimeout(phaseTimer);
+      }
+      if (current === sequence.current) setConnecting(false);
+    }
+  };
+
+  const connectPersonal = async (inviteCode?: string) => {
     if (connecting) return;
     const current = ++sequence.current;
     setConnecting(true);
@@ -1155,7 +1413,7 @@ export default function EnterpriseHubPage({
     setStale(false);
     try {
       const nextStatus = await enterpriseHubApi.connectPersonal(
-        values.inviteCode.trim(),
+        inviteCode?.trim() || undefined,
       );
       if (current !== sequence.current) return;
       setStatus(nextStatus);
@@ -1174,8 +1432,136 @@ export default function EnterpriseHubPage({
 
   const switchLoginTab = (nextTab: LoginModeTab) => {
     if (connecting || nextTab === loginTab) return;
+    if (nextTab === "personal") {
+      setPersonalStep(status?.personalLicense?.valid ? "licensed" : "activate");
+    }
     setLoginTab(nextTab);
     setConnectError("");
+    licenseDragDepth.current = 0;
+    setLicenseDragOver(false);
+  };
+
+  const switchPersonalStep = (nextStep: PersonalStep) => {
+    if (connecting || nextStep === personalStep) return;
+    setPersonalStep(nextStep);
+    setConnectError("");
+    licenseDragDepth.current = 0;
+    setLicenseDragOver(false);
+  };
+
+  const handleLicenseFile = async (file: File) => {
+    if (connecting) return;
+    if (file.size > 256 * 1024) {
+      message.error({
+        content: text.licenseFileTooLarge,
+        key: "login-form-validation",
+      });
+      return;
+    }
+    let content = "";
+    try {
+      content = await readFileAsText(file);
+    } catch {
+      message.error({
+        content: text.invalidLicenseFile,
+        key: "login-form-validation",
+      });
+      return;
+    }
+    const parsed = parseInviteCodeFromContent(content);
+    if (parsed.kind === "request") {
+      message.error({
+        content: text.inviteCodeIsRequest,
+        key: "login-form-validation",
+      });
+      return;
+    }
+    if (parsed.kind !== "invite") {
+      message.error({
+        content: text.invalidLicenseFile,
+        key: "login-form-validation",
+      });
+      return;
+    }
+    personalForm.setFieldValue("inviteCode", parsed.code);
+    clearChangedFieldErrors(personalForm, { inviteCode: parsed.code });
+    await activatePersonal(parsed.code);
+  };
+
+  const handleLicenseDragEnter = (event: React.DragEvent<HTMLElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    licenseDragDepth.current += 1;
+    if (!connecting && !licenseDragOver) {
+      setLicenseDragOver(true);
+    }
+  };
+
+  const handleLicenseDragOver = (event: React.DragEvent<HTMLElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = connecting ? "none" : "copy";
+    }
+  };
+
+  const handleLicenseDragLeave = (event: React.DragEvent<HTMLElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    licenseDragDepth.current = Math.max(0, licenseDragDepth.current - 1);
+    if (licenseDragDepth.current === 0) {
+      setLicenseDragOver(false);
+    }
+  };
+
+  const handleLicenseDrop = (event: React.DragEvent<HTMLElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    licenseDragDepth.current = 0;
+    setLicenseDragOver(false);
+    if (connecting) return;
+    const file = event.dataTransfer?.files?.[0];
+    if (file) {
+      void handleLicenseFile(file);
+    }
+  };
+
+  const handleLicenseInputChange = (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) {
+      void handleLicenseFile(file);
+    }
+  };
+
+  const handleFormFinishFailed = (errorInfo: {
+    errorFields?: Array<{ errors?: string[] }>;
+  }) => {
+    const firstError = errorInfo.errorFields?.find(
+      (field) => field.errors && field.errors.length > 0,
+    )?.errors?.[0];
+    if (firstError) {
+      message.error({
+        content: firstError,
+        key: "login-form-validation",
+      });
+    }
+  };
+
+  const clearChangedFieldErrors = <T extends object>(
+    targetForm: FormInstance<T>,
+    changedValues: Partial<T>,
+  ) => {
+    const names = Object.keys(changedValues);
+    if (names.length === 0) return;
+    (targetForm as FormInstance).setFields(
+      names.map((name) => ({
+        name: [name],
+        errors: [],
+      })),
+    );
   };
 
   const disconnect = async () => {
@@ -1435,7 +1821,7 @@ export default function EnterpriseHubPage({
                   </div>
                 ) : (
                   <div className={styles.loginLeadSlot}>
-                    <AnimatePresence mode="wait" initial={false}>
+                    <AnimatePresence initial={false}>
                       <motion.p
                         key={loginTab}
                         className={styles.loginCenterLead}
@@ -1461,6 +1847,12 @@ export default function EnterpriseHubPage({
                 role="tablist"
                 aria-label={text.title}
               >
+                <span
+                  aria-hidden="true"
+                  className={`${styles.modeTabPill} ${
+                    loginTab === "personal" ? styles.modeTabPillRight : ""
+                  }`}
+                />
                 <button
                   type="button"
                   role="tab"
@@ -1473,17 +1865,6 @@ export default function EnterpriseHubPage({
                   }`}
                   onClick={() => switchLoginTab("enterprise")}
                 >
-                  {loginTab === "enterprise" && (
-                    <motion.span
-                      layoutId="login-mode-tab-pill"
-                      className={styles.modeTabPill}
-                      transition={{
-                        type: "spring",
-                        stiffness: 460,
-                        damping: 36,
-                      }}
-                    />
-                  )}
                   <span className={styles.modeTabLabel}>
                     <Building2 size={15} aria-hidden="true" />
                     <span>{text.tabEnterprise}</span>
@@ -1501,17 +1882,6 @@ export default function EnterpriseHubPage({
                   }`}
                   onClick={() => switchLoginTab("personal")}
                 >
-                  {loginTab === "personal" && (
-                    <motion.span
-                      layoutId="login-mode-tab-pill"
-                      className={styles.modeTabPill}
-                      transition={{
-                        type: "spring",
-                        stiffness: 460,
-                        damping: 36,
-                      }}
-                    />
-                  )}
                   <span className={styles.modeTabLabel}>
                     <UserRound size={15} aria-hidden="true" />
                     <span>{text.tabPersonal}</span>
@@ -1521,26 +1891,33 @@ export default function EnterpriseHubPage({
 
               <div
                 className={styles.tabViewport}
-                style={{ minHeight: tabMinHeight }}
+                style={{
+                  height:
+                    status?.personalLicense?.expired &&
+                    loginTab === "personal" &&
+                    personalStep === "request"
+                      ? 406
+                      : 364,
+                }}
               >
-                <AnimatePresence mode="wait" initial={false}>
+                <AnimatePresence initial={false}>
                   {loginTab === "enterprise" ? (
                     <motion.div
-                      ref={enterprisePanelRef}
                       key="panel-enterprise"
                       role="tabpanel"
                       id="login-panel-enterprise"
                       aria-labelledby="login-tab-enterprise"
                       className={styles.tabPanel}
-                      initial={{ opacity: 0, x: -14 }}
+                      initial={{ opacity: 0, x: -10 }}
                       animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: 14 }}
-                      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                      exit={{ opacity: 0, x: -10 }}
+                      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
                     >
                       <Form
                         form={form}
                         layout="vertical"
-                        className={`${styles.form} ${styles.tabForm}`}
+                        validateTrigger="onSubmit"
+                        className={`${styles.form} ${styles.tabForm} ${styles.formNoInlineError}`}
                         requiredMark={false}
                         initialValues={{
                           baseUrl: remembered.baseUrl || DEFAULT_HUB_URL,
@@ -1552,6 +1929,7 @@ export default function EnterpriseHubPage({
                             : "",
                         }}
                         onValuesChange={(changed: Partial<ConnectValues>) => {
+                          clearChangedFieldErrors(form, changed);
                           if (typeof changed.baseUrl === "string") {
                             setWatchedUrl(changed.baseUrl);
                             const typed = changed.baseUrl
@@ -1581,9 +1959,11 @@ export default function EnterpriseHubPage({
                         onFinish={(values: ConnectValues) =>
                           void connect(values)
                         }
+                        onFinishFailed={handleFormFinishFailed}
                       >
                         <Form.Item
                           name="baseUrl"
+                          help={false}
                           label={
                             <span className={styles.fieldLabel}>
                               <span>{text.server}</span>
@@ -1601,7 +1981,7 @@ export default function EnterpriseHubPage({
                             {
                               required: true,
                               whitespace: true,
-                              message: text.invalidUrl,
+                              message: text.serverRequired,
                             },
                           ]}
                         >
@@ -1651,6 +2031,7 @@ export default function EnterpriseHubPage({
 
                         <Form.Item
                           name="username"
+                          help={false}
                           label={
                             <span className={styles.fieldLabel}>
                               {text.username}
@@ -1660,7 +2041,7 @@ export default function EnterpriseHubPage({
                             {
                               required: true,
                               whitespace: true,
-                              message: text.usernamePlaceholder,
+                              message: text.usernameRequired,
                             },
                           ]}
                         >
@@ -1677,6 +2058,7 @@ export default function EnterpriseHubPage({
 
                         <Form.Item
                           name="password"
+                          help={false}
                           label={
                             <span className={styles.fieldLabel}>
                               <span>{text.password}</span>
@@ -1693,7 +2075,7 @@ export default function EnterpriseHubPage({
                           rules={[
                             {
                               required: true,
-                              message: text.passwordPlaceholder,
+                              message: text.passwordRequired,
                             },
                           ]}
                         >
@@ -1763,108 +2145,569 @@ export default function EnterpriseHubPage({
                     </motion.div>
                   ) : (
                     <motion.div
-                      key="panel-personal"
+                      key={`panel-personal-${personalStep}`}
                       role="tabpanel"
                       id="login-panel-personal"
                       aria-labelledby="login-tab-personal"
                       className={styles.tabPanel}
-                      initial={{ opacity: 0, x: 14 }}
+                      initial={{ opacity: 0, x: 10 }}
                       animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -14 }}
-                      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                      exit={{ opacity: 0, x: 10 }}
+                      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
                     >
-                      <Form
-                        form={personalForm}
-                        layout="vertical"
-                        className={`${styles.form} ${styles.tabForm}`}
-                        requiredMark={false}
-                        onValuesChange={() => {
-                          if (connectError) setConnectError("");
-                        }}
-                        onFinish={(values: PersonalValues) =>
-                          void connectPersonal(values)
-                        }
-                      >
-                        <Form.Item
-                          name="inviteCode"
-                          label={
-                            <span className={styles.fieldLabel}>
-                              {text.inviteCodeLabel}
-                            </span>
-                          }
-                          rules={[
-                            {
-                              required: true,
-                              whitespace: true,
-                              message: text.inviteCodeRequired,
-                            },
-                          ]}
-                        >
-                          <Input
-                            size="large"
-                            disabled={connecting}
-                            placeholder={text.inviteCodePlaceholder}
-                            autoComplete="off"
-                            maxLength={128}
-                            prefix={
-                              <Ticket size={16} className={styles.inputIcon} />
-                            }
-                          />
-                        </Form.Item>
+                      {personalStep === "licensed" &&
+                      status?.personalLicense?.valid ? (
+                        <div className={styles.tabForm}>
+                          <motion.div
+                            className={styles.licensedCard}
+                            initial={{ opacity: 0, y: 8, scale: 0.975 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            transition={{
+                              duration: 0.32,
+                              ease: [0.22, 1, 0.36, 1],
+                            }}
+                          >
+                            <div className={styles.licensedHero}>
+                              <motion.div
+                                className={styles.licensedEmblem}
+                                initial={{ scale: 0.72, opacity: 0 }}
+                                animate={{ scale: 1, opacity: 1 }}
+                                transition={{
+                                  type: "spring",
+                                  stiffness: 380,
+                                  damping: 22,
+                                  delay: 0.06,
+                                }}
+                              >
+                                <span
+                                  className={styles.licensedEmblemRipple}
+                                  aria-hidden="true"
+                                />
+                                <ShieldCheck size={20} strokeWidth={2} />
+                              </motion.div>
+                              <div className={styles.licensedHeroCopy}>
+                                <strong>{text.licensedBadge}</strong>
+                                <span>{text.licensedActiveSub}</span>
+                              </div>
+                            </div>
 
-                        <div className={styles.personalInfoCard}>
-                          <div className={styles.personalInfoItem}>
-                            <span className={styles.personalInfoIcon}>
-                              <Laptop size={14} />
-                            </span>
-                            <div>
-                              <strong>{text.personalFeature1Title}</strong>
-                              <span>{text.personalFeature1Desc}</span>
+                            <div className={styles.licensedMetaList}>
+                              <div className={styles.licensedMetaRow}>
+                                <span className={styles.licensedMetaLabel}>
+                                  <User size={13} />
+                                  <span>{text.applicantUsernameLabel}</span>
+                                </span>
+                                <strong className={styles.licensedMetaValue}>
+                                  {status.personalLicense.username}
+                                </strong>
+                              </div>
+                              <div className={styles.licensedMetaRow}>
+                                <span className={styles.licensedMetaLabel}>
+                                  <Building2 size={13} />
+                                  <span>{text.applicantCompanyLabel}</span>
+                                </span>
+                                <span className={styles.licensedMetaValue}>
+                                  {status.personalLicense.company}
+                                </span>
+                              </div>
+                              <div className={styles.licensedMetaRow}>
+                                <span className={styles.licensedMetaLabel}>
+                                  <Phone size={13} />
+                                  <span>{text.applicantPhoneLabel}</span>
+                                </span>
+                                <span
+                                  className={`${styles.licensedMetaValue} ${styles.licensedMetaMono}`}
+                                >
+                                  {status.personalLicense.phone}
+                                </span>
+                              </div>
+                              <div className={styles.licensedMetaRow}>
+                                <span className={styles.licensedMetaLabel}>
+                                  <Clock size={13} />
+                                  <span>{text.licensedValidityLabel}</span>
+                                </span>
+                                <span className={styles.licensedMetaValidity}>
+                                  {status.personalLicense.expiresAt
+                                    ? new Intl.DateTimeFormat(locale, {
+                                        year: "numeric",
+                                        month: "2-digit",
+                                        day: "2-digit",
+                                      }).format(
+                                        new Date(
+                                          status.personalLicense.expiresAt *
+                                            1000,
+                                        ),
+                                      )
+                                    : text.licensedPermanent}
+                                </span>
+                              </div>
+                            </div>
+                          </motion.div>
+
+                          <div className={styles.stepSwitchRow}>
+                            <button
+                              type="button"
+                              className={styles.stepLinkBtn}
+                              disabled={connecting}
+                              onClick={() => switchPersonalStep("activate")}
+                            >
+                              {text.switchInviteCodeLink}
+                            </button>
+                          </div>
+
+                          <Button
+                            type="primary"
+                            size="large"
+                            block
+                            disabled={false}
+                            autoInsertSpace={false}
+                            onClick={() => void connectPersonal()}
+                            className={`${styles.btnPrimary} ${
+                              styles.submitBtn
+                            } ${styles.tabSubmitBtn} ${
+                              connecting ? styles.btnPrimaryConnecting : ""
+                            }`}
+                            icon={
+                              connecting ? (
+                                <Loader2 size={16} className={styles.spin} />
+                              ) : (
+                                <LogIn size={16} />
+                              )
+                            }
+                          >
+                            {connecting
+                              ? text.connecting
+                              : text.personalEnterBtn}
+                          </Button>
+                        </div>
+                      ) : personalStep === "activating" ? (
+                        <div
+                          className={`${styles.tabForm} ${styles.activatingStage}`}
+                          role="status"
+                          aria-live="polite"
+                        >
+                          <div className={styles.activatingOrbit}>
+                            <span
+                              className={styles.activatingAura}
+                              aria-hidden="true"
+                            />
+                            <svg
+                              className={styles.activatingRingSvg}
+                              viewBox="0 0 84 84"
+                              aria-hidden="true"
+                            >
+                              <circle
+                                cx="42"
+                                cy="42"
+                                r="38"
+                                className={styles.activatingTrack}
+                              />
+                              <circle
+                                cx="42"
+                                cy="42"
+                                r="38"
+                                className={styles.activatingArc}
+                              />
+                            </svg>
+                            <div className={styles.activatingCore}>
+                              <ShieldCheck size={24} strokeWidth={1.9} />
                             </div>
                           </div>
-                          <div className={styles.personalInfoItem}>
-                            <span className={styles.personalInfoIcon}>
-                              <Cpu size={14} />
-                            </span>
-                            <div>
-                              <strong>{text.personalFeature2Title}</strong>
-                              <span>{text.personalFeature2Desc}</span>
-                            </div>
+
+                          <strong className={styles.activatingTitle}>
+                            {text.activatingTitle}
+                          </strong>
+
+                          <div className={styles.activatingSubSlot}>
+                            <AnimatePresence initial={false}>
+                              <motion.span
+                                key={`phase-${activatingPhase}`}
+                                className={styles.activatingSubText}
+                                initial={{ opacity: 0, y: 5 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -5 }}
+                                transition={{
+                                  duration: 0.22,
+                                  ease: [0.22, 1, 0.36, 1],
+                                }}
+                              >
+                                {activatingPhase === 1
+                                  ? text.activatingPhase1
+                                  : text.activatingPhase2}
+                              </motion.span>
+                            </AnimatePresence>
                           </div>
-                          <div className={styles.personalInfoItem}>
-                            <span className={styles.personalInfoIcon}>
-                              <ShieldCheck size={14} />
-                            </span>
-                            <div>
-                              <strong>{text.personalFeature3Title}</strong>
-                              <span>{text.personalFeature3Desc}</span>
-                            </div>
+
+                          <div
+                            className={styles.activatingProgressTrack}
+                            aria-hidden="true"
+                          >
+                            <motion.div
+                              className={styles.activatingProgressBar}
+                              initial={{ scaleX: 0.08 }}
+                              animate={{ scaleX: 0.94 }}
+                              transition={{
+                                duration: 1.25,
+                                ease: [0.22, 1, 0.36, 1],
+                              }}
+                            />
                           </div>
                         </div>
+                      ) : personalStep === "request-ready" &&
+                        requestArtifact ? (
+                        <div className={styles.tabForm}>
+                          <div className={styles.requestStatusBanner}>
+                            <CheckCircle2
+                              size={16}
+                              className={styles.requestStatusIcon}
+                            />
+                            <div className={styles.requestStatusCopy}>
+                              <strong>{text.requestReadyBadge}</strong>
+                              <span>{text.requestReadyTip}</span>
+                            </div>
+                          </div>
 
-                        <Button
-                          type="primary"
-                          size="large"
-                          block
-                          htmlType="submit"
-                          disabled={false}
-                          autoInsertSpace={false}
-                          className={`${styles.btnPrimary} ${
-                            styles.submitBtn
-                          } ${styles.tabSubmitBtn} ${
-                            connecting ? styles.btnPrimaryConnecting : ""
-                          }`}
-                          icon={
-                            connecting ? (
-                              <Loader2 size={16} className={styles.spin} />
-                            ) : (
-                              <LogIn size={16} />
-                            )
+                          <div className={styles.requestFieldGroup}>
+                            <span className={styles.fieldLabel}>
+                              {text.requestCodeFieldLabel}
+                            </span>
+                            <div className={styles.requestTokenBox}>
+                              <span
+                                className={styles.requestTokenValue}
+                                title={requestArtifact.requestCode}
+                              >
+                                {requestArtifact.requestCode}
+                              </span>
+                              <button
+                                type="button"
+                                className={`${styles.requestInlineCopyBtn} ${
+                                  copiedRequest
+                                    ? styles.requestInlineCopyBtnDone
+                                    : ""
+                                }`}
+                                onClick={copyPersonalRequest}
+                              >
+                                {copiedRequest ? (
+                                  <Check size={13} />
+                                ) : (
+                                  <Copy size={13} />
+                                )}
+                                <span>
+                                  {copiedRequest
+                                    ? text.copiedRequestBtn
+                                    : text.copyRequestBtn}
+                                </span>
+                              </button>
+                            </div>
+                          </div>
+
+                          <Button
+                            size="large"
+                            block
+                            className={styles.requestDownloadBtn}
+                            loading={downloadingRequest}
+                            icon={<Download size={15} />}
+                            onClick={() => void downloadPersonalRequest()}
+                          >
+                            {text.downloadRequestBtn}
+                          </Button>
+
+                          <div className={styles.stepSwitchRow}>
+                            <button
+                              type="button"
+                              className={styles.stepLinkBtn}
+                              disabled={connecting}
+                              onClick={() => switchPersonalStep("request")}
+                            >
+                              {text.backToRequestLink}
+                            </button>
+                          </div>
+
+                          <Button
+                            type="primary"
+                            size="large"
+                            block
+                            autoInsertSpace={false}
+                            onClick={() => switchPersonalStep("activate")}
+                            className={`${styles.btnPrimary} ${styles.submitBtn} ${styles.tabSubmitBtn}`}
+                            icon={<ArrowRight size={16} />}
+                          >
+                            {text.goActivateBtn}
+                          </Button>
+                        </div>
+                      ) : personalStep === "activate" ? (
+                        <Form
+                          form={personalForm}
+                          layout="vertical"
+                          validateTrigger="onSubmit"
+                          className={`${styles.form} ${styles.tabForm} ${styles.formNoInlineError}`}
+                          requiredMark={false}
+                          onDragEnter={handleLicenseDragEnter}
+                          onDragOver={handleLicenseDragOver}
+                          onDragLeave={handleLicenseDragLeave}
+                          onDrop={handleLicenseDrop}
+                          onValuesChange={(changed: Partial<PersonalValues>) => {
+                            clearChangedFieldErrors(personalForm, changed);
+                            if (connectError) setConnectError("");
+                          }}
+                          onFinish={(values: PersonalValues) =>
+                            void activatePersonal(values.inviteCode)
                           }
+                          onFinishFailed={handleFormFinishFailed}
                         >
-                          {connecting ? text.connecting : text.personalSubmit}
-                        </Button>
-                      </Form>
+                          <input
+                            ref={licenseFileInputRef}
+                            type="file"
+                            hidden
+                            style={{ display: "none" }}
+                            accept=".lic,.ndlic,.txt,.json,text/plain,application/json"
+                            tabIndex={-1}
+                            onChange={handleLicenseInputChange}
+                          />
+
+                          <button
+                            type="button"
+                            disabled={connecting}
+                            className={`${styles.licenseDropZone} ${
+                              licenseDragOver
+                                ? styles.licenseDropZoneActive
+                                : ""
+                            }`}
+                            onClick={() =>
+                              licenseFileInputRef.current?.click()
+                            }
+                          >
+                            <FileUp
+                              size={32}
+                              strokeWidth={1.5}
+                              className={styles.licenseDropIcon}
+                            />
+                            <strong className={styles.licenseDropTitle}>
+                              {text.licenseDropTitle}
+                            </strong>
+                            <span className={styles.licenseDropHint}>
+                              {text.licenseDropHint}
+                            </span>
+                          </button>
+
+                          <div className={styles.activateDivider} aria-hidden="true">
+                            <span>{text.licenseOrDivider}</span>
+                          </div>
+
+                          <Form.Item
+                            name="inviteCode"
+                            help={false}
+                            rules={[
+                              {
+                                required: true,
+                                whitespace: true,
+                                message: text.inviteCodeRequired,
+                              },
+                            ]}
+                          >
+                            <Input
+                              size="large"
+                              allowClear
+                              disabled={connecting}
+                              placeholder={text.inviteCodePlaceholder}
+                              autoComplete="off"
+                              maxLength={2048}
+                              className={styles.inviteCodeInput}
+                              prefix={
+                                <KeyRound
+                                  size={16}
+                                  className={styles.inputIcon}
+                                />
+                              }
+                            />
+                          </Form.Item>
+
+                          <div className={styles.stepSwitchRow}>
+                            <button
+                              type="button"
+                              className={styles.stepLinkBtn}
+                              disabled={connecting}
+                              onClick={() => switchPersonalStep("request")}
+                            >
+                              {text.needRequestCodeLink}
+                            </button>
+                          </div>
+
+                          <Button
+                            type="primary"
+                            size="large"
+                            block
+                            htmlType="submit"
+                            disabled={false}
+                            autoInsertSpace={false}
+                            className={`${styles.btnPrimary} ${
+                              styles.submitBtn
+                            } ${styles.tabSubmitBtn} ${
+                              connecting ? styles.btnPrimaryConnecting : ""
+                            }`}
+                            icon={
+                              connecting ? (
+                                <Loader2 size={16} className={styles.spin} />
+                              ) : (
+                                <ShieldCheck size={16} />
+                              )
+                            }
+                          >
+                            {connecting ? text.connecting : text.personalSubmit}
+                          </Button>
+                        </Form>
+                      ) : (
+                        <Form
+                          form={requestForm}
+                          layout="vertical"
+                          validateTrigger="onSubmit"
+                          className={`${styles.form} ${styles.tabForm} ${styles.formNoInlineError}`}
+                          requiredMark={false}
+                          initialValues={lastRequestPayload ?? undefined}
+                          onValuesChange={(
+                            changed: Partial<PersonalRequestPayload>,
+                          ) => {
+                            clearChangedFieldErrors(requestForm, changed);
+                            if (connectError) setConnectError("");
+                          }}
+                          onFinish={(values: PersonalRequestPayload) =>
+                            void generatePersonalRequest(values)
+                          }
+                          onFinishFailed={handleFormFinishFailed}
+                        >
+                          {status?.personalLicense?.expired &&
+                            !connectError && (
+                              <div
+                                className={styles.expiredInlineNotice}
+                                role="status"
+                              >
+                                <AlertCircle size={14} />
+                                <span>{text.licensedExpiredBanner}</span>
+                              </div>
+                            )}
+
+                          <Form.Item
+                            name="company"
+                            help={false}
+                            label={
+                              <span className={styles.fieldLabel}>
+                                {text.applicantCompanyLabel}
+                              </span>
+                            }
+                            rules={[
+                              {
+                                required: true,
+                                whitespace: true,
+                                message: text.applicantCompanyRequired,
+                              },
+                            ]}
+                          >
+                            <Input
+                              size="large"
+                              disabled={connecting}
+                              placeholder={text.applicantCompanyPlaceholder}
+                              maxLength={120}
+                              prefix={
+                                <Building2
+                                  size={16}
+                                  className={styles.inputIcon}
+                                />
+                              }
+                            />
+                          </Form.Item>
+
+                          <Form.Item
+                            name="username"
+                            help={false}
+                            label={
+                              <span className={styles.fieldLabel}>
+                                {text.applicantUsernameLabel}
+                              </span>
+                            }
+                            rules={[
+                              {
+                                required: true,
+                                whitespace: true,
+                                message: text.applicantUsernameRequired,
+                              },
+                            ]}
+                          >
+                            <Input
+                              size="large"
+                              disabled={connecting}
+                              placeholder={text.applicantUsernamePlaceholder}
+                              maxLength={80}
+                              prefix={
+                                <User size={16} className={styles.inputIcon} />
+                              }
+                            />
+                          </Form.Item>
+
+                          <Form.Item
+                            name="phone"
+                            help={false}
+                            label={
+                              <span className={styles.fieldLabel}>
+                                {text.applicantPhoneLabel}
+                              </span>
+                            }
+                            rules={[
+                              {
+                                required: true,
+                                whitespace: true,
+                                pattern: /^[0-9+\-\s()]{5,32}$/,
+                                message: text.applicantPhoneRequired,
+                              },
+                            ]}
+                          >
+                            <Input
+                              size="large"
+                              disabled={connecting}
+                              placeholder={text.applicantPhonePlaceholder}
+                              maxLength={32}
+                              prefix={
+                                <Phone size={16} className={styles.inputIcon} />
+                              }
+                            />
+                          </Form.Item>
+
+                          <div className={styles.stepSwitchRow}>
+                            <button
+                              type="button"
+                              className={styles.stepLinkBtn}
+                              disabled={connecting}
+                              onClick={() => switchPersonalStep("activate")}
+                            >
+                              {text.alreadyHaveCodeLink}
+                            </button>
+                          </div>
+
+                          <Button
+                            type="primary"
+                            size="large"
+                            block
+                            htmlType="submit"
+                            disabled={false}
+                            autoInsertSpace={false}
+                            className={`${styles.btnPrimary} ${
+                              styles.submitBtn
+                            } ${styles.tabSubmitBtn} ${
+                              connecting ? styles.btnPrimaryConnecting : ""
+                            }`}
+                            icon={
+                              connecting ? (
+                                <Loader2 size={16} className={styles.spin} />
+                              ) : (
+                                <KeyRound size={15} />
+                              )
+                            }
+                          >
+                            {connecting
+                              ? text.generatingRequestBtn
+                              : text.generateRequestBtn}
+                          </Button>
+                        </Form>
+                      )}
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -1917,7 +2760,8 @@ export default function EnterpriseHubPage({
             <Form
               form={form}
               layout="vertical"
-              className={styles.form}
+              validateTrigger="onSubmit"
+              className={`${styles.form} ${styles.formNoInlineError}`}
               requiredMark={false}
               initialValues={{
                 baseUrl: remembered.baseUrl || DEFAULT_HUB_URL,
@@ -1929,6 +2773,7 @@ export default function EnterpriseHubPage({
                   : "",
               }}
               onValuesChange={(changed: Partial<ConnectValues>) => {
+                clearChangedFieldErrors(form, changed);
                 if (typeof changed.baseUrl === "string") {
                   setWatchedUrl(changed.baseUrl);
                   const typed = changed.baseUrl
@@ -1950,9 +2795,11 @@ export default function EnterpriseHubPage({
                 if (connectError) setConnectError("");
               }}
               onFinish={(values: ConnectValues) => void connect(values)}
+              onFinishFailed={handleFormFinishFailed}
             >
               <Form.Item
                 name="baseUrl"
+                help={false}
                 label={
                   <span className={styles.fieldLabel}>
                     <span>{text.server}</span>
@@ -1967,7 +2814,7 @@ export default function EnterpriseHubPage({
                   {
                     required: true,
                     whitespace: true,
-                    message: text.invalidUrl,
+                    message: text.serverRequired,
                   },
                 ]}
               >
@@ -2013,6 +2860,7 @@ export default function EnterpriseHubPage({
 
               <Form.Item
                 name="username"
+                help={false}
                 label={
                   <span className={styles.fieldLabel}>{text.username}</span>
                 }
@@ -2020,7 +2868,7 @@ export default function EnterpriseHubPage({
                   {
                     required: true,
                     whitespace: true,
-                    message: text.usernamePlaceholder,
+                    message: text.usernameRequired,
                   },
                 ]}
               >
@@ -2035,6 +2883,7 @@ export default function EnterpriseHubPage({
 
               <Form.Item
                 name="password"
+                help={false}
                 label={
                   <span className={styles.fieldLabel}>
                     <span>{text.password}</span>
@@ -2045,7 +2894,7 @@ export default function EnterpriseHubPage({
                     </Tooltip>
                   </span>
                 }
-                rules={[{ required: true, message: text.passwordPlaceholder }]}
+                rules={[{ required: true, message: text.passwordRequired }]}
               >
                 <Input.Password
                   ref={passwordInputRef}
