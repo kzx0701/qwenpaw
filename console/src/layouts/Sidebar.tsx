@@ -1133,7 +1133,9 @@ export default function Sidebar({
               enterpriseConnected && enterpriseStatus?.username
                 ? enterpriseStatus.username
                 : personalActive
-                  ? authUsername || t("sidebar.personalModeTitle", "个人模式")
+                  ? enterpriseStatus?.personalLicense?.username ||
+                    authUsername ||
+                    t("sidebar.personalModeTitle", "个人模式")
                   : authUsername || t("sidebar.localWorkspace");
             const identityTitle =
               hubMode || personalActive
@@ -1177,7 +1179,8 @@ export default function Sidebar({
                   aria-hidden="true"
                 />
                 <span>
-                  {t("sidebar.personalModeSubtitle", "独立工作空间")}
+                  {enterpriseStatus?.personalLicense?.company ||
+                    t("sidebar.personalModeSubtitle", "独立工作空间")}
                 </span>
               </span>
             ) : authEnabled ? (
