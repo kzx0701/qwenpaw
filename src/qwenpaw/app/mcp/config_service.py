@@ -118,6 +118,7 @@ class MCPConfigService:
         )
         if card.config.get("managed_by") == ENTERPRISE_HUB_MCP_OWNER:
             info["headers"] = {}
+            info["source"] = "enterprise_hub"
         return MCPClientInfo.model_validate(info)
 
     async def list_clients(self) -> list[MCPClientInfo]:
@@ -265,6 +266,7 @@ class MCPConfigService:
         access: MCPAccessPolicy,
     ) -> MCPAccessPolicy:
         card = await self.load_card(client_key)
+        ensure_mcp_connection_editable(card)
         card.policy = driver_policy_from_mcp_access_update(
             card.policy,
             access,
@@ -349,14 +351,43 @@ class MCPConfigService:
         await self._driver_config.save_card(card)
         return await self.build_info_from_card(card)
 
-    async def toggle_client(self, client_key: str) -> MCPClientInfo:
+    async def toggle_client(
+        self,
+        client_key: str,
+        enabled: bool | None = None,
+    ) -> MCPClientInfo:
         card = await self.load_card(client_key)
-        card.enabled = not card.enabled
-        await self._driver_config.save_card(card)
+        if card.config.get("managed_by") == ENTERPRISE_HUB_MCP_OWNER:
+            from ...services.enterprise_hub import hub_connection_lock
+
+            async with hub_connection_lock:
+                card = await self.load_card(client_key)
+                return await self._save_enabled(card, enabled, managed=True)
+        return await self._save_enabled(card, enabled)
+
+    async def _save_enabled(
+        self,
+        card: DriverCard,
+        enabled: bool | None,
+        *,
+        managed: bool = False,
+    ) -> MCPClientInfo:
+        enabled = not card.enabled if enabled is None else enabled
+        if card.enabled == enabled:
+            return await self.build_info_from_card(card)
+        card.enabled = enabled
+        if managed and not enabled:
+            await self._driver_config.save_card(card, reload_driver=False)
+            manager = getattr(self._workspace, "driver_manager", None)
+            if manager is not None:
+                await manager.reload_driver(card.name)
+        else:
+            await self._driver_config.save_card(card)
         return await self.build_info_from_card(card)
 
     async def delete_client(self, client_key: str) -> dict[str, str]:
         card = await self.load_card(client_key)
+        ensure_mcp_connection_editable(card)
         deleted_refs: set[str] = set()
         store = self._driver_config.credential_store
         for credential_ref in iter_credential_refs(card).values():

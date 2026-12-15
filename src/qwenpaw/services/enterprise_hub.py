@@ -20,7 +20,7 @@ from pathlib import Path
 import re
 import tempfile
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx
@@ -613,7 +613,7 @@ def saved_preferences_payload(
 
 client = HubClient()
 catalog_lock = asyncio.Lock()
-_hub_connection_lock = asyncio.Lock()
+hub_connection_lock = asyncio.Lock()
 current_scope: ContextVar[dict[str, Any] | None] = ContextVar(
     "enterprise_turn_scope",
     default=None,
@@ -681,16 +681,14 @@ async def refresh_catalog() -> None:
 
 
 async def sync_catalog_on_startup(registry: Any = None) -> None:
-    """Refresh the catalog and reconcile the running default workspace."""
+    """Refresh the catalog and reconcile the running workspaces."""
+    if registry is not None and registry.agents:
+        workspace = next(iter(registry.agents.values()))
+        await refresh_enterprise_mcp(workspace, registry, all_loaded=True)
     try:
         await refresh_catalog()
     except Exception:
         logger.warning("Enterprise model catalog refresh unavailable")
-    if registry is None:
-        return
-    workspace = registry.agents.get("default")
-    if workspace is not None:
-        await sync_enterprise_mcp_best_effort(workspace)
 
 
 def _enterprise_mcp_service(item: dict[str, Any]) -> dict[str, Any]:
@@ -801,9 +799,10 @@ async def _delete_enterprise_mcp_card(driver_config: Any, card: Any) -> None:
 async def _sync_enterprise_mcp(
     workspace: Any,
     connection: HubConnection | None,
+    registry: Any = None,
+    *,
+    all_loaded: bool = False,
 ) -> int:
-    from ..app.driver_config_service import DriverConfigService
-
     items = await client.enterprise_mcp(connection) if connection else []
     services = [_enterprise_mcp_service(item) for item in items]
     keys = {
@@ -812,6 +811,39 @@ async def _sync_enterprise_mcp(
     }
     if len(keys) != len(services):
         raise HubError("server_error_invalid_response")
+
+    target = workspace.workspace_dir.resolve()
+    loaded = (
+        {item.workspace_dir.resolve() for item in registry.agents.values()}
+        if all_loaded and registry is not None
+        else set()
+    )
+    count = await _reconcile_enterprise_mcp(
+        workspace,
+        keys,
+        services,
+        connection,
+    )
+    if registry is not None:
+        for other in await _enterprise_mcp_workspaces(registry):
+            path = other.workspace_dir.resolve()
+            if path != target:
+                await _reconcile_enterprise_mcp(
+                    other,
+                    keys,
+                    services if path in loaded else [],
+                    connection,
+                )
+    return count
+
+
+async def _reconcile_enterprise_mcp(
+    workspace: Any,
+    keys: set[str],
+    services: list[dict[str, Any]],
+    connection: HubConnection | None,
+) -> int:
+    from ..app.driver_config_service import DriverConfigService
 
     driver_config = DriverConfigService(workspace)
     for card in await driver_config.list_cards(protocol="mcp"):
@@ -829,29 +861,36 @@ async def _sync_enterprise_mcp(
 async def sync_enterprise_mcp(
     workspace: Any,
     connection: HubConnection | None = None,
+    registry: Any = None,
+    *,
+    all_loaded: bool = False,
 ) -> int:
     """Reconcile the current connection, including any signed-out leftovers."""
-    async with _hub_connection_lock:
+    async with hub_connection_lock:
         current = load_connection()
         if connection is not None and connection != current:
             return 0
-        return await _sync_enterprise_mcp(workspace, current)
+        return await _sync_enterprise_mcp(
+            workspace,
+            current,
+            registry,
+            all_loaded=all_loaded,
+        )
 
 
 async def sync_enterprise_mcp_best_effort(
     workspace: Any,
     connection: HubConnection | None = None,
+    registry: Any = None,
 ) -> int:
     try:
-        return await sync_enterprise_mcp(workspace, connection)
+        return await sync_enterprise_mcp(workspace, connection, registry)
     except Exception:
         logger.warning("Enterprise MCP sync unavailable")
         return 0
 
 
-async def _clear_managed_mcp(registry: Any) -> None:
-    if registry is None:
-        return
+async def _enterprise_mcp_workspaces(registry: Any) -> list[Any]:
     from ..config.utils import get_agent_dirs
 
     loaded = {
@@ -860,8 +899,48 @@ async def _clear_managed_mcp(registry: Any) -> None:
     }
     for path in await asyncio.to_thread(get_agent_dirs):
         loaded.setdefault(path.resolve(), SimpleNamespace(workspace_dir=path))
-    for workspace in loaded.values():
-        await _sync_enterprise_mcp(workspace, None)
+    return list(loaded.values())
+
+
+async def _clear_managed_mcp(registry: Any) -> None:
+    if registry is not None:
+        for workspace in await _enterprise_mcp_workspaces(registry):
+            await _reconcile_enterprise_mcp(workspace, set(), [], None)
+
+
+async def refresh_enterprise_mcp(
+    workspace: Any,
+    registry: Any,
+    *,
+    all_loaded: bool = False,
+) -> Literal["ready", "disconnected", "unavailable", "account_changed"]:
+    """Refresh MCP independently of the Hub model and credit endpoints."""
+    connection = load_connection()
+    status: Literal["ready", "disconnected", "unavailable"] = (
+        "ready" if connection is not None else "disconnected"
+    )
+    try:
+        await sync_enterprise_mcp(
+            workspace,
+            connection,
+            registry,
+            all_loaded=all_loaded,
+        )
+    except HubError as exc:
+        if str(exc) == "unauthorized" and connection is not None:
+            await _clear_expired_connection(connection, registry)
+            return (
+                "disconnected"
+                if load_connection() is None
+                else "account_changed"
+            )
+        status = "unavailable"
+    except Exception:
+        logger.warning("Enterprise MCP sync unavailable")
+        status = "unavailable"
+    if load_connection() != connection:
+        return "account_changed"
+    return status
 
 
 def safe_status_payload(
@@ -911,7 +990,7 @@ async def _clear_expired_connection(
     connection: HubConnection,
     registry: Any,
 ) -> None:
-    async with _hub_connection_lock:
+    async with hub_connection_lock:
         if load_connection() == connection:
             await _disconnect_hub(registry, expired=True)
 
@@ -985,7 +1064,7 @@ async def connect_hub(
     registry: Any = None,
 ) -> dict[str, Any]:
     result = await client.connect(base_url, username, password)
-    async with _hub_connection_lock:
+    async with hub_connection_lock:
         return await _connect_hub(
             result,
             password,
@@ -1036,6 +1115,8 @@ async def _connect_hub(
             enterprise_mcp_count = await _sync_enterprise_mcp(
                 workspace,
                 result.connection,
+                registry,
+                all_loaded=True,
             )
         except Exception:
             logger.warning("Enterprise MCP sync unavailable")
@@ -1050,7 +1131,7 @@ async def _connect_hub(
 
 
 async def disconnect_hub(registry: Any = None) -> dict[str, Any] | None:
-    async with _hub_connection_lock:
+    async with hub_connection_lock:
         return await _disconnect_hub(registry)
 
 
@@ -1096,7 +1177,11 @@ async def _sync_enterprise_mcp_for_request(
     except Exception:
         logger.warning("Enterprise MCP workspace unavailable")
         return 0
-    return await sync_enterprise_mcp_best_effort(workspace, connection)
+    return await sync_enterprise_mcp_best_effort(
+        workspace,
+        connection,
+        _workspace_registry(request),
+    )
 
 
 def _workspace_registry(request: Any) -> Any:

@@ -417,7 +417,11 @@ describe("useMCP", () => {
       await result.current.toggleEnabled(makeClient({ enabled: true }));
     });
 
-    expect(apiMocks.toggleMCPClient).toHaveBeenCalledWith("client-1");
+    expect(apiMocks.toggleMCPClient).toHaveBeenCalledWith(
+      "client-1",
+      "agent-1",
+      false,
+    );
     expect(messageMock.success).not.toHaveBeenCalled();
     expect(apiMocks.listMCPClients).toHaveBeenCalledTimes(1);
     expect(result.current.clients[0].enabled).toBe(false);

@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Body, Path, Request
 from pydantic import BaseModel, Field
@@ -170,6 +170,31 @@ async def list_mcp_clients(request: Request) -> List[MCPClientInfo]:
     return await _mcp_service(agent).list_clients()
 
 
+class EnterpriseMCPList(BaseModel):
+    status: Literal["ready", "disconnected", "unavailable", "account_changed"]
+    clients: list[MCPClientInfo]
+
+
+@router.post("/enterprise/sync", response_model=EnterpriseMCPList)
+async def sync_enterprise_mcp_clients(request: Request) -> EnterpriseMCPList:
+    """Refresh the enterprise directory for the selected agent."""
+    from ...services.enterprise_hub import refresh_enterprise_mcp
+
+    agent = await _agent_for_request(request)
+    status = await refresh_enterprise_mcp(
+        agent,
+        getattr(request.app.state, "multi_agent_manager", None),
+    )
+    clients = []
+    if status in ("ready", "unavailable"):
+        clients = [
+            client
+            for client in await _mcp_service(agent).list_clients()
+            if client.source == "enterprise_hub"
+        ]
+    return EnterpriseMCPList(status=status, clients=clients)
+
+
 @router.post(
     "",
     response_model=MCPClientInfo,
@@ -186,6 +211,10 @@ async def create_mcp_client(
     return await _mcp_service(agent).create_client(client_key, client)
 
 
+class MCPEnabledRequest(BaseModel):
+    enabled: bool
+
+
 @router.patch(
     "/toggle/{client_key:path}",
     response_model=MCPClientInfo,
@@ -194,10 +223,14 @@ async def create_mcp_client(
 async def toggle_mcp_client(
     request: Request,
     client_key: str = Path(...),
+    body: MCPEnabledRequest | None = Body(default=None),
 ) -> MCPClientInfo:
     """Toggle the enabled status of an MCP client."""
     agent = await _agent_for_request(request)
-    return await _mcp_service(agent).toggle_client(client_key)
+    return await _mcp_service(agent).toggle_client(
+        client_key,
+        body.enabled if body is not None else None,
+    )
 
 
 # ---------------------------------------------------------------------------

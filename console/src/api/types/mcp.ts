@@ -29,6 +29,7 @@ export interface MCPClientInfo {
   description: string;
   /** Whether the client is enabled */
   enabled: boolean;
+  source?: "local" | "enterprise_hub";
   /** MCP transport type */
   transport: "stdio" | "streamable_http" | "sse";
   /** Remote MCP endpoint URL for HTTP/SSE transport */
@@ -55,6 +56,11 @@ export interface MCPClientInfo {
   oauth_status: MCPClientOAuthStatus | null;
   /** Summarised MCP access policy */
   access_summary: MCPAccessSummary;
+}
+
+export interface EnterpriseMCPList {
+  status: "ready" | "disconnected" | "unavailable" | "account_changed";
+  clients: MCPClientInfo[];
 }
 
 export interface MCPOAuthStartRequest {

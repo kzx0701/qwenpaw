@@ -10,6 +10,7 @@ import { MCPClientCard, MCPHeaderRows } from "./components";
 import { useMCP } from "./useMCP";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/PageHeader";
+import { ServiceCard } from "@/components/interaction/ServiceCard";
 import styles from "./index.module.less";
 
 type MCPTransport = "stdio" | "streamable_http" | "sse";
@@ -78,6 +79,8 @@ const defaultForm = {
 
 function MCPPage() {
   const { t } = useTranslation();
+  const [pageTab, setPageTab] = useState("local");
+  const enterpriseTab = pageTab === "enterprise";
   const {
     agentId,
     clients,
@@ -85,13 +88,14 @@ function MCPPage() {
     loading,
     error,
     ready,
+    enterpriseStatus,
     toggleEnabled,
     deleteClient,
     createClient,
     updateClient,
     updatePolicy,
     refreshClients,
-  } = useMCP();
+  } = useMCP(enterpriseTab);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const visibleClients = clients.filter(
@@ -303,23 +307,8 @@ function MCPPage() {
   const isHttpTransport =
     form.transport === "streamable_http" || form.transport === "sse";
 
-  return (
-    <div className={styles.mcpPage}>
-      <PageHeader
-        current={t("mcp.title")}
-        extra={
-          ready ? (
-            <Button
-              type="primary"
-              icon={<Plus size={14} />}
-              onClick={() => setCreateModalOpen(true)}
-            >
-              {t("mcp.create")}
-            </Button>
-          ) : undefined
-        }
-      />
-
+  const localClientsPanel = (
+    <>
       {ready && (
         <div className={styles.collectionToolbar}>
           <Input
@@ -461,11 +450,95 @@ function MCPPage() {
           )}
         </>
       )}
+    </>
+  );
+
+  const enterpriseError =
+    error ||
+    (enterpriseStatus === "unavailable" ||
+    enterpriseStatus === "account_changed"
+      ? t("mcp.enterpriseSyncError")
+      : null);
+  const enterprisePanel = (
+    <>
+      {enterpriseError && !loading && (
+        <Alert
+          className={styles.loadWarning}
+          type="warning"
+          showIcon
+          message={enterpriseError}
+          action={
+            <Button onClick={() => void refreshClients()}>
+              {t("common.retry")}
+            </Button>
+          }
+        />
+      )}
+      {loading ? (
+        <div className={styles.loading}>
+          <p>{t("common.loading")}</p>
+        </div>
+      ) : ready && enterpriseStatus === "disconnected" ? (
+        <div className={styles.emptyState}>
+          <Empty description={t("mcp.enterpriseDisconnected")} />
+        </div>
+      ) : ready && clients.length > 0 ? (
+        <div className={styles.mcpGrid}>
+          {clients.map((client, index) => (
+            <Cascade key={`${agentId}:${client.key}`} index={index}>
+              <ServiceCard
+                name={client.name}
+                enabled={client.enabled}
+                onToggle={() => handleToggleEnabled(client)}
+              />
+            </Cascade>
+          ))}
+        </div>
+      ) : ready && !enterpriseError ? (
+        <div className={styles.emptyState}>
+          <Empty description={t("mcp.enterpriseEmpty")} />
+        </div>
+      ) : null}
+    </>
+  );
+
+  return (
+    <div className={styles.mcpPage}>
+      <PageHeader
+        current={t("mcp.title")}
+        extra={
+          ready && !enterpriseTab ? (
+            <Button
+              type="primary"
+              icon={<Plus size={14} />}
+              onClick={() => setCreateModalOpen(true)}
+            >
+              {t("mcp.create")}
+            </Button>
+          ) : undefined
+        }
+      />
+      <Tabs
+        activeKey={pageTab}
+        onChange={setPageTab}
+        items={[
+          {
+            key: "local",
+            label: t("mcp.localTab"),
+            children: enterpriseTab ? null : localClientsPanel,
+          },
+          {
+            key: "enterprise",
+            label: t("mcp.enterpriseTab"),
+            children: enterpriseTab ? enterprisePanel : null,
+          },
+        ]}
+      />
 
       <Modal
         centered
         title={t("mcp.create")}
-        open={ready && createModalOpen}
+        open={ready && !enterpriseTab && createModalOpen}
         onCancel={() => {
           setCreateModalOpen(false);
           resetModal();

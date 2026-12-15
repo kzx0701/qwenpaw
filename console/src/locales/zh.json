@@ -1443,6 +1443,11 @@
     "custom": "自定义"
   },
   "mcp": {
+    "localTab": "本地 MCP",
+    "enterpriseTab": "企业 MCP",
+    "enterpriseDisconnected": "连接企业 Hub 后可查看已授权的 MCP。",
+    "enterpriseEmpty": "当前账号暂无已授权的企业 MCP。",
+    "enterpriseSyncError": "企业 MCP 同步失败，请重试。",
     "title": "MCP 客户端",
     "qwenpawManaged": "新小蝶 管理",
     "qwenpawManagedHint": "由统一控制面管理，并在运行时注入支持的第三方智能体。",

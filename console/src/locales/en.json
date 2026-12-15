@@ -1608,6 +1608,11 @@
     "custom": "Custom"
   },
   "mcp": {
+    "localTab": "Local MCP",
+    "enterpriseTab": "Enterprise MCP",
+    "enterpriseDisconnected": "Connect to the Enterprise Hub to see your authorized MCPs.",
+    "enterpriseEmpty": "Your account has no authorized enterprise MCPs.",
+    "enterpriseSyncError": "Couldn't sync enterprise MCPs. Try again.",
     "title": "MCP Clients",
     "qwenpawManaged": "Newdee managed",
     "qwenpawManagedHint": "Shared control-plane configuration injected into supported third-party Agents at runtime.",

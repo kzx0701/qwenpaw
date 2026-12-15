@@ -1,6 +1,7 @@
 import { request } from "../request";
 import type {
   MCPClientInfo,
+  EnterpriseMCPList,
   MCPClientCreateRequest,
   MCPClientUpdateRequest,
   MCPToolInfo,
@@ -20,6 +21,12 @@ export const mcpApi = {
       "/mcp",
       agentId ? { headers: { "X-Agent-Id": agentId } } : undefined,
     ),
+
+  syncEnterpriseMCP: (agentId: string) =>
+    request<EnterpriseMCPList>("/mcp/enterprise/sync", {
+      method: "POST",
+      headers: { "X-Agent-Id": agentId },
+    }),
 
   /**
    * Get details of a specific MCP client
@@ -48,9 +55,11 @@ export const mcpApi = {
   /**
    * Toggle MCP client enabled status
    */
-  toggleMCPClient: (clientKey: string) =>
+  toggleMCPClient: (clientKey: string, agentId?: string, enabled?: boolean) =>
     request<MCPClientInfo>(`/mcp/toggle/${encodeURIComponent(clientKey)}`, {
       method: "PATCH",
+      ...(agentId ? { headers: { "X-Agent-Id": agentId } } : {}),
+      ...(enabled === undefined ? {} : { body: JSON.stringify({ enabled }) }),
     }),
 
   /**

@@ -22,7 +22,7 @@ export function ServiceCard({
   description?: ReactNode;
   metadata?: ReactNode;
   enabled: boolean;
-  onConfigure: () => void;
+  onConfigure?: () => void;
   onToggle: () => Promise<void> | void;
   actions?: ReactNode;
 }) {
@@ -51,26 +51,32 @@ export function ServiceCard({
             )
           )
             return;
-          onConfigure();
+          onConfigure?.();
         }}
       >
         <div className={styles.heading}>
           <h3>
-            <button type="button" onClick={onConfigure}>
-              {name}
-            </button>
+            {onConfigure ? (
+              <button type="button" onClick={onConfigure}>
+                {name}
+              </button>
+            ) : (
+              name
+            )}
           </h3>
           {description && <InlineHelp>{description}</InlineHelp>}
         </div>
         <div className={styles.metadata}>{metadata}</div>
         <div className={styles.actions}>
-          <Button
-            type="text"
-            icon={<Settings2 size={16} />}
-            onClick={onConfigure}
-          >
-            {t("common.configure")}
-          </Button>
+          {onConfigure && (
+            <Button
+              type="text"
+              icon={<Settings2 size={16} />}
+              onClick={onConfigure}
+            >
+              {t("common.configure")}
+            </Button>
+          )}
           <div className={styles.trailing}>
             {actions}
             <Switch

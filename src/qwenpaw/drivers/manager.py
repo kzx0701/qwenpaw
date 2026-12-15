@@ -214,8 +214,8 @@ class DriverManager:
         path = await self._card_store.stored_path(name)
         if path is None:
             raise DriverNotFoundError(name)
-        card = await self._card_store.load_path(path)
-        card = self._validate_card_for_registered_protocol(card)
+        stored_card = await self._card_store.load_path(path)
+        card = self._validate_card_for_registered_protocol(stored_card)
         handler = None
         if card.enabled:
             handler = await self._build_and_init_handler(card)
@@ -224,10 +224,15 @@ class DriverManager:
             async with self._lock:
                 if name in self._handler_scopes:
                     raise ValueError(
-                        f"Persistent Driver '{name}' collides with "
-                        f"a transient Driver",
+                        f"Persistent Driver '{name}' collides with a transient Driver",
                     )
-                await self._card_store.save(card)
+                current_path = await self._card_store.stored_path(name)
+                if (
+                    current_path is None
+                    or await self._card_store.load_path(current_path)
+                    != stored_card
+                ):
+                    raise DriverNotFoundError(name)
                 old = self._handlers.get(name)
                 if handler is None:
                     old = self._handlers.pop(name, None)

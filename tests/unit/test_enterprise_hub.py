@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -356,6 +357,120 @@ async def test_sync_enterprise_mcp_creates_and_prunes_managed_cards(
     await enterprise_hub.sync_enterprise_mcp(workspace)
     cards = await driver_config.list_cards(protocol="mcp")
     assert cards == []
+
+
+async def test_enterprise_mcp_switches_are_independent_of_refresh(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from qwenpaw.app.routers import mcp
+    from qwenpaw.config import utils
+
+    agents = {
+        name: FakeWorkspace(tmp_path / name) for name in ("default", "finance")
+    }
+    monkeypatch.setattr(utils, "get_agent_dirs", lambda: [])
+    connection = enterprise_hub.HubConnection(
+        "https://hub.example.com",
+        "member",
+        "desktop-session",
+    )
+    monkeypatch.setattr(enterprise_hub, "load_connection", lambda: connection)
+    items = [
+        {
+            "service_id": service,
+            "name": service.title(),
+            "proxy_url": f"/api/hub/enterprise-mcp/{service}",
+            "allowed_tools": ["lookup"],
+            "revision": 1,
+        }
+        for service in ("brain", "erp")
+    ]
+    requested = asyncio.Event()
+    release = asyncio.Event()
+    pause = False
+    fail = False
+
+    async def catalog(_request):
+        if pause:
+            requested.set()
+            await release.wait()
+        if fail:
+            return httpx.Response(502)
+        return httpx.Response(200, json={"items": items})
+
+    monkeypatch.setattr(
+        enterprise_hub,
+        "client",
+        enterprise_hub.HubClient(transport=httpx.MockTransport(catalog)),
+    )
+
+    async def agent_for_request(request):
+        return agents[request.headers["X-Agent-Id"]]
+
+    monkeypatch.setattr(mcp, "_agent_for_request", agent_for_request)
+    app = FastAPI()
+    app.state.multi_agent_manager = SimpleNamespace(agents=agents)
+    app.include_router(mcp.router)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://desktop",
+    ) as http:
+        default = {"X-Agent-Id": "default"}
+        finance = {"X-Agent-Id": "finance"}
+
+        async def sync(headers):
+            return (
+                await http.post("/mcp/enterprise/sync", headers=headers)
+            ).json()
+
+        async def disable(service, headers):
+            response = await http.patch(
+                f"/mcp/toggle/enterprise-hub-{service}",
+                headers=headers,
+                json={"enabled": False},
+            )
+            assert response.status_code == 200
+            assert response.json()["enabled"] is False
+
+        assert len((await sync(default))["clients"]) == 2
+        assert len((await sync(finance))["clients"]) == 2
+        pause = True
+        refresh = asyncio.create_task(sync(default))
+        await asyncio.wait_for(requested.wait(), timeout=3)
+        switch = asyncio.create_task(disable("erp", default))
+        release.set()
+        await asyncio.gather(refresh, switch)
+        pause = False
+        await disable("erp", default)
+        await disable("brain", finance)
+        items[1].update(name="ERP Reports", revision=2)
+
+        def enabled(payload):
+            assert all(
+                card["source"] == "enterprise_hub" and not card["headers"]
+                for card in payload["clients"]
+            )
+            return {
+                card["name"]: card["enabled"] for card in payload["clients"]
+            }
+
+        assert enabled(await sync(default)) == {
+            "Brain": True,
+            "ERP Reports": False,
+        }
+        assert enabled(await sync(finance)) == {
+            "Brain": False,
+            "ERP Reports": True,
+        }
+        fail = True
+        unavailable = await sync(default)
+        assert unavailable["status"] == "unavailable"
+        assert enabled(unavailable) == {"Brain": True, "ERP Reports": False}
+        fail = False
+        items.clear()
+        assert await sync(default) == {"status": "ready", "clients": []}
+        assert (await http.get("/mcp", headers=finance)).json() == []
 
 
 async def test_startup_and_disconnect_use_real_workspaces(

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppMessage } from "../../../hooks/useAppMessage";
 import api from "../../../api";
 import type { MCPAccessPolicy, MCPClientInfo } from "../../../api/types";
+import type { EnterpriseMCPList } from "../../../api/types/mcp";
 import { useTranslation } from "react-i18next";
 import { useAgentStore } from "../../../stores/agentStore";
 import {
@@ -15,7 +16,7 @@ type MutationOwner = {
   generation: number;
 };
 
-export function useMCP() {
+export function useMCP(enterpriseTab = false) {
   const { t } = useTranslation();
   const { selectedAgent, agents } = useAgentStore();
   const selectedAgentInfo = agents.find((item) => item.id === selectedAgent);
@@ -26,24 +27,27 @@ export function useMCP() {
   const [providerServers, setProviderServers] = useState<
     HarnessDiscoveredMCPServer[]
   >([]);
-  const [loadingAgent, setLoadingAgent] = useState<string | null>(null);
-  const [loadedAgent, setLoadedAgent] = useState<string | null>(null);
+  const [loadingView, setLoadingView] = useState<string | null>(null);
+  const [loadedView, setLoadedView] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<{
-    agentId: string;
+    view: string;
     message: string;
   } | null>(null);
+  const [enterpriseStatus, setEnterpriseStatus] =
+    useState<EnterpriseMCPList["status"]>("ready");
   const { message } = useAppMessage();
   const requestGeneration = useRef(0);
   const mutationGeneration = useRef(0);
-  const loadedAgentRef = useRef<string | null>(null);
+  const loadedViewRef = useRef<string | null>(null);
   const agentId = selectedAgent || "default";
+  const view = `${agentId}:${enterpriseTab ? "enterprise" : "local"}`;
 
   const ownsMutation = useCallback(
     (owner: MutationOwner) =>
       mutationGeneration.current === owner.generation &&
-      loadedAgentRef.current === owner.agentId &&
+      loadedViewRef.current === view &&
       (useAgentStore.getState().selectedAgent || "default") === owner.agentId,
-    [],
+    [view],
   );
 
   const captureMutationOwner = useCallback((): MutationOwner | null => {
@@ -62,9 +66,18 @@ export function useMCP() {
       (useAgentStore.getState().selectedAgent || "default") === requestedAgent;
 
     if (!isCurrentRequest()) return;
-    setLoadingAgent(requestedAgent);
+    setLoadingView(view);
     setLoadError(null);
     try {
+      if (enterpriseTab) {
+        const result = await api.syncEnterpriseMCP(requestedAgent);
+        if (!isCurrentRequest()) return;
+        setClients(result.clients);
+        setEnterpriseStatus(result.status);
+        loadedViewRef.current = view;
+        setLoadedView(view);
+        return;
+      }
       const data = await api.listMCPClients(requestedAgent);
       let discoveredServers: HarnessDiscoveredMCPServer[] = [];
       let discoveryWarning = "";
@@ -78,21 +91,31 @@ export function useMCP() {
         }
       }
       if (!isCurrentRequest()) return;
-      setClients(data);
+      setClients(data.filter((client) => client.source !== "enterprise_hub"));
       setProviderServers(discoveredServers);
-      loadedAgentRef.current = requestedAgent;
-      setLoadedAgent(requestedAgent);
+      loadedViewRef.current = view;
+      setLoadedView(view);
       if (discoveryWarning) message.warning(discoveryWarning);
     } catch (error) {
       if (!isCurrentRequest()) return;
       console.error("Failed to load MCP clients:", error);
-      const errorMessage = t("mcp.loadError");
-      setLoadError({ agentId: requestedAgent, message: errorMessage });
-      message.error(errorMessage);
+      const errorMessage = t(
+        enterpriseTab ? "mcp.enterpriseSyncError" : "mcp.loadError",
+      );
+      setLoadError({ view, message: errorMessage });
+      if (!enterpriseTab) message.error(errorMessage);
     } finally {
-      if (isCurrentRequest()) setLoadingAgent(null);
+      if (isCurrentRequest()) setLoadingView(null);
     }
-  }, [canDiscoverProviderMCP, message, selectedAgent, selectedBackend, t]);
+  }, [
+    canDiscoverProviderMCP,
+    enterpriseTab,
+    message,
+    selectedAgent,
+    selectedBackend,
+    t,
+    view,
+  ]);
 
   useEffect(() => {
     void loadClients();
@@ -186,13 +209,12 @@ export function useMCP() {
       const owner = captureMutationOwner();
       if (!owner) return;
       try {
-        await api.toggleMCPClient(client.key);
+        const enabled = !client.enabled;
+        await api.toggleMCPClient(client.key, owner.agentId, enabled);
         if (!ownsMutation(owner)) return;
         setClients((current) =>
           current.map((item) =>
-            item.key === client.key
-              ? { ...item, enabled: !client.enabled }
-              : item,
+            item.key === client.key ? { ...item, enabled } : item,
           ),
         );
       } catch {
@@ -243,9 +265,9 @@ export function useMCP() {
     [captureMutationOwner, loadClients, message, ownsMutation, t],
   );
 
-  const ready = loadedAgent === agentId;
-  const error = loadError?.agentId === agentId ? loadError.message : null;
-  const loading = loadingAgent === agentId || (!ready && !error);
+  const ready = loadedView === view;
+  const error = loadError?.view === view ? loadError.message : null;
+  const loading = loadingView === view || (!ready && !error);
 
   return {
     agentId,
@@ -254,6 +276,7 @@ export function useMCP() {
     loading,
     error,
     ready,
+    enterpriseStatus,
     createClient,
     updateClient,
     updatePolicy,

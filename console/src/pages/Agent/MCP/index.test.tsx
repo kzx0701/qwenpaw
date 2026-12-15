@@ -75,10 +75,26 @@ vi.mock("antd", () => ({
   Tabs: ({
     activeKey,
     items,
+    onChange,
   }: {
     activeKey: string;
-    items: Array<{ key: string; children: React.ReactNode }>;
-  }) => <>{items.find((item) => item.key === activeKey)?.children}</>,
+    items: Array<{ key: string; label: string; children: React.ReactNode }>;
+    onChange: (key: string) => void;
+  }) => (
+    <>
+      {items.map((item) => (
+        <button
+          type="button"
+          role="tab"
+          key={item.key}
+          onClick={() => onChange(item.key)}
+        >
+          {item.label}
+        </button>
+      ))}
+      {items.find((item) => item.key === activeKey)?.children}
+    </>
+  ),
 }));
 vi.mock("./useMCP", () => ({ useMCP: mocks.useMCP }));
 vi.mock("@/components/PageHeader", () => ({
@@ -97,6 +113,35 @@ vi.mock("@/components/PageHeader", () => ({
 }));
 vi.mock("@/components/interaction/Cascade", () => ({
   Cascade: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@/components/interaction/ServiceCard", () => ({
+  ServiceCard: ({
+    name,
+    enabled,
+    onToggle,
+    onConfigure,
+  }: {
+    name: string;
+    enabled: boolean;
+    onToggle: () => void;
+    onConfigure?: () => void;
+  }) => (
+    <>
+      <button
+        role="switch"
+        aria-checked={enabled}
+        onClick={onToggle}
+        type="button"
+      >
+        {name}
+      </button>
+      {onConfigure && (
+        <button type="button" onClick={onConfigure}>
+          Configure
+        </button>
+      )}
+    </>
+  ),
 }));
 vi.mock("@/components/interaction/SharedModal", () => ({
   SharedModal: ({
@@ -160,6 +205,7 @@ function baseState() {
     loading: false,
     error: null as string | null,
     ready: true,
+    enterpriseStatus: "ready" as const,
     createClient: mocks.createClient,
     updateClient: mocks.updateClient,
     updatePolicy: mocks.updatePolicy,
@@ -175,6 +221,49 @@ describe("MCPPage load recovery", () => {
     mocks.refreshClients.mockResolvedValue(undefined);
     mocks.createClient.mockResolvedValue(true);
     mocks.latestSubmit = null;
+  });
+
+  it("shows only per-agent switches on the enterprise tab", async () => {
+    const brain = {
+      ...client,
+      key: "brain",
+      name: "Digital Brain",
+      source: "enterprise_hub",
+    } as const;
+    const erp = { ...brain, key: "erp", name: "ERP", enabled: false };
+    mocks.useMCP.mockImplementation((enterprise: boolean) =>
+      state({ clients: enterprise ? [brain, erp] : [client] }),
+    );
+    const user = userEvent.setup();
+    const view = render(<MCPPage />);
+    await user.click(screen.getByRole("tab", { name: "mcp.enterpriseTab" }));
+    expect(screen.queryByText(client.name)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "mcp.create" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Configure" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Digital Brain" })).toBeChecked();
+    const disabled = screen.getByRole("switch", { name: "ERP" });
+    expect(disabled).not.toBeChecked();
+    await user.click(disabled);
+    expect(mocks.toggleEnabled).toHaveBeenCalledWith(erp);
+
+    mocks.useMCP.mockReturnValue(
+      state({
+        agentId: "agent-b",
+        clients: [
+          { ...brain, enabled: false },
+          { ...erp, enabled: true },
+        ],
+      }),
+    );
+    view.rerender(<MCPPage />);
+    expect(
+      screen.getByRole("switch", { name: "Digital Brain" }),
+    ).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "ERP" })).toBeChecked();
   });
 
   it.each([
