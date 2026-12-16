@@ -200,6 +200,7 @@ jobs:
       - name: Build Tauri macOS package
         env:
           ARTIFACT_PREFIX: "newdee-desktop"
+          SKIP_MACOS_ZIP: "1"
           NODE_OPTIONS: "--max-old-space-size=8192"
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -210,37 +211,20 @@ jobs:
           chmod +x scripts/pack-tauri/build_macos_pyinstaller.sh
           bash scripts/pack-tauri/build_macos_pyinstaller.sh
 
-      - name: Package macOS DMG and checksums
+      - name: Generate macOS updater checksum
         run: |
-          VERSION="${{ steps.version.outputs.version }}"
-          APP_BUNDLE="dist/tauri-macos/新小蝶桌面端.app"
-          DMG_ROOT="dist/dmg-root"
-          DMG_FILE="dist/newdee-desktop-${VERSION}-macOS.dmg"
-          ZIP_FILE="dist/newdee-desktop-${VERSION}-macOS.zip"
-          rm -rf "$DMG_ROOT" && mkdir -p "$DMG_ROOT"
-          cp -R "$APP_BUNDLE" "$DMG_ROOT/"
-          ln -s /Applications "$DMG_ROOT/Applications"
-          hdiutil create -volname "新小蝶桌面端" -srcfolder "$DMG_ROOT" \
-            -ov -format UDZO "$DMG_FILE"
-          rm -rf "$DMG_ROOT"
           (
             cd dist
-            shasum -a 256 "$(basename "$ZIP_FILE")" > "$(basename "$ZIP_FILE").sha256"
-            shasum -a 256 "$(basename "$DMG_FILE")" > "$(basename "$DMG_FILE").sha256"
             for updater_pkg in newdee-desktop-*-macOS.app.tar.gz; do
               [ -f "$updater_pkg" ] && shasum -a 256 "$updater_pkg" > "${updater_pkg}.sha256"
             done
           )
 
-      - name: Upload macOS packages
+      - name: Upload macOS updater package
         uses: actions/upload-artifact@v4
         with:
           name: newdee-standalone-macos-${{ steps.version.outputs.version }}
           path: |
-            dist/newdee-desktop-*-macOS.dmg
-            dist/newdee-desktop-*-macOS.dmg.sha256
-            dist/newdee-desktop-*-macOS.zip
-            dist/newdee-desktop-*-macOS.zip.sha256
             dist/newdee-desktop-*-macOS.app.tar.gz
             dist/newdee-desktop-*-macOS.app.tar.gz.sha256
             dist/newdee-desktop-*-macOS.app.tar.gz.sig
@@ -327,5 +311,9 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: |
-            artifacts/newdee-standalone-*/*
+            artifacts/newdee-standalone-windows-*/newdee-desktop-*-Windows-setup.exe
+            artifacts/newdee-standalone-windows-*/newdee-desktop-*-Windows-setup.exe.sha256
+            artifacts/newdee-standalone-macos-*/newdee-desktop-*-macOS.app.tar.gz
+            artifacts/newdee-standalone-macos-*/newdee-desktop-*-macOS.app.tar.gz.sha256
+            artifacts/newdee-standalone-updater/latest.json
           generate_release_notes: true
