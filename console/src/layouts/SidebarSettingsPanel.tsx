@@ -64,6 +64,8 @@ interface SidebarSettingsPanelProps {
   authEnabled?: boolean;
   onOpenAccount?: () => void;
   onLogout?: () => void;
+  enterpriseMode?: boolean;
+  onExitEnterpriseMode?: () => void;
   personalMode?: boolean;
   onExitPersonalMode?: () => void;
 }
@@ -187,6 +189,8 @@ export default function SidebarSettingsPanel({
   authEnabled = false,
   onOpenAccount,
   onLogout,
+  enterpriseMode = false,
+  onExitEnterpriseMode,
   personalMode = false,
   onExitPersonalMode,
 }: SidebarSettingsPanelProps) {
@@ -429,7 +433,7 @@ export default function SidebarSettingsPanel({
         <span>{t("sidebar.quickMenu.settings", "Settings")}</span>
       </button>
 
-      {(authEnabled || personalMode) && (
+      {(authEnabled || enterpriseMode || personalMode) && (
         <>
           <div className={styles.divider} />
           {authEnabled && (
@@ -448,17 +452,15 @@ export default function SidebarSettingsPanel({
             onClick={() => {
               if (authEnabled && onLogout) {
                 finishAction(onLogout);
+              } else if (enterpriseMode && onExitEnterpriseMode) {
+                finishAction(onExitEnterpriseMode);
               } else if (onExitPersonalMode) {
                 finishAction(onExitPersonalMode);
               }
             }}
           >
             <LogOut size={16} />
-            <span>
-              {authEnabled
-                ? t("login.logout", "Logout")
-                : t("sidebar.switchLoginMode", "切换登录模式")}
-            </span>
+            <span>{t("login.logout", "Logout")}</span>
           </button>
         </>
       )}

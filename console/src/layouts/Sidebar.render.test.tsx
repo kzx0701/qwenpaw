@@ -45,6 +45,12 @@ const mocks = vi.hoisted(() => ({
     username: string | null;
     usage: Record<string, unknown> | null;
   },
+  disconnect: vi.fn().mockResolvedValue({
+    ok: true,
+    rememberAccount: false,
+    rememberPassword: false,
+    savedProfiles: [],
+  }),
   disconnectPersonal: vi.fn().mockResolvedValue({
     ok: true,
     connected: false,
@@ -188,6 +194,7 @@ vi.mock("../api/modules/enterpriseHub", () => ({
   ENTERPRISE_HUB_STATUS_EVENT: "qwenpaw:enterprise-hub-updated",
   enterpriseHubApi: {
     getStatus: () => Promise.resolve(mocks.enterpriseHubStatus),
+    disconnect: () => mocks.disconnect(),
     disconnectPersonal: () => mocks.disconnectPersonal(),
   },
 }));
@@ -482,7 +489,7 @@ describe("Sidebar", () => {
     };
     renderWithProviders(<Sidebar selectedKey="core.chat" />);
     expect(await screen.findByText("ent-alice")).toBeInTheDocument();
-    expect(screen.getByText("hub.example.com")).toBeInTheDocument();
+    expect(screen.getByText("企业版")).toBeInTheDocument();
 
     act(() => {
       window.dispatchEvent(
@@ -495,6 +502,32 @@ describe("Sidebar", () => {
           },
         }),
       );
+    });
+    expect(
+      await screen.findByText("sidebar.connectEnterpriseHub"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows enterprise logout below Settings in quick menu and disconnects on click", async () => {
+    mocks.enterpriseHubStatus = {
+      connected: true,
+      baseUrl: "https://hub.example.com",
+      username: "ent-alice",
+      usage: null,
+    };
+    mocks.renderActualSettingsPanel = true;
+
+    renderSidebar({ selectedKey: "core.chat" });
+    expect(await screen.findByText("ent-alice")).toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+    const logoutBtn = await screen.findByRole("button", {
+      name: "Logout",
+    });
+    fireEvent.click(logoutBtn);
+
+    await waitFor(() => {
+      expect(mocks.disconnect).toHaveBeenCalledTimes(1);
     });
     expect(
       await screen.findByText("sidebar.connectEnterpriseHub"),
@@ -531,14 +564,14 @@ describe("Sidebar", () => {
 
     renderSidebar({ selectedKey: "core.chat" });
     expect(await screen.findByText("个人模式")).toBeInTheDocument();
-    expect(screen.getByText("独立工作空间")).toBeInTheDocument();
+    expect(screen.getByText("个人版")).toBeInTheDocument();
     expect(screen.queryByText("Enterprise Hub")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByText("个人模式").closest("button")!);
-    const switchBtn = await screen.findByText("切换登录模式");
+    const logoutBtn = await screen.findByRole("button", { name: "Logout" });
     expect(screen.getByTestId("probe-path")).toHaveTextContent("/chat");
 
-    fireEvent.click(switchBtn);
+    fireEvent.click(logoutBtn);
     await waitFor(() => {
       expect(mocks.disconnectPersonal).toHaveBeenCalledTimes(1);
     });
@@ -565,6 +598,7 @@ describe("Sidebar", () => {
       username: null,
       usage: null,
     };
+    mocks.disconnect.mockClear();
     mocks.disconnectPersonal.mockClear();
     mocks.inboxEvents = [];
     mocks.approvals = [];

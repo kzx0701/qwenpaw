@@ -24,7 +24,10 @@ import { useNavigate } from "react-router-dom";
 import { useAppMessage } from "../../hooks/useAppMessage";
 import { AgentStatusIndicator } from "../AgentStatusIndicator";
 import { useAgentLongPress } from "./useAgentLongPress";
-import { isAgentAvailableInChat } from "../../utils/agentVisibility";
+import {
+  isAgentAvailableInChat,
+  resolveFallbackAgentId,
+} from "../../utils/agentVisibility";
 import styles from "./index.module.less";
 
 interface AgentSelectorProps {
@@ -38,8 +41,14 @@ export default function AgentSelector({
 }: AgentSelectorProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { selectedAgent, agents, setSelectedAgent, setAgents, refreshAgents } =
-    useAgentStore();
+  const {
+    selectedAgent,
+    activeAgent,
+    agents,
+    setSelectedAgent,
+    setAgents,
+    refreshAgents,
+  } = useAgentStore();
   const { message } = useAppMessage();
   const messageRef = useRef(message);
   const translationRef = useRef(t);
@@ -112,19 +121,27 @@ export default function AgentSelector({
   };
 
   useEffect(() => {
-    if (!agents.length || selectedAgent === "default") return;
+    if (!agents.length) return;
 
     const currentAgent = agents.find((agent) => agent.id === selectedAgent);
-    if (!currentAgent) {
-      setSelectedAgent("default");
-      message.warning(t("agent.currentAgentDeleted"));
-    } else if (!isAgentAvailableInChat(currentAgent)) {
-      setSelectedAgent("default");
-    } else if (!currentAgent.enabled) {
-      setSelectedAgent("default");
-      message.warning(t("agent.currentAgentDisabled"));
+    const invalidCurrent =
+      !currentAgent ||
+      !isAgentAvailableInChat(currentAgent) ||
+      !currentAgent.enabled;
+    if (!invalidCurrent) return;
+
+    const fallbackId = resolveFallbackAgentId(agents, activeAgent);
+    if (!fallbackId || fallbackId === selectedAgent) return;
+
+    setSelectedAgent(fallbackId);
+    if (selectedAgent !== "default") {
+      if (!currentAgent) {
+        message.warning(t("agent.currentAgentDeleted"));
+      } else if (isAgentAvailableInChat(currentAgent) && !currentAgent.enabled) {
+        message.warning(t("agent.currentAgentDisabled"));
+      }
     }
-  }, [agents, message, selectedAgent, setSelectedAgent, t]);
+  }, [activeAgent, agents, message, selectedAgent, setSelectedAgent, t]);
 
   const stopSelectorAction = (event: MouseEvent<HTMLElement>) => {
     event.preventDefault();
@@ -157,8 +174,12 @@ export default function AgentSelector({
     try {
       await agentsApi.toggleAgentEnabled(agent.id, nextEnabled);
       if (!nextEnabled && selectedAgent === agent.id) {
-        setSelectedAgent("default");
-        message.info(t("agent.switchedToDefault"));
+        const fallbackId =
+          resolveFallbackAgentId(agents, activeAgent, [agent.id]) ?? "default";
+        setSelectedAgent(fallbackId);
+        if (fallbackId === "default") {
+          message.info(t("agent.switchedToDefault"));
+        }
       }
       message.success(
         nextEnabled ? t("agent.enableSuccess") : t("agent.disableSuccess"),

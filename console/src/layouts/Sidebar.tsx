@@ -567,6 +567,41 @@ export default function Sidebar({
     );
   }, []);
 
+  const handleExitEnterpriseMode = useCallback(async () => {
+    try {
+      const disconnectResult = await enterpriseHubApi.disconnect();
+      const nextStatus: HubStatus = {
+        connected: false,
+        personalMode: false,
+        baseUrl: null,
+        username: null,
+        lastBaseUrl:
+          enterpriseStatus?.baseUrl ?? enterpriseStatus?.lastBaseUrl ?? null,
+        lastUsername:
+          enterpriseStatus?.username ?? enterpriseStatus?.lastUsername ?? null,
+        usage: null,
+        rememberAccount: disconnectResult.rememberAccount,
+        rememberPassword: disconnectResult.rememberPassword,
+        savedProfiles: disconnectResult.savedProfiles,
+      };
+      setEnterpriseStatus(nextStatus);
+      emitEnterpriseHubStatusChanged(nextStatus);
+    } catch (error) {
+      message.error(
+        error instanceof Error
+          ? error.message
+          : t("common.operationFailed", "操作失败"),
+      );
+    }
+  }, [
+    enterpriseStatus?.baseUrl,
+    enterpriseStatus?.lastBaseUrl,
+    enterpriseStatus?.lastUsername,
+    enterpriseStatus?.username,
+    message,
+    t,
+  ]);
+
   const handleExitPersonalMode = useCallback(async () => {
     try {
       const result = await enterpriseHubApi.disconnectPersonal();
@@ -1149,49 +1184,31 @@ export default function Sidebar({
                       .filter(Boolean)
                       .join(" · ")
                   : t("sidebar.connectEnterpriseHub");
-            const hubHostLabel = enterpriseStatus?.baseUrl
-              ? enterpriseStatus.baseUrl
-                  .replace(/^https?:\/\//i, "")
-                  .replace(/\/+$/, "")
-              : t("sidebar.enterpriseHubConnected");
             const identitySecondaryContent = hubUsername ? (
               "新小蝶 Hub"
             ) : enterpriseConnected ? (
-              <span className={skin.identityStatus}>
-                <span
-                  className={`${skin.identityDot} ${
-                    enterpriseExhausted
-                      ? skin.identityDotWarn
-                      : skin.identityDotOnline
-                  }`}
-                  aria-hidden="true"
-                />
-                <span>
-                  {enterpriseExhausted
-                    ? t("sidebar.enterpriseHubExhausted")
-                    : hubHostLabel}
-                </span>
+              <span
+                className={`${skin.identityEdition} ${
+                  enterpriseExhausted
+                    ? skin.identityEditionExhausted
+                    : skin.identityEditionEnterprise
+                }`}
+              >
+                {enterpriseExhausted
+                  ? t("sidebar.enterpriseEditionExhausted", "企业版 · 额度已尽")
+                  : t("sidebar.enterpriseEdition", "企业版")}
               </span>
             ) : personalActive ? (
-              <span className={skin.identityStatus}>
-                <span
-                  className={`${skin.identityDot} ${skin.identityDotOnline}`}
-                  aria-hidden="true"
-                />
-                <span>
-                  {enterpriseStatus?.personalLicense?.company ||
-                    t("sidebar.personalModeSubtitle", "独立工作空间")}
-                </span>
+              <span
+                className={`${skin.identityEdition} ${skin.identityEditionPersonal}`}
+              >
+                {t("sidebar.personalEdition", "个人版")}
               </span>
             ) : authEnabled ? (
               t("sidebar.consoleAccount")
             ) : (
               <span className={skin.identityStatus}>
-                <span
-                  className={`${skin.identityDot} ${skin.identityDotIdle}`}
-                  aria-hidden="true"
-                />
-                <span>{t("sidebar.connectEnterpriseHub")}</span>
+                {t("sidebar.connectEnterpriseHub")}
               </span>
             );
 
@@ -1215,6 +1232,8 @@ export default function Sidebar({
                   authEnabled={authEnabled}
                   onOpenAccount={handleOpenAccount}
                   onLogout={handleLogout}
+                  enterpriseMode={enterpriseConnected}
+                  onExitEnterpriseMode={handleExitEnterpriseMode}
                   personalMode={personalActive}
                   onExitPersonalMode={handleExitPersonalMode}
                 />

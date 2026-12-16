@@ -36,6 +36,7 @@ export type AgentBackend = string;
 
 export interface AgentListResponse {
   agents: AgentSummary[];
+  active_agent?: string | null;
 }
 
 export interface ReorderAgentsResponse {

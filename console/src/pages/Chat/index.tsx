@@ -884,111 +884,6 @@ function sortByOrder<T extends { item: { order?: number } }>(arr: T[]): T[] {
     .sort((a, b) => (a.item.order ?? 100) - (b.item.order ?? 100));
 }
 
-/** Fetch and track multimodal capabilities for the active model. */
-function useMultimodalCapabilities(
-  refreshKey: number,
-  locationPathname: string,
-  _isChatActive: () => boolean,
-  selectedAgent: string,
-  usesQwenPawBackend: boolean,
-  sessionId: string,
-  chatId: string | null | undefined,
-) {
-  const [multimodalCaps, setMultimodalCaps] = useState<{
-    supportsMultimodal: boolean;
-    supportsImage: boolean;
-    supportsVideo: boolean;
-  }>({ supportsMultimodal: false, supportsImage: false, supportsVideo: false });
-
-  const updateCapsIfChanged = useCallback(
-    (next: {
-      supportsMultimodal: boolean;
-      supportsImage: boolean;
-      supportsVideo: boolean;
-    }) => {
-      setMultimodalCaps((prev) =>
-        prev.supportsMultimodal === next.supportsMultimodal &&
-        prev.supportsImage === next.supportsImage &&
-        prev.supportsVideo === next.supportsVideo
-          ? prev
-          : next,
-      );
-    },
-    [],
-  );
-
-  const capsRevision = useRef(0);
-  const fetchMultimodalCaps = useCallback(async () => {
-    const revision = ++capsRevision.current;
-    const noCaps = {
-      supportsMultimodal: false,
-      supportsImage: false,
-      supportsVideo: false,
-    };
-    if (!usesQwenPawBackend) {
-      updateCapsIfChanged(noCaps);
-      return;
-    }
-    try {
-      const activeModels = await loadSessionModel(selectedAgent, {
-        sessionId,
-        chatId,
-      });
-      if (revision !== capsRevision.current) return;
-      const activeProviderId = activeModels?.active_llm?.provider_id;
-      const activeModelId = activeModels?.active_llm?.model;
-      if (!activeProviderId || !activeModelId) {
-        updateCapsIfChanged(noCaps);
-        return;
-      }
-      const model = await providerApi.previewModelInfo(
-        activeProviderId,
-        activeModelId,
-      );
-      if (revision !== capsRevision.current) return;
-      updateCapsIfChanged({
-        supportsMultimodal: Boolean(
-          model?.supports_multimodal ||
-            model?.supports_image ||
-            model?.supports_video,
-        ),
-        supportsImage: model?.supports_image ?? false,
-        supportsVideo: model?.supports_video ?? false,
-      });
-    } catch {
-      if (revision === capsRevision.current) updateCapsIfChanged(noCaps);
-    }
-  }, [
-    selectedAgent,
-    sessionId,
-    chatId,
-    updateCapsIfChanged,
-    usesQwenPawBackend,
-  ]);
-
-  // Fetch caps on mount and whenever refreshKey changes
-  useEffect(() => {
-    void fetchMultimodalCaps();
-    return () => {
-      capsRevision.current += 1;
-    };
-  }, [fetchMultimodalCaps, refreshKey]);
-
-  // Re-sync caps only when navigating FROM a non-chat page back to chat.
-  const prevChatPathRef = useRef(locationPathname);
-  useEffect(() => {
-    const prev = prevChatPathRef.current;
-    prevChatPathRef.current = locationPathname;
-    const wasOutsideChat = !prev.startsWith("/chat");
-    const isNowInChat = locationPathname.startsWith("/chat");
-    if (wasOutsideChat && isNowInChat) {
-      fetchMultimodalCaps();
-    }
-  }, [locationPathname, fetchMultimodalCaps]);
-
-  return { multimodalCaps, fetchMultimodalCaps };
-}
-
 function useMessageHistoryNavigation(
   chatRef: React.RefObject<IAgentScopeRuntimeWebUIRef | null>,
   isChatActive: () => boolean,
@@ -2318,15 +2213,6 @@ export default function ChatPage() {
 
   // Use custom hooks for better separation of concerns
   const isComposingRef = useIMEComposition(isChatActive);
-  const { multimodalCaps, fetchMultimodalCaps } = useMultimodalCapabilities(
-    refreshKey,
-    location.pathname,
-    isChatActive,
-    selectedAgent,
-    usesQwenPawBackend,
-    queueSessionId,
-    backendChatId,
-  );
 
   const { setLastChatId, getLastChatId, removeLastChatId } = useAgentStore();
   const setLastChatIdRef = useRef(setLastChatId);
@@ -2345,14 +2231,6 @@ export default function ChatPage() {
   const navigateRef = useRef(navigate);
   const locationRef = useRef(location);
   locationRef.current = location;
-
-  useEffect(() => {
-    const handler = () => {
-      void fetchMultimodalCaps();
-    };
-    window.addEventListener("model-switched", handler);
-    return () => window.removeEventListener("model-switched", handler);
-  }, [fetchMultimodalCaps]);
 
   const pendingClearHistoryRef = useRef(false);
   const whisperSpeechRef = useRef<WhisperSpeechButtonRef>(null);
@@ -3508,17 +3386,6 @@ export default function ChatPage() {
     }) => {
       const { file, onSuccess, onError, onProgress } = options;
       try {
-        // Warn when model has no multimodal support
-        if (usesQwenPawBackend && !multimodalCaps.supportsMultimodal) {
-          message.warning(t("chat.attachments.multimodalWarning"));
-        } else if (
-          multimodalCaps.supportsImage &&
-          !multimodalCaps.supportsVideo &&
-          !file.type.startsWith("image/")
-        ) {
-          // Warn (not block) when only image is supported
-          message.warning(t("chat.attachments.imageOnlyWarning"));
-        }
         const sizeMb = file.size / 1024 / 1024;
         const uploadLimit = useUploadLimitStore.getState().uploadMaxSizeMb;
         if (uploadLimit !== null && sizeMb > uploadLimit) {
@@ -3551,7 +3418,7 @@ export default function ChatPage() {
         onError?.(e instanceof Error ? e : new Error(String(e)));
       }
     },
-    [multimodalCaps, t, usesQwenPawBackend],
+    [t],
   );
 
   const compactSender = filesDrawerState.kind === "workspace";
@@ -4226,21 +4093,15 @@ export default function ChatPage() {
                 trigger: function (props: { disabled?: boolean }) {
                   const uploadLimit =
                     useUploadLimitStore.getState().uploadMaxSizeMb;
-                  const tooltipKey = multimodalCaps.supportsMultimodal
-                    ? multimodalCaps.supportsImage &&
-                      !multimodalCaps.supportsVideo
-                      ? "chat.attachments.tooltipImageOnly"
-                      : "chat.attachments.tooltip"
-                    : "chat.attachments.tooltipNoMultimodal";
                   const tooltipTitle =
                     uploadLimit !== null
-                      ? `${t(tooltipKey)}, ${t(
+                      ? `${t("chat.attachments.tooltip")}, ${t(
                           "chat.attachments.fileSizeLimit",
                           {
                             limit: uploadLimit,
                           },
                         )}`
-                      : t(tooltipKey);
+                      : t("chat.attachments.tooltip");
                   return (
                     <Tooltip title={tooltipTitle}>
                       <IconButton
@@ -4566,7 +4427,6 @@ export default function ChatPage() {
     i18n.language,
     isDark,
     previewTheme,
-    multimodalCaps,
     toolRenderConfig,
     extScalar,
     extLists,

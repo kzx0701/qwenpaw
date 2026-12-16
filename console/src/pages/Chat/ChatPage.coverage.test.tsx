@@ -852,26 +852,6 @@ describe("ChatPage coverage", () => {
     expect(capturedOptions).toBeTruthy();
   });
 
-  it("re-fetches multimodal caps on model-switched event", async () => {
-    renderWithProviders(<ChatPage />, {
-      initialEntries: ["/chat/test-session"],
-    });
-    await screen.findByTestId("chat-ui");
-    await act(async () => {});
-    await waitFor(() => expect(mockGetActiveModels).toHaveBeenCalled());
-    const callsBefore = mockGetActiveModels.mock.calls.length;
-
-    act(() => {
-      window.dispatchEvent(new CustomEvent("model-switched"));
-    });
-
-    await waitFor(() =>
-      expect(mockGetActiveModels.mock.calls.length).toBeGreaterThan(
-        callsBefore,
-      ),
-    );
-  });
-
   it("handles responseParser with fallback metadata", async () => {
     renderWithProviders(<ChatPage />, {
       initialEntries: ["/chat/test-session"],
@@ -1750,10 +1730,8 @@ describe("ChatPage coverage", () => {
     }
   });
 
-  // ── file upload: multimodal warning path ───────────────────────────────
-  it("file upload warns when model has no multimodal support", async () => {
-    // The initial render has multimodalCaps all false (before async fetch resolves)
-    // So the handleFileUpload in capturedOptions will warn but not block
+  // ── file upload: no misleading multimodal warning ──────────────────────
+  it("uploads files without triggering a multimodal warning", async () => {
     renderWithProviders(<ChatPage />, {
       initialEntries: ["/chat/test-session"],
     });
@@ -1772,8 +1750,7 @@ describe("ChatPage coverage", () => {
         onError,
         onProgress: vi.fn(),
       });
-      // Should still succeed (warns but doesn't block for non-image files when no multimodal)
-      expect(true).toBe(true);
+      expect(onSuccess).toHaveBeenCalled();
     }
   });
 
@@ -2274,28 +2251,6 @@ describe("ChatPage coverage", () => {
     }
   });
 
-  // ── model-switched event with maxInputLength ───────────────────────────
-  it("model-switched refreshes capabilities for the session model", async () => {
-    renderWithProviders(<ChatPage />, {
-      initialEntries: ["/chat/test-session"],
-    });
-    await screen.findByTestId("chat-ui");
-    await act(async () => {});
-
-    // Dispatch model-switched with maxInputLength detail
-    act(() => {
-      window.dispatchEvent(
-        new CustomEvent("model-switched", {
-          detail: { maxInputLength: 65536 },
-        }),
-      );
-    });
-
-    // Capability refresh uses the session model, without rewriting history.
-    await waitFor(() => {
-      expect(mockGetActiveModels).toHaveBeenCalled();
-    });
-  });
 
   // ── qwenpaw:open-file-preview event ────────────────────────────────────
   it("handles qwenpaw:open-file-preview custom event", async () => {
