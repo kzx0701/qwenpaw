@@ -283,7 +283,12 @@ both act on it, so you do not need to pass absolute paths or an
 explicit `cwd` for ordinary work there.{extra_dirs_guidance}
 
 The agent workspace holds internal platform state (config, memory,
-sessions, skills). Do not read or write there unless the user asks.
+sessions, skills) — do not read or write those internal files unless the
+user asks. However, chat attachments uploaded by the user are saved under
+`{workspace_dir}/media/` and their exact path is given in the user
+message: when asked to analyze or process uploaded files, always read
+those exact uploaded paths directly instead of searching the project
+directory for files with the same name.
 """
 
 _EXTRA_DIRS_GUIDANCE = """
