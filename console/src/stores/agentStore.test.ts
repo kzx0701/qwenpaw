@@ -104,6 +104,22 @@ describe("agentStore", () => {
     expect(useAgentStore.getState().agents).toEqual([mockAgent("1")]);
   });
 
+  it("switches selectedAgent away from disabled default during refreshAgents", async () => {
+    mocks.listAgents.mockResolvedValue({
+      active_agent: "pnmgeh",
+      agents: [
+        { id: "default", name: "Default", enabled: false } as AgentSummary,
+        { id: "other", name: "Other", enabled: true } as AgentSummary,
+        { id: "pnmgeh", name: "小Q", enabled: true } as AgentSummary,
+      ],
+    });
+
+    await useAgentStore.getState().refreshAgents();
+
+    expect(useAgentStore.getState().selectedAgent).toBe("pnmgeh");
+    expect(useAgentStore.getState().activeAgent).toBe("pnmgeh");
+  });
+
   // ---------------------------------------------------------------------------
   // addAgent
   // ---------------------------------------------------------------------------

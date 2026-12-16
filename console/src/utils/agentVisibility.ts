@@ -8,3 +8,29 @@ import type { AgentSummary } from "../api/types/agents";
 export function isAgentAvailableInChat(agent: AgentSummary): boolean {
   return agent.available_in_chat !== false;
 }
+
+/**
+ * Pick the best enabled chat-capable agent id when the current selection is
+ * missing, hidden from Chat, or disabled.
+ */
+export function resolveFallbackAgentId(
+  agents: AgentSummary[],
+  activeAgent?: string | null,
+  excludeIds?: Iterable<string>,
+): string | null {
+  const excluded = new Set(excludeIds ?? []);
+  const selectable = agents.filter(
+    (agent) =>
+      !excluded.has(agent.id) &&
+      isAgentAvailableInChat(agent) &&
+      agent.enabled !== false,
+  );
+  if (selectable.length === 0) return null;
+  if (activeAgent) {
+    const active = selectable.find((agent) => agent.id === activeAgent);
+    if (active) return active.id;
+  }
+  const defaultAgent = selectable.find((agent) => agent.id === "default");
+  if (defaultAgent) return defaultAgent.id;
+  return selectable[0].id;
+}

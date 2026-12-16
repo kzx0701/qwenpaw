@@ -1,4 +1,4 @@
-import { Badge, Popover, Spin, Tooltip } from "antd";
+import { Badge, Popover, Progress, Spin, Tooltip } from "antd";
 import {
   CircleCheck as CheckCircleOutlined,
   Check as CheckOutlined,
@@ -8,6 +8,7 @@ import {
   Tag as TagOutlined,
 } from "lucide-react";
 import { Button, Modal } from "@agentscope-ai/design";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -22,6 +23,8 @@ import { useDesktopUpdate } from "../contexts/DesktopUpdateContext";
 import { useAppMessage } from "../hooks/useAppMessage";
 import { Slot } from "../plugins/registry/Slot";
 import { isDesktopApp } from "../tauri/backendRuntime";
+import { formatBytes } from "../utils/formatBytes";
+import { formatDisplayVersion } from "../utils/formatVersion";
 import { openExternalLink } from "../utils/openExternalLink";
 import { getReleaseNotesUrl } from "./constants";
 import styles from "./index.module.less";
@@ -66,6 +69,7 @@ export default function AppBrand({
   const { t, i18n } = useTranslation();
   const { message } = useAppMessage();
   const desktop = useDesktopUpdate();
+  const reducedMotion = useReducedMotion();
   const onDesktop = isDesktopApp();
   const [loadedVersion, setLoadedVersion] = useState("");
   const version = versionProp ?? loadedVersion;
@@ -84,9 +88,11 @@ export default function AppBrand({
   }, [versionProp]);
 
   const hasUpdate = onDesktop ? desktop.hasUpdate : false;
-  const modalVersion = onDesktop
-    ? updateModalVersion || desktop.version
-    : latestVersion;
+  const displayVersion = formatDisplayVersion(version);
+  const displayDesktopVersion = formatDisplayVersion(desktop.version);
+  const modalVersion = formatDisplayVersion(
+    onDesktop ? updateModalVersion || desktop.version : latestVersion,
+  );
   const isCheckingManual = onDesktop && desktop.checking;
   const isBackgroundActive =
     onDesktop &&
@@ -98,24 +104,43 @@ export default function AppBrand({
   const isBackgroundFailed =
     onDesktop && desktop.isBackground && desktop.phase === "failed";
   const backgroundDownloadPercent =
-    isBackgroundActive && desktop.phase === "downloading" && desktop.total
+    isBackgroundActive &&
+    desktop.phase === "downloading" &&
+    desktop.total &&
+    desktop.total > 0
       ? Math.min(99, Math.round((desktop.downloaded / desktop.total) * 100))
       : undefined;
+  const throughputBps = desktop.throughputBps ?? 0;
+  const downloadDetailLine =
+    isBackgroundActive && desktop.phase === "downloading" && desktop.total
+      ? t("sidebar.updateModal.downloadProgress", {
+          done: formatBytes(desktop.downloaded),
+          total: formatBytes(desktop.total),
+          rate: `${formatBytes(throughputBps)}/s`,
+        })
+      : null;
   const backgroundDownloadTitle =
     backgroundDownloadPercent !== undefined
-      ? `${t(
-          "sidebar.updateModal.backgroundDownloading",
-        )} ${backgroundDownloadPercent}%`
+      ? downloadDetailLine
+        ? `${t("sidebar.updateModal.backgroundDownloading")} ${backgroundDownloadPercent}% (${downloadDetailLine})`
+        : `${t("sidebar.updateModal.backgroundDownloading")} ${backgroundDownloadPercent}%`
       : t("sidebar.updateModal.backgroundDownloading");
   const backgroundFailureTitle = desktop.error?.message
     ? `${t("sidebar.updateModal.backgroundFailed")}: ${desktop.error.message}`
     : t("sidebar.updateModal.backgroundFailed");
+  const showInlineProgress =
+    isBackgroundActive ||
+    isApplyingDownloadedUpdate ||
+    isReady ||
+    isBackgroundFailed;
   const handleOpenUpdateModal = (override?: {
     version?: string;
     body?: string | null;
   }) => {
     if (!onDesktop) return;
-    const targetVersion = override?.version || desktop.version;
+    const targetVersion = formatDisplayVersion(
+      override?.version || desktop.version,
+    );
     const targetBody = override?.body?.trim() || desktop.body;
     setUpdateModalVersion(targetVersion);
     setUpdateModalOpen(true);
@@ -129,8 +154,7 @@ export default function AppBrand({
 
   const handleVersionClick = async () => {
     if (!onDesktop) return;
-    if (isBackgroundActive) {
-      message.info(backgroundDownloadTitle);
+    if (isBackgroundActive || isApplyingDownloadedUpdate) {
       return;
     }
     if (isReady || hasUpdate) {
@@ -152,7 +176,7 @@ export default function AppBrand({
     } else {
       message.success(
         t("sidebar.updateModal.upToDate", {
-          version,
+          version: displayVersion,
         }),
       );
     }
@@ -181,7 +205,6 @@ export default function AppBrand({
     <span
       className={onDesktop ? styles.versionBadgeClickable : undefined}
       aria-busy={isCheckingManual || undefined}
-      style={{ display: "inline-flex", alignItems: "center" }}
       onClick={onDesktop ? () => void handleVersionClick() : undefined}
     >
       <Badge
@@ -189,75 +212,203 @@ export default function AppBrand({
         color="#2f6cff"
         offset={[3, 1]}
       >
-        <span className={styles.versionBadge}>v{version}</span>
+        <span className={styles.versionBadge}>v{displayVersion}</span>
       </Badge>
     </span>
   ) : null;
 
-  const versionContent = (
-    <span className={styles.appBrandVersionArea}>
-      {versionBadgeNode &&
-        (onDesktop ? (
-          <Tooltip
-            title={
-              hasUpdate && desktop.version
-                ? t("sidebar.newVersion", { version: desktop.version })
-                : t("sidebar.updateModal.clickToCheck")
+  const progressFillStatus = isReady
+    ? "ready"
+    : isApplyingDownloadedUpdate
+      ? "installing"
+      : isBackgroundFailed
+        ? "failed"
+        : undefined;
+  const isIndeterminate =
+    isBackgroundActive && backgroundDownloadPercent === undefined;
+  const progressValueNow = isReady
+    ? 100
+    : isApplyingDownloadedUpdate
+      ? 100
+      : backgroundDownloadPercent;
+
+  const inlineProgressRow = (
+    <AnimatePresence initial={false}>
+      {showInlineProgress && (
+        <motion.div
+          key="version-progress-row"
+          className={styles.appBrandProgressRow}
+          initial={reducedMotion ? false : { opacity: 0, y: -2 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reducedMotion ? undefined : { opacity: 0, y: -2 }}
+          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <div
+            className={styles.appBrandProgressTrack}
+            role="progressbar"
+            aria-label={
+              isBackgroundFailed
+                ? backgroundFailureTitle
+                : isReady
+                  ? t("sidebar.updateModal.readyToInstall")
+                  : backgroundDownloadTitle
             }
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progressValueNow}
+            data-status={progressFillStatus}
           >
-            {versionBadgeNode}
-          </Tooltip>
+            <span
+              className={styles.appBrandProgressFill}
+              data-indeterminate={isIndeterminate ? "true" : undefined}
+              data-status={progressFillStatus}
+              style={
+                !isIndeterminate && progressValueNow !== undefined
+                  ? { width: `${progressValueNow}%` }
+                  : undefined
+              }
+            />
+          </div>
+
+          {isBackgroundActive && backgroundDownloadPercent !== undefined && (
+            <span className={styles.appBrandProgressText}>
+              {backgroundDownloadPercent}%
+            </span>
+          )}
+
+          {isBackgroundActive && backgroundDownloadPercent === undefined && (
+            <SyncOutlined
+              size={10}
+              data-spinning={true}
+              className={styles.appBrandUpdateIcon}
+            />
+          )}
+
+          {isReady && (
+            <Popover
+              content={
+                <div style={{ textAlign: "center" }}>
+                  <p style={{ marginBottom: 12 }}>
+                    {t("sidebar.updateModal.readyToInstallHint", {
+                      version: displayDesktopVersion,
+                    })}
+                  </p>
+                  <Button
+                    type="primary"
+                    size="small"
+                    onClick={() => void desktop.installDownloaded()}
+                    loading={isApplyingDownloadedUpdate}
+                  >
+                    {t("sidebar.updateModal.restartNow")}
+                  </Button>
+                </div>
+              }
+              title={t("sidebar.updateModal.readyToInstall")}
+              trigger="click"
+            >
+              <Tooltip title={t("sidebar.updateModal.readyToInstall")}>
+                <button
+                  type="button"
+                  aria-label={t("sidebar.updateModal.readyToInstall")}
+                  className={styles.appBrandStatusBtn}
+                >
+                  <CheckCircleOutlined
+                    size={11}
+                    className={styles.appBrandReadyIcon}
+                  />
+                </button>
+              </Tooltip>
+            </Popover>
+          )}
+
+          {isBackgroundFailed && (
+            <Tooltip title={backgroundFailureTitle}>
+              <button
+                type="button"
+                aria-label={backgroundFailureTitle}
+                className={styles.appBrandStatusBtn}
+                onClick={() => void desktop.startBackgroundDownload()}
+              >
+                <ExclamationCircleOutlined
+                  size={11}
+                  className={styles.appBrandFailedIcon}
+                />
+              </button>
+            </Tooltip>
+          )}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+
+  const tooltipTitle = isBackgroundActive
+    ? backgroundDownloadTitle
+    : isApplyingDownloadedUpdate
+      ? t("sidebar.updateModal.installing")
+      : isReady
+        ? t("sidebar.updateModal.readyToInstall")
+        : hasUpdate && desktop.version
+          ? t("sidebar.newVersion", { version: displayDesktopVersion })
+          : t("sidebar.updateModal.clickToCheck");
+
+  const activeProgressPopoverContent = (
+    <div className={styles.appBrandProgressPopover}>
+      <Progress
+        percent={progressValueNow ?? 0}
+        status="active"
+        size="small"
+        showInfo={progressValueNow !== undefined}
+      />
+      {downloadDetailLine && (
+        <span className={styles.appBrandProgressPopoverMeta}>
+          {downloadDetailLine}
+        </span>
+      )}
+    </div>
+  );
+
+  const versionAnchorNode =
+    versionBadgeNode || showInlineProgress ? (
+      <span
+        className={styles.appBrandVersionAnchor}
+        data-has-progress={showInlineProgress ? "true" : undefined}
+      >
+        {onDesktop && !(isBackgroundActive || isApplyingDownloadedUpdate) ? (
+          versionBadgeNode ? (
+            <Tooltip title={tooltipTitle}>{versionBadgeNode}</Tooltip>
+          ) : null
         ) : (
           versionBadgeNode
-        ))}
-      {isBackgroundActive && (
-        <Tooltip title={backgroundDownloadTitle}>
-          <SyncOutlined
-            size="1em"
-            data-spinning={true}
-            className={styles.appBrandUpdateIcon}
-          />
-        </Tooltip>
-      )}
-      {isReady && (
-        <Popover
-          content={
-            <div style={{ textAlign: "center" }}>
-              <p style={{ marginBottom: 12 }}>
-                {t("sidebar.updateModal.readyToInstallHint", {
-                  version: desktop.version,
-                })}
-              </p>
-              <Button
-                type="primary"
-                size="small"
-                onClick={() => void desktop.installDownloaded()}
-                loading={isApplyingDownloadedUpdate}
-              >
-                {t("sidebar.updateModal.restartNow")}
-              </Button>
-            </div>
-          }
-          title={t("sidebar.updateModal.readyToInstall")}
-          trigger="click"
-        >
-          <Tooltip title={t("sidebar.updateModal.readyToInstall")}>
-            <CheckCircleOutlined
-              size="1em"
-              className={styles.appBrandReadyIcon}
-            />
-          </Tooltip>
-        </Popover>
-      )}
-      {isBackgroundFailed && (
-        <Tooltip title={backgroundFailureTitle}>
-          <ExclamationCircleOutlined
-            size="1em"
-            className={styles.appBrandFailedIcon}
-            onClick={() => void desktop.startBackgroundDownload()}
-          />
-        </Tooltip>
-      )}
+        )}
+        {inlineProgressRow}
+      </span>
+    ) : null;
+
+  const versionAnchorWithPopover = versionAnchorNode ? (
+    onDesktop && (isBackgroundActive || isApplyingDownloadedUpdate) ? (
+      <Popover
+        title={
+          isApplyingDownloadedUpdate
+            ? t("sidebar.updateModal.installing")
+            : t("sidebar.updateModal.downloadingTo", {
+                version: displayDesktopVersion || displayVersion,
+              })
+        }
+        content={activeProgressPopoverContent}
+        trigger="click"
+      >
+        <Tooltip title={tooltipTitle}>{versionAnchorNode}</Tooltip>
+      </Popover>
+    ) : (
+      versionAnchorNode
+    )
+  ) : null;
+
+  const versionContent = (
+    <span className={styles.appBrandVersionArea}>
+      <span className={styles.appBrandVersionRow}>
+        {versionAnchorWithPopover}
+      </span>
     </span>
   );
 
@@ -336,11 +487,11 @@ export default function AppBrand({
           <div className={styles.updateModalBannerLeft}>
             <span className={styles.updateModalVersionTag}>
               <TagOutlined size="1em" />
-              Version {modalVersion || version}
+              Version {modalVersion || displayVersion}
             </span>
             <div className={styles.updateModalBannerTitle}>
               {t("sidebar.updateModal.title", {
-                version: modalVersion || version,
+                version: modalVersion || displayVersion,
               })}
             </div>
           </div>

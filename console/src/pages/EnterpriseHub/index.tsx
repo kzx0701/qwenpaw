@@ -17,7 +17,6 @@ import {
   Checkbox,
   Form,
   Input,
-  Popconfirm,
   Tooltip,
   message,
   theme,
@@ -43,7 +42,6 @@ import {
   KeyRound,
   Loader2,
   LogIn,
-  LogOut,
   Phone,
   RefreshCw,
   ShieldCheck,
@@ -1091,7 +1089,6 @@ export default function EnterpriseHubPage({
   const [status, setStatus] = useState<HubStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
-  const [disconnecting, setDisconnecting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [stale, setStale] = useState(false);
   const [connectError, setConnectError] = useState("");
@@ -1564,53 +1561,6 @@ export default function EnterpriseHubPage({
     );
   };
 
-  const disconnect = async () => {
-    const current = ++sequence.current;
-    setDisconnecting(true);
-    try {
-      const disconnectResult = await enterpriseHubApi.disconnect();
-      if (current !== sequence.current) return;
-      applySavedPreferences(disconnectResult, false);
-      const nextRemembered = saveRememberedAccount(
-        status?.baseUrl || remembered.baseUrl,
-        status?.username || remembered.username,
-      );
-      setRemembered(nextRemembered);
-      setWatchedUrl(nextRemembered.baseUrl);
-      focusPasswordOnMount.current = true;
-      const nextStatus: HubStatus = {
-        connected: false,
-        baseUrl: null,
-        username: null,
-        lastBaseUrl: nextRemembered.baseUrl,
-        lastUsername: nextRemembered.username,
-        usage: null,
-        rememberAccount: disconnectResult.rememberAccount,
-        rememberPassword: disconnectResult.rememberPassword,
-        savedProfiles: disconnectResult.savedProfiles,
-      };
-      setStatus(nextStatus);
-      emitEnterpriseHubStatusChanged(nextStatus);
-      const reconnectProfile = (disconnectResult.savedProfiles ?? []).find(
-        (item) => item.baseUrl === nextRemembered.baseUrl,
-      );
-      form.setFieldsValue({
-        baseUrl: nextRemembered.baseUrl,
-        username: nextRemembered.username,
-        password: disconnectResult.rememberPassword
-          ? reconnectProfile?.password ?? ""
-          : "",
-      });
-      setStale(false);
-      setConnectError("");
-      message.success(text.disconnectedToast);
-    } catch (error) {
-      if (current === sequence.current) message.error(errorCode(error));
-    } finally {
-      if (current === sequence.current) setDisconnecting(false);
-    }
-  };
-
   const copyHubUrl = () => {
     if (!status?.baseUrl) return;
     navigator.clipboard?.writeText(status.baseUrl).then(
@@ -1705,35 +1655,10 @@ export default function EnterpriseHubPage({
                     className={refreshing ? styles.spin : ""}
                   />
                 }
-                disabled={disconnecting}
                 onClick={() => void refresh(false)}
               >
                 {text.refresh}
               </Button>
-
-              <Popconfirm
-                title={text.disconnectConfirmTitle}
-                description={text.disconnectConfirmDesc}
-                okText={text.disconnectConfirmOk}
-                cancelText={text.cancel}
-                okButtonProps={{ danger: true }}
-                onConfirm={() => void disconnect()}
-              >
-                <Button
-                  danger
-                  className={styles.btnGhostDanger}
-                  icon={
-                    disconnecting ? (
-                      <Loader2 size={15} className={styles.spin} />
-                    ) : (
-                      <LogOut size={15} />
-                    )
-                  }
-                  disabled={refreshing || disconnecting}
-                >
-                  {disconnecting ? text.disconnecting : text.disconnect}
-                </Button>
-              </Popconfirm>
             </div>
           </header>
 

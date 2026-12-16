@@ -1125,25 +1125,6 @@ describe("ChatPage coverage", () => {
     expect(capturedOptions).toBeTruthy();
   });
 
-  it("re-fetches multimodal caps on model-switched event", async () => {
-    renderWithProviders(<ChatPage />, {
-      initialEntries: ["/chat/test-session"],
-    });
-    await screen.findByTestId("chat-ui");
-    await waitFor(() => expect(mockGetActiveModels).toHaveBeenCalled());
-    const callsBefore = mockGetActiveModels.mock.calls.length;
-
-    act(() => {
-      window.dispatchEvent(new CustomEvent("model-switched"));
-    });
-
-    await waitFor(() =>
-      expect(mockGetActiveModels.mock.calls.length).toBeGreaterThan(
-        callsBefore,
-      ),
-    );
-  });
-
   it("handles responseParser with fallback metadata", async () => {
     renderWithProviders(<ChatPage />, {
       initialEntries: ["/chat/test-session"],
@@ -1982,37 +1963,8 @@ describe("ChatPage coverage", () => {
     expect(screen.getByRole("button", { name: "Attach files" })).toBeTruthy();
   });
 
-  it("loads image capabilities when provider summaries omit models", async () => {
-    mockListProviders.mockResolvedValue([
-      { id: "openai", models: [], extra_models: [] },
-    ]);
-    mockPreviewModelInfo.mockResolvedValue({
-      id: "gpt-4",
-      supports_image: true,
-    });
-    renderWithProviders(<ChatPage />, {
-      initialEntries: ["/chat/test-session"],
-    });
-    await screen.findByTestId("chat-ui");
-    await waitFor(() =>
-      expect(mockPreviewModelInfo).toHaveBeenCalledWith("openai", "gpt-4"),
-    );
-    const onSuccess = vi.fn();
-    await act(async () => {
-      await capturedOptions.sender.attachments.customRequest({
-        file: new File(["image"], "test.png", { type: "image/png" }),
-        onSuccess,
-        onError: vi.fn(),
-      });
-    });
-    expect(onSuccess).toHaveBeenCalled();
-    expect(mockMessageWarning).not.toHaveBeenCalled();
-  });
-
-  // ── file upload: multimodal warning path ───────────────────────────────
-  it("file upload warns when model has no multimodal support", async () => {
-    // The initial render has multimodalCaps all false (before async fetch resolves)
-    // So the handleFileUpload in capturedOptions will warn but not block
+  // ── file upload: no misleading multimodal warning ──────────────────────
+  it("uploads files without showing a multimodal warning", async () => {
     renderWithProviders(<ChatPage />, {
       initialEntries: ["/chat/test-session"],
     });
@@ -2030,8 +1982,8 @@ describe("ChatPage coverage", () => {
         onError,
         onProgress: vi.fn(),
       });
-      // Should still succeed (warns but doesn't block for non-image files when no multimodal)
-      expect(true).toBe(true);
+      expect(onSuccess).toHaveBeenCalled();
+      expect(mockMessageWarning).not.toHaveBeenCalled();
     }
   });
 
@@ -2636,27 +2588,6 @@ describe("ChatPage coverage", () => {
     }
   });
 
-  // ── model-switched event with maxInputLength ───────────────────────────
-  it("model-switched refreshes capabilities for the session model", async () => {
-    renderWithProviders(<ChatPage />, {
-      initialEntries: ["/chat/test-session"],
-    });
-    await screen.findByTestId("chat-ui");
-
-    // Dispatch model-switched with maxInputLength detail
-    act(() => {
-      window.dispatchEvent(
-        new CustomEvent("model-switched", {
-          detail: { maxInputLength: 65536 },
-        }),
-      );
-    });
-
-    // Capability refresh uses the session model, without rewriting history.
-    await waitFor(() => {
-      expect(mockGetActiveModels).toHaveBeenCalled();
-    });
-  });
 
   // ── qwenpaw:open-file-preview event ────────────────────────────────────
   it("handles qwenpaw:open-file-preview custom event", async () => {

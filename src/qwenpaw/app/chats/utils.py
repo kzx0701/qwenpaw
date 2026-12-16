@@ -298,8 +298,11 @@ def build_env_context(
         )
         if working_dir is not None and str(working_dir) != str(project_dir):
             parts.append(
-                f"- Agent workspace (internal — do NOT touch unless "
-                f"the user explicitly asks): {working_dir}",
+                f"- Agent workspace (internal — do NOT touch config/memory/"
+                f"sessions unless the user explicitly asks; user-uploaded "
+                f"chat attachments in media/ and paths cited in user messages "
+                f"must be read directly instead of searching the project "
+                f"directory): {working_dir}",
             )
     elif working_dir is not None:
         parts.append(f"- Working directory: {working_dir}")

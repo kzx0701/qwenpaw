@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
     body: "",
     downloaded: 0,
     total: null as number | null,
+    throughputBps: 0,
     error: null as { message?: string } | null,
     checkForUpdate: vi.fn(),
     installDownloaded: vi.fn(),
@@ -77,6 +78,9 @@ describe("AppBrand", () => {
     mocks.desktopState.supportsLaterInstall = false;
     mocks.desktopState.version = "";
     mocks.desktopState.body = "";
+    mocks.desktopState.downloaded = 0;
+    mocks.desktopState.total = null;
+    mocks.desktopState.throughputBps = 0;
     mocks.desktopState.error = null;
     mocks.desktopState.checkForUpdate
       .mockReset()
@@ -171,7 +175,7 @@ describe("AppBrand", () => {
 
     render(<AppBrand version="2.3.0.post1008" />);
 
-    const badge = await screen.findByText("v2.3.0.post1008");
+    const badge = await screen.findByText("v2.3.0.post1.08");
     fireEvent.click(badge);
 
     await vi.waitFor(() => {
@@ -186,7 +190,7 @@ describe("AppBrand", () => {
 
     render(<AppBrand version="2.3.0.post1009" />);
 
-    const textNode = await screen.findByText("v2.3.0.post1009");
+    const textNode = await screen.findByText("v2.3.0.post1.09");
     expect(textNode.className).toMatch(/versionBadge/);
     expect(textNode.closest(".ant-badge")).not.toBeNull();
   });
@@ -200,7 +204,7 @@ describe("AppBrand", () => {
 
     render(<AppBrand version="2.3.0.post1009" />);
 
-    const badge = await screen.findByText("v2.3.0.post1009");
+    const badge = await screen.findByText("v2.3.0.post1.09");
     fireEvent.click(badge);
 
     await vi.waitFor(() => {
@@ -219,7 +223,7 @@ describe("AppBrand", () => {
 
     render(<AppBrand version="2.3.0.post1009" />);
 
-    const badge = await screen.findByText("v2.3.0.post1009");
+    const badge = await screen.findByText("v2.3.0.post1.09");
     fireEvent.click(badge);
 
     await vi.waitFor(() => {
@@ -236,20 +240,88 @@ describe("AppBrand", () => {
 
     const { container } = render(<AppBrand version="2.3.0.post1010" />);
 
-    const textNode = await screen.findByText("v2.3.0.post1010");
+    const textNode = await screen.findByText("v2.3.0.post1.10");
     expect(container.querySelector('[data-spinning="true"]')).toBeNull();
     expect(container.querySelector('[data-checking="true"]')).toBeNull();
     expect(textNode.closest('[aria-busy="true"]')).not.toBeNull();
   });
 
-  it("still renders spinning icon for active background update download", async () => {
+  it("still renders spinning icon and indeterminate progress bar when total is unknown", async () => {
     mocks.isDesktopApp.mockReturnValue(true);
     mocks.desktopState.isBackground = true;
     mocks.desktopState.phase = "downloading";
+    mocks.desktopState.total = null;
 
     const { container } = render(<AppBrand version="2.3.0.post1010" />);
 
-    await screen.findByText("v2.3.0.post1010");
+    await screen.findByText("v2.3.0.post1.10");
     expect(container.querySelector('[data-spinning="true"]')).not.toBeNull();
+    const bar = screen.getByRole("progressbar");
+    expect(bar).toBeInTheDocument();
+    expect(
+      bar.querySelector('[data-indeterminate="true"]'),
+    ).not.toBeNull();
+  });
+
+  it("renders determinate percentage and progress bar below version while downloading", async () => {
+    mocks.isDesktopApp.mockReturnValue(true);
+    mocks.desktopState.isBackground = true;
+    mocks.desktopState.phase = "downloading";
+    mocks.desktopState.version = "2.4.0";
+    mocks.desktopState.downloaded = 450;
+    mocks.desktopState.total = 1000;
+    mocks.desktopState.throughputBps = 1024 * 1024;
+
+    render(<AppBrand version="2.3.0.post1010" />);
+
+    const versionNode = await screen.findByText("v2.3.0.post1.10");
+    expect(await screen.findByText("45%")).toBeVisible();
+    const bar = screen.getByRole("progressbar");
+    expect(bar).toHaveAttribute("aria-valuenow", "45");
+    const fill = bar.firstElementChild as HTMLElement;
+    expect(fill.style.width).toBe("45%");
+
+    fireEvent.click(versionNode);
+    expect(mocks.message.info).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText("sidebar.updateModal.downloadingTo"),
+    ).toBeInTheDocument();
+  });
+
+  it("formats remote update modal version from SemVer post metadata", async () => {
+    mocks.isDesktopApp.mockReturnValue(true);
+    mocks.desktopState.checkForUpdate.mockResolvedValueOnce({
+      status: "available",
+      info: {
+        version: "2.3.0+post.1014",
+        body: "Release notes",
+        supportsLaterInstall: true,
+      },
+    });
+
+    render(<AppBrand version="2.3.0.post1013" />);
+
+    fireEvent.click(await screen.findByText("v2.3.0.post1.13"));
+    expect(
+      await screen.findByText("Version 2.3.0.post1.14"),
+    ).toBeInTheDocument();
+  });
+
+  it("renders ready and failed progress bar states below version", async () => {
+    mocks.isDesktopApp.mockReturnValue(true);
+    mocks.desktopState.isBackground = true;
+    mocks.desktopState.phase = "downloaded";
+    mocks.desktopState.version = "2.4.0";
+
+    const { rerender } = render(<AppBrand version="2.3.0.post1010" />);
+    const readyBar = await screen.findByRole("progressbar");
+    expect(readyBar).toHaveAttribute("data-status", "ready");
+    expect(readyBar).toHaveAttribute("aria-valuenow", "100");
+
+    mocks.desktopState.phase = "failed";
+    mocks.desktopState.error = { message: "network timeout" };
+    rerender(<AppBrand version="2.3.0.post1010" />);
+    const failedBar = await screen.findByRole("progressbar");
+    expect(failedBar).toHaveAttribute("data-status", "failed");
   });
 });

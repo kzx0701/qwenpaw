@@ -124,3 +124,5 @@ def test_normal_prompt_uses_session_project_snapshot(tmp_path):
     assert str(project_dir) in prompt
     assert str(workspace_dir) in prompt
     assert "Agent workspace (internal" in prompt
+    assert "media/" in prompt
+    assert "uploaded" in prompt

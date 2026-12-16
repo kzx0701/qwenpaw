@@ -3,6 +3,8 @@ import { Button } from "@agentscope-ai/design";
 import { type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDesktopUpdate } from "../../contexts/DesktopUpdateContext";
+import { formatBytes } from "../../utils/formatBytes";
+import { formatDisplayVersion } from "../../utils/formatVersion";
 import styles from "./index.module.less";
 
 export function UpdateTakeoverGate({ children }: { children: ReactNode }) {
@@ -17,18 +19,6 @@ export function UpdateTakeoverGate({ children }: { children: ReactNode }) {
 }
 
 const KEY_PREFIX = "sidebar.updateModal";
-
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB"];
-  let i = 0;
-  let v = bytes;
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024;
-    i++;
-  }
-  return `${v.toFixed(v >= 100 || i === 0 ? 0 : 1)} ${units[i]}`;
-}
 
 function UpdateTakeoverPage() {
   const { t } = useTranslation();
@@ -74,7 +64,9 @@ function UpdateTakeoverPage() {
   const subtitle =
     update.phase === "checking"
       ? t(`${KEY_PREFIX}.checkingHint`)
-      : t(`${KEY_PREFIX}.downloadingTo`, { version: update.version });
+      : t(`${KEY_PREFIX}.downloadingTo`, {
+          version: formatDisplayVersion(update.version),
+        });
 
   return (
     <div className={styles.takeover}>

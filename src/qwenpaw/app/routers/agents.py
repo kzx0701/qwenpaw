@@ -117,6 +117,7 @@ class AgentListResponse(BaseModel):
     """Response for listing agents."""
 
     agents: list[AgentSummary]
+    active_agent: str | None = None
 
 
 class MemoryGraphNode(BaseModel):
@@ -610,7 +611,10 @@ async def list_agents(request: Request = None) -> AgentListResponse:
                 ),
             )
 
-    return AgentListResponse(agents=agents)
+    return AgentListResponse(
+        agents=agents,
+        active_agent=config.agents.active_agent,
+    )
 
 
 @router.put(

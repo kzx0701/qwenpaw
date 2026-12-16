@@ -302,15 +302,14 @@
 .identity {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   width: 100%;
   padding: 6px 8px;
   min-height: 52px;
   border: 1px solid var(--app-border-subtle);
-  border-radius: 20px;
-  background: var(--app-surface);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--app-surface) 88%, transparent);
   color: var(--app-text);
-  box-shadow: 0 2px 6px rgb(0 0 0 / 2%);
 }
 .identityMain {
   display: flex;
@@ -318,10 +317,10 @@
   gap: 10px;
   flex: 1;
   min-width: 0;
-  margin-right: 30px;
-  padding: 2px 6px 2px 0;
+  margin-right: 26px;
+  padding: 2px 6px 2px 2px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 12px;
   background: transparent;
   color: inherit;
   text-align: left;
@@ -361,8 +360,8 @@
   }
 }
 .avatar {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -370,6 +369,8 @@
   background: var(--app-fill);
   color: var(--app-text-secondary);
   font-weight: 600;
+  overflow: hidden;
+  border: 1px solid var(--app-border-subtle);
 }
 .identityText {
   min-width: 0;
@@ -377,45 +378,51 @@
   display: grid;
   gap: 2px;
   strong {
-    font-size: 12px;
-    font-weight: 550;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--app-text);
     text-overflow: ellipsis;
     overflow: hidden;
     white-space: nowrap;
   }
   small {
-    font-size: 10px;
+    font-size: 11px;
+    line-height: 1.3;
     color: var(--app-text-tertiary);
   }
 }
 .identityStatus {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+  display: block;
   min-width: 0;
-  > span:last-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.identityEdition {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.identityEditionEnterprise {
+  color: #b4822c;
+}
+.identityEditionExhausted {
+  color: #d97706;
+}
+.identityEditionPersonal {
+  color: var(--app-text-secondary);
+}
+:global(.dark-mode) {
+  .identityEditionEnterprise {
+    color: #d4a853;
   }
-}
-.identityDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.identityDotOnline {
-  background: #10b981;
-  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.16);
-}
-.identityDotWarn {
-  background: #f59e0b;
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.16);
-}
-.identityDotIdle {
-  background: var(--app-text-tertiary);
-  opacity: 0.45;
+  .identityEditionExhausted {
+    color: #f59e0b;
+  }
 }
 @media (pointer: coarse) {
   .surface .navGrid button {
@@ -462,8 +469,8 @@
   }
 }
 .avatar img {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   object-fit: cover;
 }
