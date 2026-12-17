@@ -1609,6 +1609,7 @@
   },
   "mcp": {
     "localTab": "Local MCP",
+    "enterpriseManaged": "Managed by Enterprise Hub. Turn this service on or off for this agent.",
     "enterpriseTab": "Enterprise MCP",
     "enterpriseDisconnected": "Connect to the Enterprise Hub to see your authorized MCPs.",
     "enterpriseEmpty": "Your account has no authorized enterprise MCPs.",

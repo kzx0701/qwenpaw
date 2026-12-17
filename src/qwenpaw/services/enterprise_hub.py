@@ -694,6 +694,7 @@ async def sync_catalog_on_startup(registry: Any = None) -> None:
 def _enterprise_mcp_service(item: dict[str, Any]) -> dict[str, Any]:
     service_id = str(item.get("service_id") or "").strip()
     name = str(item.get("name") or "").strip()
+    description = item.get("description")
     proxy_url = str(item.get("proxy_url") or "").strip()
     if (
         not _REF_RE.fullmatch(service_id)
@@ -717,6 +718,7 @@ def _enterprise_mcp_service(item: dict[str, Any]) -> dict[str, Any]:
     return {
         "service_id": service_id,
         "name": name,
+        "description": description.strip() if isinstance(description, str) else "",
         "proxy_url": proxy_url,
         "allowed_tools": allowed_tools,
         "revision": revision,
@@ -744,7 +746,7 @@ async def _save_enterprise_mcp_card(
             return False
     request = MCPClientCreateRequest(
         name=service["name"],
-        description="Managed by Newdee Enterprise Hub",
+        description=service["description"],
         enabled=existing.enabled if existing else True,
         transport="streamable_http",
         url=connection.base_url + service["proxy_url"],

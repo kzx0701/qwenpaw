@@ -117,11 +117,13 @@ vi.mock("@/components/interaction/Cascade", () => ({
 vi.mock("@/components/interaction/ServiceCard", () => ({
   ServiceCard: ({
     name,
+    metadata,
     enabled,
     onToggle,
     onConfigure,
   }: {
     name: string;
+    metadata?: React.ReactNode;
     enabled: boolean;
     onToggle: () => void;
     onConfigure?: () => void;
@@ -135,6 +137,7 @@ vi.mock("@/components/interaction/ServiceCard", () => ({
       >
         {name}
       </button>
+      {metadata}
       {onConfigure && (
         <button type="button" onClick={onConfigure}>
           Configure
@@ -227,10 +230,17 @@ describe("MCPPage load recovery", () => {
     const brain = {
       ...client,
       key: "brain",
-      name: "Digital Brain",
+      name: "数字大脑",
+      description: "查询已授权的数据集和字段信息",
       source: "enterprise_hub",
     } as const;
-    const erp = { ...brain, key: "erp", name: "ERP", enabled: false };
+    const erp = {
+      ...brain,
+      key: "erp",
+      name: "ERP",
+      description: "",
+      enabled: false,
+    };
     mocks.useMCP.mockImplementation((enterprise: boolean) =>
       state({ clients: enterprise ? [brain, erp] : [client] }),
     );
@@ -244,7 +254,9 @@ describe("MCPPage load recovery", () => {
     expect(
       screen.queryByRole("button", { name: "Configure" }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole("switch", { name: "Digital Brain" })).toBeChecked();
+    expect(screen.getByText(brain.description)).toBeVisible();
+    expect(screen.getByText("mcp.enterpriseManaged")).toBeVisible();
+    expect(screen.getByRole("switch", { name: "数字大脑" })).toBeChecked();
     const disabled = screen.getByRole("switch", { name: "ERP" });
     expect(disabled).not.toBeChecked();
     await user.click(disabled);
@@ -260,9 +272,7 @@ describe("MCPPage load recovery", () => {
       }),
     );
     view.rerender(<MCPPage />);
-    expect(
-      screen.getByRole("switch", { name: "Digital Brain" }),
-    ).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "数字大脑" })).not.toBeChecked();
     expect(screen.getByRole("switch", { name: "ERP" })).toBeChecked();
   });
 

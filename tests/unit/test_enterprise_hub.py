@@ -331,6 +331,7 @@ async def test_sync_enterprise_mcp_creates_and_prunes_managed_cards(
     assert card.config["managed_by"] == "newdee-enterprise-hub"
     assert card.config["tools"] == ["query_order"]
     assert card.config["service_revision"] == 2
+    assert card.config["description"] == ""
     credential = await driver_config.load_optional_credential(
         "mcp/enterprise-hub-svc-1",
     )
@@ -444,7 +445,9 @@ async def test_enterprise_mcp_switches_are_independent_of_refresh(
         pause = False
         await disable("erp", default)
         await disable("brain", finance)
-        items[1].update(name="ERP Reports", revision=2)
+        items[1].update(
+            name="数字大脑 MCP", description="查看授权数据集", revision=2,
+        )
 
         def enabled(payload):
             assert all(
@@ -455,18 +458,23 @@ async def test_enterprise_mcp_switches_are_independent_of_refresh(
                 card["name"]: card["enabled"] for card in payload["clients"]
             }
 
-        assert enabled(await sync(default)) == {
+        refreshed = await sync(default)
+        updated = next(
+            c for c in refreshed["clients"] if c["key"] == "enterprise-hub-erp"
+        )
+        assert updated["description"] == "查看授权数据集"
+        assert enabled(refreshed) == {
             "Brain": True,
-            "ERP Reports": False,
+            "数字大脑 MCP": False,
         }
         assert enabled(await sync(finance)) == {
             "Brain": False,
-            "ERP Reports": True,
+            "数字大脑 MCP": True,
         }
         fail = True
         unavailable = await sync(default)
         assert unavailable["status"] == "unavailable"
-        assert enabled(unavailable) == {"Brain": True, "ERP Reports": False}
+        assert enabled(unavailable) == {"Brain": True, "数字大脑 MCP": False}
         fail = False
         items.clear()
         assert await sync(default) == {"status": "ready", "clients": []}

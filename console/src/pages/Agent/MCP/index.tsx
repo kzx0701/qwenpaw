@@ -488,6 +488,14 @@ function MCPPage() {
             <Cascade key={`${agentId}:${client.key}`} index={index}>
               <ServiceCard
                 name={client.name}
+                metadata={
+                  <span
+                    className={styles.enterpriseDescription}
+                    title={client.description || undefined}
+                  >
+                    {client.description || t("mcp.enterpriseManaged")}
+                  </span>
+                }
                 enabled={client.enabled}
                 onToggle={() => handleToggleEnabled(client)}
               />

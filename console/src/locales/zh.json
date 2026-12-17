@@ -1444,6 +1444,7 @@
   },
   "mcp": {
     "localTab": "本地 MCP",
+    "enterpriseManaged": "由企业 Hub 统一管理，可为当前智能体单独启用或停用。",
     "enterpriseTab": "企业 MCP",
     "enterpriseDisconnected": "连接企业 Hub 后可查看已授权的 MCP。",
     "enterpriseEmpty": "当前账号暂无已授权的企业 MCP。",

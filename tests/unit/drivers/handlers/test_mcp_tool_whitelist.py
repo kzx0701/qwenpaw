@@ -340,3 +340,27 @@ async def test_update_tool_whitelist_rejects_when_refresh_fails() -> None:
     assert refreshed == ["fs"]
     assert not reloads
     assert card.config["tools"] == ["read"]
+
+
+@pytest.mark.asyncio
+async def test_enterprise_tool_prefix_uses_stable_id_not_display_name():
+    async def namespace(key, display_name):
+        card = DriverCard(
+            name=key, protocol="mcp",
+            endpoint={"transport": "stdio", "command": "true"},
+            config={"managed_by": "newdee-enterprise-hub", "display_name": display_name},
+        )
+        handler = MCPDriverHandler(card, NoneProvider())
+
+        async def tools():
+            return [_tool("query_dataset")]
+
+        handler.list_tools = tools
+        capability, = await handler.list_capabilities()
+        assert capability.name == "query_dataset"
+        assert capability.exposure.tool_name.isascii()
+        return capability.exposure.namespace
+
+    original = await namespace("enterprise-hub-a", "数字大脑 MCP")
+    assert original == await namespace("enterprise-hub-a", "数据查询")
+    assert original != await namespace("enterprise-hub-b", "数字大脑 MCP")

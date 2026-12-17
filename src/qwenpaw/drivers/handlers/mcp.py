@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import re
 import time
@@ -189,11 +190,16 @@ class MCPDriverHandler(DriverHandler):
 
         tools = await self.list_tools()
         whitelist = self._card_tool_whitelist(warn=True)
+        # Keep Hub tool names short, ASCII and stable across display-name edits.
+        namespace = None
+        if self._card.config.get("managed_by") == ENTERPRISE_HUB_MCP_OWNER:
+            namespace = "hub_" + hashlib.sha256(self.name.encode()).hexdigest()[:12]
         capabilities = [
             _mcp_tool_to_capability(
                 self.name,
                 tool,
                 display_name=str(self._card.config.get("display_name") or ""),
+                namespace=namespace,
                 whitelist=whitelist,
             )
             for tool in tools
@@ -390,13 +396,14 @@ def _mcp_tool_to_capability(
     tool: Any,
     *,
     display_name: str = "",
+    namespace: str | None = None,
     whitelist: frozenset[str] | None = None,
 ) -> DriverCapability:
     raw_tool = getattr(tool, "_tool", tool)
     name = str(getattr(raw_tool, "name", getattr(tool, "name", tool)))
     if name.startswith(f"mcp__{driver_name}__"):
         name = name[len(f"mcp__{driver_name}__") :]
-    display_namespace = _tool_namespace_from_display_name(
+    display_namespace = namespace or _tool_namespace_from_display_name(
         display_name,
         fallback=driver_name,
     )
