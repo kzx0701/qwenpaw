@@ -32,6 +32,13 @@ from ..providers.provider_manager import ProviderManager
 from ..runtime.hooks import HookContext, HookResult
 from ..runtime.phases import Phase
 from ..security.secret_store import decrypt, encrypt
+from .personal_license import (
+    PersonalLicenseClaims,
+    PersonalLicenseError,
+    build_personal_request,
+    extract_invite_code,
+    verify_personal_invite_code,
+)
 
 PLUGIN_ID = "newdee-enterprise-hub"
 PROVIDER_ID = "newdee-enterprise-hub"
@@ -41,6 +48,8 @@ _ENTERPRISE_MCP_KEY_PREFIX = "enterprise-hub-"
 STATE_PATH = WORKING_DIR / "plugin-data" / PLUGIN_ID / "connection.json"
 LAST_ACCOUNT_PATH = STATE_PATH.with_name("last_account.json")
 SAVED_PROFILES_PATH = STATE_PATH.with_name("saved_profiles.json")
+PERSONAL_STATE_PATH = STATE_PATH.with_name("personal_mode.json")
+PERSONAL_LICENSE_PATH = STATE_PATH.with_name("personal_license.json")
 
 _MAX_SAVED_PROFILES = 20
 
@@ -428,6 +437,45 @@ def delete_connection(path: Path = STATE_PATH) -> None:
 
 
 def delete_last_account(path: Path = LAST_ACCOUNT_PATH) -> None:
+    path.unlink(missing_ok=True)
+
+
+def load_personal_mode(path: Path = PERSONAL_STATE_PATH) -> bool:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        return bool(isinstance(payload, dict) and payload.get("active"))
+    except Exception:
+        return False
+
+
+def save_personal_mode(path: Path = PERSONAL_STATE_PATH) -> None:
+    _write_json_atomic(path, {"active": True})
+
+
+def delete_personal_mode(path: Path = PERSONAL_STATE_PATH) -> None:
+    path.unlink(missing_ok=True)
+
+
+def load_personal_license(
+    path: Path = PERSONAL_LICENSE_PATH,
+) -> PersonalLicenseClaims | None:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        token = decrypt(str(payload["token"]))
+        return verify_personal_invite_code(token, allow_expired=True)
+    except Exception:
+        return None
+
+
+def save_personal_license(
+    invite_code: str,
+    path: Path = PERSONAL_LICENSE_PATH,
+) -> None:
+    compact = extract_invite_code(invite_code)
+    _write_json_atomic(path, {"token": encrypt(compact)})
+
+
+def delete_personal_license(path: Path = PERSONAL_LICENSE_PATH) -> None:
     path.unlink(missing_ok=True)
 
 
@@ -950,9 +998,23 @@ def safe_status_payload(
     usage: dict[str, Any] | None = None,
     last_account: LastAccount | None = None,
     preferences: SavedHubPreferences | None = None,
+    *,
+    personal_mode: bool = False,
+    personal_license: PersonalLicenseClaims | None = None,
 ) -> dict[str, Any]:
     prefs = preferences or load_saved_preferences()
     pref_payload = saved_preferences_payload(prefs)
+    license_payload = (
+        personal_license.to_status_dict()
+        if personal_license is not None
+        else None
+    )
+    effective_personal = bool(
+        personal_mode
+        and connection is None
+        and personal_license is not None
+        and not personal_license.is_expired
+    )
     if connection is None:
         fallback_url = (
             last_account.base_url
@@ -970,6 +1032,8 @@ def safe_status_payload(
         )
         return {
             "connected": False,
+            "personalMode": effective_personal,
+            "personalLicense": license_payload,
             "baseUrl": None,
             "username": None,
             "lastBaseUrl": fallback_url,
@@ -979,6 +1043,8 @@ def safe_status_payload(
         }
     return {
         "connected": True,
+        "personalMode": False,
+        "personalLicense": license_payload,
         "baseUrl": connection.base_url,
         "username": connection.username,
         "lastBaseUrl": connection.base_url,
@@ -1000,11 +1066,20 @@ async def _clear_expired_connection(
 async def get_status(request: Any | None = None) -> dict[str, Any]:
     connection = load_connection()
     prefs = load_saved_preferences()
+    license_claims = load_personal_license()
     if connection is None:
+        personal_active = load_personal_mode()
+        if personal_active and (
+            license_claims is None or license_claims.is_expired
+        ):
+            delete_personal_mode()
+            personal_active = False
         return safe_status_payload(
             None,
             last_account=load_last_account(),
             preferences=prefs,
+            personal_mode=personal_active,
+            personal_license=license_claims,
         )
     auth_invalid = False
     try:
@@ -1035,6 +1110,7 @@ async def get_status(request: Any | None = None) -> dict[str, Any]:
             load_connection(),
             last_account=load_last_account(),
             preferences=load_saved_preferences(),
+            personal_license=load_personal_license(),
         )
 
     enterprise_mcp_count = 0
@@ -1049,8 +1125,12 @@ async def get_status(request: Any | None = None) -> dict[str, Any]:
             current,
             last_account=load_last_account(),
             preferences=load_saved_preferences(),
+            personal_license=load_personal_license(),
+            personal_mode=load_personal_mode(),
         )
-    payload = safe_status_payload(connection, usage, preferences=prefs)
+    payload = safe_status_payload(
+        connection, usage, preferences=prefs, personal_license=license_claims,
+    )
     payload["enterpriseMcp"] = {"count": enterprise_mcp_count}
     return payload
 
@@ -1103,6 +1183,7 @@ async def _connect_hub(
     if not updated:
         raise HubError("provider_unavailable")
     save_connection(result.connection)
+    delete_personal_mode()
     saved = save_saved_preferences(
         result.connection.base_url,
         result.connection.username,
@@ -1156,6 +1237,7 @@ async def _disconnect_hub(
     if not updated and not expired:
         return None
     delete_connection()
+    delete_personal_mode()
     catalog_identity = {}
     turn_scopes.clear()
     session_turn_accounting.clear()
@@ -1190,6 +1272,96 @@ def _workspace_registry(request: Any) -> Any:
     if request is None:
         return None
     return getattr(request.app.state, "multi_agent_manager", None)
+
+
+def create_personal_request(
+    company: str,
+    username: str,
+    phone: str,
+) -> dict[str, Any]:
+    """Build a device-bound activation request code & downloadable file."""
+    try:
+        artifact = build_personal_request(company, username, phone)
+    except PersonalLicenseError as exc:
+        raise HubError(str(exc)) from exc
+    return {
+        "requestCode": artifact.request_code,
+        "filename": artifact.filename,
+        "fileContent": artifact.file_content,
+        "deviceIdPreview": artifact.device_id_preview,
+        "createdAt": artifact.created_at,
+    }
+
+
+def activate_personal(invite_code: str) -> dict[str, Any]:
+    """Validate and persist a personal invite code without entering chat yet."""
+    raw_code = str(invite_code or "").strip()
+    if not raw_code:
+        raise HubError("invalid_invite_code")
+    try:
+        claims = verify_personal_invite_code(raw_code)
+    except PersonalLicenseError as exc:
+        raise HubError(str(exc)) from exc
+    save_personal_license(raw_code)
+    logger.info("Personal device license activated")
+    return safe_status_payload(
+        load_connection(),
+        last_account=load_last_account(),
+        preferences=load_saved_preferences(),
+        personal_mode=False,
+        personal_license=claims,
+    )
+
+
+async def connect_personal(invite_code: str | None = None, registry: Any = None) -> dict[str, Any]:
+    """Activate or enter personal mode using an offline Ed25519 invite code."""
+    raw_code = str(invite_code or "").strip()
+    if raw_code:
+        try:
+            claims = verify_personal_invite_code(raw_code)
+        except PersonalLicenseError as exc:
+            raise HubError(str(exc)) from exc
+        save_personal_license(raw_code)
+    else:
+        claims = load_personal_license()
+        if claims is None:
+            raise HubError("personal_license_missing")
+        if claims.is_expired:
+            raise HubError("invite_code_expired")
+
+    async with hub_connection_lock:
+        if load_connection() is not None:
+            await _disconnect_hub(registry, expired=True)
+        else:
+            manager = ProviderManager.get_instance()
+            provider = manager.get_provider(PROVIDER_ID)
+            if provider and provider.enabled and await _disconnect_hub(registry) is None:
+                raise HubError("provider_unavailable")
+        save_personal_mode()
+    logger.info("Personal mode activated")
+    return safe_status_payload(
+        None,
+        last_account=load_last_account(),
+        preferences=load_saved_preferences(),
+        personal_mode=True,
+        personal_license=claims,
+    )
+
+
+async def disconnect_personal() -> dict[str, Any]:
+    """Exit personal mode session while preserving local offline license."""
+    delete_personal_mode()
+    logger.info("Personal mode deactivated")
+    return {
+        "ok": True,
+        **safe_status_payload(
+            None,
+            last_account=load_last_account(),
+            preferences=load_saved_preferences(),
+            personal_mode=False,
+            personal_license=load_personal_license(),
+        ),
+    }
 
 
 def _prune_turn_scopes(keep_submission: str) -> None:

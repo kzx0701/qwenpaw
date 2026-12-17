@@ -4,15 +4,20 @@
 from __future__ import annotations
 
 import logging
+from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 import httpx
 from pydantic import BaseModel
 
 from ...services.enterprise_hub import (
     HubError,
+    activate_personal,
     connect_hub,
+    connect_personal,
+    create_personal_request,
     disconnect_hub,
+    disconnect_personal,
     get_status,
     is_valid_submission_id,
     is_valid_usage_ref,
@@ -36,6 +41,16 @@ class ConnectBody(BaseModel):
     password: str
     remember_account: bool = True
     remember_password: bool = False
+
+
+class PersonalRequestBody(BaseModel):
+    company: str
+    username: str
+    phone: str
+
+
+class PersonalConnectBody(BaseModel):
+    invite_code: str = ""
 
 
 @router.get("/status")
@@ -137,3 +152,75 @@ async def enterprise_hub_disconnect(request: Request):
             detail="provider_unavailable",
         )
     return result
+
+
+@router.post("/personal-request")
+async def personal_mode_request(body: PersonalRequestBody):
+    try:
+        return create_personal_request(body.company, body.username, body.phone)
+    except HubError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Personal request code generation failed")
+        raise HTTPException(
+            status_code=500,
+            detail="local_configuration_failed",
+        ) from exc
+
+
+@router.get("/personal-request-file")
+async def personal_mode_request_file(
+    company: str,
+    username: str,
+    phone: str,
+):
+    try:
+        artifact = create_personal_request(company, username, phone)
+    except HubError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    encoded_name = quote(artifact["filename"])
+    return Response(
+        content=artifact["fileContent"],
+        media_type="text/plain; charset=utf-8",
+        headers={
+            "Content-Disposition": (
+                'attachment; filename="newdee-activation-request.txt"; '
+                f"filename*=UTF-8''{encoded_name}"
+            ),
+        },
+    )
+
+
+@router.post("/personal-activate")
+async def personal_mode_activate(body: PersonalConnectBody):
+    try:
+        return activate_personal(body.invite_code)
+    except HubError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Personal license activation failed")
+        raise HTTPException(
+            status_code=500,
+            detail="local_configuration_failed",
+        ) from exc
+
+
+@router.post("/personal-connect")
+async def personal_mode_connect(body: PersonalConnectBody, request: Request):
+    try:
+        return await connect_personal(
+            body.invite_code, getattr(request.app.state, "multi_agent_manager", None),
+        )
+    except HubError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Personal mode activation failed")
+        raise HTTPException(
+            status_code=500,
+            detail="local_configuration_failed",
+        ) from exc
+
+
+@router.post("/personal-disconnect")
+async def personal_mode_disconnect():
+    return await disconnect_personal()

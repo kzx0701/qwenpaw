@@ -260,6 +260,7 @@ class ConsoleChannel(BaseChannel):
                     return FileContent(
                         type=ContentType.FILE,
                         filename=getattr(part, "filename", None)
+                        or getattr(part, "file_name", None)
                         or Path(url).name,
                         file_url=url,
                     )

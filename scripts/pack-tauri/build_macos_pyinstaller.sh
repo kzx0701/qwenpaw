@@ -147,34 +147,42 @@ DIST_DIR="${DIST_ROOT}/tauri-macos"
 rm -rf "${DIST_DIR}"
 mkdir -p "${DIST_DIR}"
 
-# Match the legacy macOS package shape: one zip containing one .app bundle.
-cp -R "${APP_PATH}" "${DIST_DIR}/"
-STAGED_APP_PATH="${DIST_DIR}/$(basename "${APP_PATH}")"
-echo ".app copied to ${STAGED_APP_PATH}"
+if [ "${SKIP_MACOS_ZIP:-0}" != "1" ]; then
+    # Match the legacy macOS package shape: one zip containing one .app bundle.
+    cp -R "${APP_PATH}" "${DIST_DIR}/"
+    STAGED_APP_PATH="${DIST_DIR}/$(basename "${APP_PATH}")"
+    echo ".app copied to ${STAGED_APP_PATH}"
 
-ARTIFACT_PREFIX="${ARTIFACT_PREFIX:-QwenPaw-Tauri}"
+    ARTIFACT_PREFIX="${ARTIFACT_PREFIX:-QwenPaw-Tauri}"
 
-# Create ZIP archive
-ZIP_NAME="${DIST_ROOT}/${ARTIFACT_PREFIX}-${VERSION}-macOS.zip"
-if [ -f "${ZIP_NAME}" ]; then
-    rm -f "${ZIP_NAME}"
-fi
-if command -v ditto &>/dev/null; then
-    ditto -c -k --sequesterRsrc --keepParent "${STAGED_APP_PATH}" "${ZIP_NAME}"
+    # Create ZIP archive
+    ZIP_NAME="${DIST_ROOT}/${ARTIFACT_PREFIX}-${VERSION}-macOS.zip"
+    if [ -f "${ZIP_NAME}" ]; then
+        rm -f "${ZIP_NAME}"
+    fi
+    if command -v ditto &>/dev/null; then
+        ditto -c -k --sequesterRsrc --keepParent "${STAGED_APP_PATH}" "${ZIP_NAME}"
+    else
+        cd "${DIST_DIR}"
+        zip -r "${ZIP_NAME}" "$(basename "${STAGED_APP_PATH}")"
+        cd "${REPO_ROOT}"
+    fi
+
+    if [ -f "${ZIP_NAME}" ]; then
+        SIZE=$(du -sh "${ZIP_NAME}" | cut -f1)
+        echo "Created ${ZIP_NAME} (${SIZE})"
+    else
+        echo "ERROR: Failed to create ZIP archive"
+        exit 1
+    fi
+    echo ""
 else
-    cd "${DIST_DIR}"
-    zip -r "${ZIP_NAME}" "$(basename "${STAGED_APP_PATH}")"
-    cd "${REPO_ROOT}"
+    ARTIFACT_PREFIX="${ARTIFACT_PREFIX:-QwenPaw-Tauri}"
+    STAGED_APP_PATH="${APP_PATH}"
+    ZIP_NAME="skipped (SKIP_MACOS_ZIP=1)"
+    echo "Skipping macOS .zip archive (SKIP_MACOS_ZIP=1)"
+    echo ""
 fi
-
-if [ -f "${ZIP_NAME}" ]; then
-    SIZE=$(du -sh "${ZIP_NAME}" | cut -f1)
-    echo "Created ${ZIP_NAME} (${SIZE})"
-else
-    echo "ERROR: Failed to create ZIP archive"
-    exit 1
-fi
-echo ""
 
 UPDATER_NAME="${DIST_ROOT}/${ARTIFACT_PREFIX}-${VERSION}-macOS.app.tar.gz"
 if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then

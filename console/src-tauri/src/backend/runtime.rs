@@ -302,6 +302,56 @@ pub(super) async fn connect(
                                 std::cmp::Ordering::Equal => {}
                             }
                         }
+                        #[cfg(debug_assertions)]
+                        if !launched {
+                            let preflight = client
+                                .request(
+                                    reqwest::Method::OPTIONS,
+                                    format!(
+                                        "http://127.0.0.1:{}/api/config/theme",
+                                        runtime.port
+                                    ),
+                                )
+                                .header("Origin", "http://localhost:5173")
+                                .header("Access-Control-Request-Method", "GET")
+                                .timeout(Duration::from_secs(2))
+                                .send()
+                                .await;
+                            let cors_allowed = matches!(
+                                preflight,
+                                Ok(ref resp)
+                                    if resp.status().is_success()
+                                        && resp
+                                            .headers()
+                                            .get("access-control-allow-origin")
+                                            .and_then(|v| v.to_str().ok())
+                                            .is_some_and(|origin| {
+                                                origin == "*" || origin == "http://localhost:5173"
+                                            })
+                            );
+                            if !cors_allowed {
+                                log::warn!(
+                                    "[backend] existing runtime {} on port {} rejects http://localhost:5173 CORS; replacing with dev backend",
+                                    runtime.version,
+                                    runtime.port,
+                                );
+                                match runtime.stop_locked().await {
+                                    Ok(()) => {
+                                        drop(response);
+                                        launch(app, &directory)?;
+                                        launched = true;
+                                        continue;
+                                    }
+                                    Err(err) if err == super::OTHER_CLIENTS_ERROR => {
+                                        return Err(
+                                            "正式版新小蝶桌面端正在运行且未放行本地调试前端 (http://localhost:5173)，请先完全停止正式版服务后再启动调试客户端。"
+                                                .into(),
+                                        );
+                                    }
+                                    Err(err) => return Err(err),
+                                }
+                            }
+                        }
                         log::info!(
                             "[backend] shared runtime {} connected after {}ms (launched={launched})",
                             runtime.version,

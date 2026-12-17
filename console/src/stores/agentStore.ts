@@ -3,6 +3,10 @@ import { persist } from "zustand/middleware";
 import type { AgentSummary } from "../api/types/agents";
 import { agentsApi } from "../api/modules/agents";
 import { menuRegistry } from "../plugins/registry/store";
+import {
+  isAgentAvailableInChat,
+  resolveFallbackAgentId,
+} from "../utils/agentVisibility";
 
 /**
  * Storage key used by both sessionStorage (per-tab state) and localStorage
@@ -23,6 +27,7 @@ let agentRefreshPromise: Promise<void> | null = null;
 
 interface AgentStore {
   selectedAgent: string;
+  activeAgent: string | null;
   agents: AgentSummary[];
   /** Per-agent last active chat ID for restoring on agent switch */
   lastChatIdByAgent: Record<string, string>;
@@ -82,6 +87,7 @@ export const useAgentStore = create<AgentStore>()(
   persist(
     (set, get) => ({
       selectedAgent: getInitialSelectedAgent(),
+      activeAgent: null,
       agents: [],
       lastChatIdByAgent: {},
 
@@ -104,7 +110,39 @@ export const useAgentStore = create<AgentStore>()(
         }
 
         agentRefreshPromise = agentsApi.listAgents().then((response) => {
-          set({ agents: response.agents });
+          const nextAgents = response.agents;
+          const nextActiveAgent = response.active_agent ?? null;
+          const currentSelected = get().selectedAgent;
+          const current = nextAgents.find((a) => a.id === currentSelected);
+          const needsFallback =
+            nextAgents.length > 0 &&
+            (!current ||
+              !isAgentAvailableInChat(current) ||
+              current.enabled === false);
+          const fallbackId = needsFallback
+            ? resolveFallbackAgentId(nextAgents, nextActiveAgent)
+            : null;
+          const nextSelected =
+            fallbackId && fallbackId !== currentSelected
+              ? fallbackId
+              : currentSelected;
+
+          set({
+            agents: nextAgents,
+            activeAgent: nextActiveAgent,
+            ...(nextSelected !== currentSelected
+              ? { selectedAgent: nextSelected }
+              : {}),
+          });
+
+          if (nextSelected !== currentSelected) {
+            menuRegistry.refresh();
+            try {
+              localStorage.setItem(LAST_USED_AGENT_KEY, nextSelected);
+            } catch {
+              /* ignore */
+            }
+          }
         });
         try {
           await agentRefreshPromise;
@@ -121,13 +159,19 @@ export const useAgentStore = create<AgentStore>()(
       removeAgent: (agentId) => {
         const shouldRefresh = get().selectedAgent === agentId;
         set((state) => {
+          const remainingAgents = state.agents.filter((a) => a.id !== agentId);
           const remainingChatIds = { ...state.lastChatIdByAgent };
           delete remainingChatIds[agentId];
+          const fallbackId =
+            state.selectedAgent === agentId
+              ? (resolveFallbackAgentId(remainingAgents, state.activeAgent) ??
+                "default")
+              : state.selectedAgent;
           return {
-            agents: state.agents.filter((a) => a.id !== agentId),
+            agents: remainingAgents,
             lastChatIdByAgent: remainingChatIds,
             ...(state.selectedAgent === agentId
-              ? { selectedAgent: "default" }
+              ? { selectedAgent: fallbackId }
               : {}),
           };
         });

@@ -1,4 +1,10 @@
+import { buildAuthHeaders } from "../authHeaders";
+import { getApiUrl } from "../config";
 import { request } from "../request";
+import {
+  DownloadCancelledError,
+  downloadFileFromUrl,
+} from "../../utils/downloadFileFromUrl";
 
 export interface HubUsageEntry {
   credits?: unknown;
@@ -28,13 +34,44 @@ export interface HubSavedPreferences {
   savedProfiles?: HubSavedProfile[];
 }
 
+export interface PersonalLicenseInfo {
+  valid: boolean;
+  expired?: boolean;
+  company: string;
+  username: string;
+  phone: string;
+  expiresAt: number | null;
+}
+
+export interface PersonalRequestPayload {
+  company: string;
+  username: string;
+  phone: string;
+}
+
+export interface PersonalRequestResult {
+  requestCode: string;
+  filename: string;
+  fileContent: string;
+  deviceIdPreview: string;
+  createdAt: number;
+}
+
 export interface HubStatus extends HubSavedPreferences {
   connected: boolean;
+  personalMode?: boolean;
+  personalLicense?: PersonalLicenseInfo | null;
   baseUrl: string | null;
   username: string | null;
   lastBaseUrl?: string | null;
   lastUsername?: string | null;
   usage: HubUsage | null;
+}
+
+export function isDesktopAccessAuthorized(
+  status: Pick<HubStatus, "connected" | "personalMode"> | null | undefined,
+): boolean {
+  return Boolean(status?.connected || status?.personalMode);
 }
 
 export interface HubConnectPayload {
@@ -102,6 +139,58 @@ export const enterpriseHubApi = {
     request<HubDisconnectResult>("/newdee-enterprise-hub/disconnect", {
       method: "POST",
     }),
+
+  createPersonalRequest: (body: PersonalRequestPayload) =>
+    request<PersonalRequestResult>("/newdee-enterprise-hub/personal-request", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  downloadPersonalRequestFile: async (
+    body: PersonalRequestPayload,
+    filename: string,
+  ): Promise<boolean> => {
+    const query = new URLSearchParams({
+      company: body.company,
+      username: body.username,
+      phone: body.phone,
+    });
+    const url = getApiUrl(
+      `/newdee-enterprise-hub/personal-request-file?${query}`,
+    );
+    try {
+      await downloadFileFromUrl(url, filename, {
+        headers: buildAuthHeaders(),
+        errorMessage: "Failed to download activation request",
+      });
+      return true;
+    } catch (error) {
+      if (error instanceof DownloadCancelledError) {
+        return false;
+      }
+      throw error;
+    }
+  },
+
+  activatePersonal: (inviteCode: string) =>
+    request<HubStatus>("/newdee-enterprise-hub/personal-activate", {
+      method: "POST",
+      body: JSON.stringify({ invite_code: inviteCode }),
+    }),
+
+  connectPersonal: (inviteCode?: string) =>
+    request<HubStatus>("/newdee-enterprise-hub/personal-connect", {
+      method: "POST",
+      body: JSON.stringify({ invite_code: inviteCode ?? "" }),
+    }),
+
+  disconnectPersonal: () =>
+    request<HubStatus & { ok: boolean }>(
+      "/newdee-enterprise-hub/personal-disconnect",
+      {
+        method: "POST",
+      },
+    ),
 
   getTurnScope: (submissionId: string) =>
     request<TurnScope>(

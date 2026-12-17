@@ -259,14 +259,20 @@ export default function Sidebar({
       ),
     [focusItemIdSet, hiddenPluginItemIdSet, visibleAgentMenu],
   );
+  const personalMode = Boolean(
+    !hubMode && !enterpriseStatus?.connected && enterpriseStatus?.personalMode,
+  );
   const selectedSettingsMenu = useMemo(
     () =>
       filterSidebarMenuItems(
         rawSettingsMenu,
         focusItemIdSet,
         hiddenPluginItemIdSet,
-      ).filter((item) => !hubMode || item.id !== "core.enterprise-hub"),
-    [focusItemIdSet, hiddenPluginItemIdSet, hubMode, rawSettingsMenu],
+      ).filter(
+        (item) =>
+          (!hubMode && !personalMode) || item.id !== "core.enterprise-hub",
+      ),
+    [focusItemIdSet, hiddenPluginItemIdSet, hubMode, personalMode, rawSettingsMenu],
   );
 
   const selectedFlatNav = useMemo(() => {
@@ -318,7 +324,7 @@ export default function Sidebar({
       .then((res) => {
         if (cancelled) return;
         setEnterpriseStatus(res);
-        if (!res.connected) {
+        if (!res.connected && !res.personalMode) {
           emitEnterpriseHubStatusChanged(res);
         }
       })
@@ -559,6 +565,51 @@ export default function Sidebar({
       window.location.pathname,
       "/login",
     );
+  }, []);
+
+  const handleExitEnterpriseMode = useCallback(async () => {
+    try {
+      const disconnectResult = await enterpriseHubApi.disconnect();
+      const nextStatus: HubStatus = {
+        connected: false,
+        personalMode: false,
+        baseUrl: null,
+        username: null,
+        lastBaseUrl:
+          enterpriseStatus?.baseUrl ?? enterpriseStatus?.lastBaseUrl ?? null,
+        lastUsername:
+          enterpriseStatus?.username ?? enterpriseStatus?.lastUsername ?? null,
+        usage: null,
+        rememberAccount: disconnectResult.rememberAccount,
+        rememberPassword: disconnectResult.rememberPassword,
+        savedProfiles: disconnectResult.savedProfiles,
+      };
+      setEnterpriseStatus(nextStatus);
+      emitEnterpriseHubStatusChanged(nextStatus);
+    } catch (error) {
+      message.error(
+        error instanceof Error
+          ? error.message
+          : t("common.operationFailed", "操作失败"),
+      );
+    }
+  }, [
+    enterpriseStatus?.baseUrl,
+    enterpriseStatus?.lastBaseUrl,
+    enterpriseStatus?.lastUsername,
+    enterpriseStatus?.username,
+    message,
+    t,
+  ]);
+
+  const handleExitPersonalMode = useCallback(async () => {
+    try {
+      const result = await enterpriseHubApi.disconnectPersonal();
+      setEnterpriseStatus(result);
+      emitEnterpriseHubStatusChanged(result);
+    } catch {
+      /* ignore exit failure */
+    }
   }, []);
 
   /** Preload the selected session while sidebar polling is paused. */
@@ -1099,6 +1150,9 @@ export default function Sidebar({
             const enterpriseConnected = Boolean(
               !hubMode && enterpriseStatus?.connected,
             );
+            const personalActive = Boolean(
+              !hubMode && !enterpriseConnected && enterpriseStatus?.personalMode,
+            );
             const credits = enterpriseStatus?.usage?.member?.credits;
             const creditRemainingZero =
               isCreditBalance(credits) &&
@@ -1113,50 +1167,48 @@ export default function Sidebar({
             const identityPrimaryLabel =
               enterpriseConnected && enterpriseStatus?.username
                 ? enterpriseStatus.username
-                : authUsername || t("sidebar.localWorkspace");
-            const identityTitle = hubMode
-              ? t("sidebar.quickMenu.settings", "Settings")
-              : enterpriseConnected
-              ? [
-                  t("nav.enterpriseHub", "Enterprise Hub"),
-                  enterpriseStatus?.username,
-                  enterpriseStatus?.baseUrl,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")
-              : t("sidebar.connectEnterpriseHub");
-            const hubHostLabel = enterpriseStatus?.baseUrl
-              ? enterpriseStatus.baseUrl
-                  .replace(/^https?:\/\//i, "")
-                  .replace(/\/+$/, "")
-              : t("sidebar.enterpriseHubConnected");
+                : personalActive
+                  ? enterpriseStatus?.personalLicense?.username ||
+                    authUsername ||
+                    t("sidebar.personalModeTitle", "个人模式")
+                  : authUsername || t("sidebar.localWorkspace");
+            const identityTitle =
+              hubMode || personalActive
+                ? t("sidebar.quickMenu.settings", "Settings")
+                : enterpriseConnected
+                  ? [
+                      t("nav.enterpriseHub", "Enterprise Hub"),
+                      enterpriseStatus?.username,
+                      enterpriseStatus?.baseUrl,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : t("sidebar.connectEnterpriseHub");
             const identitySecondaryContent = hubUsername ? (
               "新小蝶 Hub"
             ) : enterpriseConnected ? (
-              <span className={skin.identityStatus}>
-                <span
-                  className={`${skin.identityDot} ${
-                    enterpriseExhausted
-                      ? skin.identityDotWarn
-                      : skin.identityDotOnline
-                  }`}
-                  aria-hidden="true"
-                />
-                <span>
-                  {enterpriseExhausted
-                    ? t("sidebar.enterpriseHubExhausted")
-                    : hubHostLabel}
-                </span>
+              <span
+                className={`${skin.identityEdition} ${
+                  enterpriseExhausted
+                    ? skin.identityEditionExhausted
+                    : skin.identityEditionEnterprise
+                }`}
+              >
+                {enterpriseExhausted
+                  ? t("sidebar.enterpriseEditionExhausted", "企业版 · 额度已尽")
+                  : t("sidebar.enterpriseEdition", "企业版")}
+              </span>
+            ) : personalActive ? (
+              <span
+                className={`${skin.identityEdition} ${skin.identityEditionPersonal}`}
+              >
+                {t("sidebar.personalEdition", "个人版")}
               </span>
             ) : authEnabled ? (
               t("sidebar.consoleAccount")
             ) : (
               <span className={skin.identityStatus}>
-                <span
-                  className={`${skin.identityDot} ${skin.identityDotIdle}`}
-                  aria-hidden="true"
-                />
-                <span>{t("sidebar.connectEnterpriseHub")}</span>
+                {t("sidebar.connectEnterpriseHub")}
               </span>
             );
 
@@ -1180,6 +1232,10 @@ export default function Sidebar({
                   authEnabled={authEnabled}
                   onOpenAccount={handleOpenAccount}
                   onLogout={handleLogout}
+                  enterpriseMode={enterpriseConnected}
+                  onExitEnterpriseMode={handleExitEnterpriseMode}
+                  personalMode={personalActive}
+                  onExitPersonalMode={handleExitPersonalMode}
                 />
               </div>
             );
@@ -1218,13 +1274,13 @@ export default function Sidebar({
                   data-press
                   title={identityTitle}
                   aria-label={
-                    hubMode
+                    hubMode || personalActive
                       ? t("sidebar.quickMenu.settings", "Settings")
                       : t("nav.enterpriseHub", "Enterprise Hub")
                   }
                   className={skin.identityMain}
                   onClick={() => {
-                    if (hubMode) {
+                    if (hubMode || personalActive) {
                       setSettingsOpen((prev) => !prev);
                       return;
                     }

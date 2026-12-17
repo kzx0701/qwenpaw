@@ -396,11 +396,209 @@
   min-width: 0;
   align-items: center;
   gap: 6px;
+  padding-right: 6px;
 
   :global(.ant-badge),
   :global(.qwenpaw-badge) {
+    display: inline-flex;
+    align-items: center;
     max-width: 100%;
     min-width: 0;
+    line-height: 1;
+  }
+}
+
+.appBrandVersionRow {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  height: 20px;
+}
+
+.appBrandVersionAnchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  height: 20px;
+
+  &[data-has-progress="true"] {
+    width: 100%;
+    max-width: 124px;
+  }
+}
+
+.appBrandProgressRow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 1px);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  height: 12px;
+}
+
+.appBrandStatusBtn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  &:hover {
+    background: rgba(26, 23, 22, 0.06);
+  }
+
+  &:active {
+    transform: scale(0.9);
+  }
+}
+
+.appBrandProgressText {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  height: 12px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--app-accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.appBrandProgressTrack {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 44px;
+  height: 3px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(47, 108, 255, 0.14);
+}
+
+.appBrandProgressFill {
+  position: relative;
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--app-accent, #2f6cff) 82%, #ffffff),
+    var(--app-accent, #2f6cff)
+  );
+  transition:
+    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 280ms ease;
+  will-change: width;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.55) 50%,
+      transparent 100%
+    );
+    transform: translateX(-100%);
+    animation: appBrandProgressSheen 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  &[data-indeterminate="true"] {
+    width: 48%;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--app-accent, #2f6cff) 50%,
+      transparent 100%
+    );
+    animation: appBrandProgressSweep 1.25s cubic-bezier(0.4, 0, 0.2, 1)
+      infinite;
+
+    &::after {
+      display: none;
+    }
+  }
+
+  &[data-status="ready"] {
+    width: 100%;
+    background: linear-gradient(90deg, #22c55e, #16a34a);
+
+    &::after {
+      display: none;
+    }
+  }
+
+  &[data-status="installing"] {
+    width: 100%;
+    background: var(--app-accent, #2f6cff);
+    animation: appBrandProgressPulse 1.1s ease-in-out infinite;
+  }
+
+  &[data-status="failed"] {
+    width: 100%;
+    background: #ff4d4f;
+
+    &::after {
+      display: none;
+    }
+  }
+}
+
+.appBrandProgressPopover {
+  width: 232px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.appBrandProgressPopoverMeta {
+  font-size: 12px;
+  color: rgba(26, 23, 22, 0.65);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes appBrandProgressSweep {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(240%);
+  }
+}
+
+@keyframes appBrandProgressSheen {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(140%);
+  }
+}
+
+@keyframes appBrandProgressPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
   }
 }
 
@@ -459,8 +657,13 @@
 .appBrandReadyIcon,
 .appBrandFailedIcon {
   flex: 0 0 auto;
+  display: block;
   font-size: 13px;
   color: var(--app-accent);
+}
+
+.appBrandReadyIcon {
+  color: #16a34a;
 }
 
 .appBrandFailedIcon {
@@ -514,7 +717,8 @@
 }
 
 .versionBadge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -522,12 +726,15 @@
   font-size: 12px;
   color: #1a171673;
   font-weight: 600;
-  line-height: 1;
+  line-height: 16px;
 }
 
 .versionBadgeClickable {
+  display: inline-flex;
+  align-items: center;
   min-width: 0;
   max-width: 100%;
+  height: 20px;
   cursor: pointer;
 }
 
@@ -1468,6 +1675,22 @@
 
   .versionBadge {
     color: var(--app-accent-text);
+  }
+
+  .appBrandReadyIcon {
+    color: #4ade80;
+  }
+
+  .appBrandStatusBtn:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .appBrandProgressTrack {
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  .appBrandProgressPopoverMeta {
+    color: rgba(255, 255, 255, 0.65);
   }
 
   .authActions {

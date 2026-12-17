@@ -302,4 +302,19 @@ describe("AgentSelector", () => {
     });
     expect(mocks.setSelectedAgent).toHaveBeenCalledWith("default");
   });
+
+  it("falls back to an enabled agent when default itself is disabled", async () => {
+    mocks.storeState.selectedAgent = "default";
+    mocks.storeState.agents = [
+      { ...agents[0], enabled: false },
+      agents[1],
+      agents[2],
+    ];
+
+    renderWithProviders(<AgentSelector />);
+
+    await waitFor(() =>
+      expect(mocks.setSelectedAgent).toHaveBeenCalledWith("agent-1"),
+    );
+  });
 });

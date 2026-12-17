@@ -64,6 +64,10 @@ interface SidebarSettingsPanelProps {
   authEnabled?: boolean;
   onOpenAccount?: () => void;
   onLogout?: () => void;
+  enterpriseMode?: boolean;
+  onExitEnterpriseMode?: () => void;
+  personalMode?: boolean;
+  onExitPersonalMode?: () => void;
 }
 
 interface FlyoutItemProps {
@@ -185,6 +189,10 @@ export default function SidebarSettingsPanel({
   authEnabled = false,
   onOpenAccount,
   onLogout,
+  enterpriseMode = false,
+  onExitEnterpriseMode,
+  personalMode = false,
+  onExitPersonalMode,
 }: SidebarSettingsPanelProps) {
   const { t, i18n } = useTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -425,21 +433,31 @@ export default function SidebarSettingsPanel({
         <span>{t("sidebar.quickMenu.settings", "Settings")}</span>
       </button>
 
-      {authEnabled && (
+      {(authEnabled || enterpriseMode || personalMode) && (
         <>
           <div className={styles.divider} />
-          <button
-            type="button"
-            className={styles.menuItem}
-            onClick={() => onOpenAccount && finishAction(onOpenAccount)}
-          >
-            <UserRound size={16} />
-            <span>{t("account.title", "Account")}</span>
-          </button>
+          {authEnabled && (
+            <button
+              type="button"
+              className={styles.menuItem}
+              onClick={() => onOpenAccount && finishAction(onOpenAccount)}
+            >
+              <UserRound size={16} />
+              <span>{t("account.title", "Account")}</span>
+            </button>
+          )}
           <button
             type="button"
             className={`${styles.menuItem} ${styles.dangerItem}`}
-            onClick={() => onLogout && finishAction(onLogout)}
+            onClick={() => {
+              if (authEnabled && onLogout) {
+                finishAction(onLogout);
+              } else if (enterpriseMode && onExitEnterpriseMode) {
+                finishAction(onExitEnterpriseMode);
+              } else if (onExitPersonalMode) {
+                finishAction(onExitPersonalMode);
+              }
+            }}
           >
             <LogOut size={16} />
             <span>{t("login.logout", "Logout")}</span>
