@@ -381,7 +381,8 @@ def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
             os.unlink(temporary)
 
 
-def load_connection(path: Path = STATE_PATH) -> HubConnection | None:
+def load_connection(path: Path | None = None) -> HubConnection | None:
+    path = path or STATE_PATH
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
         return HubConnection(
@@ -393,7 +394,8 @@ def load_connection(path: Path = STATE_PATH) -> HubConnection | None:
         return None
 
 
-def save_connection(connection: HubConnection, path: Path = STATE_PATH) -> None:
+def save_connection(connection: HubConnection, path: Path | None = None) -> None:
+    path = path or STATE_PATH
     _write_json_atomic(
         path,
         {
@@ -404,7 +406,8 @@ def save_connection(connection: HubConnection, path: Path = STATE_PATH) -> None:
     )
 
 
-def load_last_account(path: Path = LAST_ACCOUNT_PATH) -> LastAccount | None:
+def load_last_account(path: Path | None = None) -> LastAccount | None:
+    path = path or LAST_ACCOUNT_PATH
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
         username = str(payload.get("username") or "").strip()
@@ -421,8 +424,9 @@ def load_last_account(path: Path = LAST_ACCOUNT_PATH) -> LastAccount | None:
 def save_last_account(
     base_url: str,
     username: str,
-    path: Path = LAST_ACCOUNT_PATH,
+    path: Path | None = None,
 ) -> None:
+    path = path or LAST_ACCOUNT_PATH
     _write_json_atomic(
         path,
         {
@@ -432,15 +436,18 @@ def save_last_account(
     )
 
 
-def delete_connection(path: Path = STATE_PATH) -> None:
+def delete_connection(path: Path | None = None) -> None:
+    path = path or STATE_PATH
     path.unlink(missing_ok=True)
 
 
-def delete_last_account(path: Path = LAST_ACCOUNT_PATH) -> None:
+def delete_last_account(path: Path | None = None) -> None:
+    path = path or LAST_ACCOUNT_PATH
     path.unlink(missing_ok=True)
 
 
-def load_personal_mode(path: Path = PERSONAL_STATE_PATH) -> bool:
+def load_personal_mode(path: Path | None = None) -> bool:
+    path = path or PERSONAL_STATE_PATH
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
         return bool(isinstance(payload, dict) and payload.get("active"))
@@ -448,17 +455,20 @@ def load_personal_mode(path: Path = PERSONAL_STATE_PATH) -> bool:
         return False
 
 
-def save_personal_mode(path: Path = PERSONAL_STATE_PATH) -> None:
+def save_personal_mode(path: Path | None = None) -> None:
+    path = path or PERSONAL_STATE_PATH
     _write_json_atomic(path, {"active": True})
 
 
-def delete_personal_mode(path: Path = PERSONAL_STATE_PATH) -> None:
+def delete_personal_mode(path: Path | None = None) -> None:
+    path = path or PERSONAL_STATE_PATH
     path.unlink(missing_ok=True)
 
 
 def load_personal_license(
-    path: Path = PERSONAL_LICENSE_PATH,
+    path: Path | None = None,
 ) -> PersonalLicenseClaims | None:
+    path = path or PERSONAL_LICENSE_PATH
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
         token = decrypt(str(payload["token"]))
@@ -469,13 +479,15 @@ def load_personal_license(
 
 def save_personal_license(
     invite_code: str,
-    path: Path = PERSONAL_LICENSE_PATH,
+    path: Path | None = None,
 ) -> None:
+    path = path or PERSONAL_LICENSE_PATH
     compact = extract_invite_code(invite_code)
     _write_json_atomic(path, {"token": encrypt(compact)})
 
 
-def delete_personal_license(path: Path = PERSONAL_LICENSE_PATH) -> None:
+def delete_personal_license(path: Path | None = None) -> None:
+    path = path or PERSONAL_LICENSE_PATH
     path.unlink(missing_ok=True)
 
 
@@ -502,11 +514,14 @@ def _decode_saved_profile(raw: Any) -> SavedHubProfile | None:
 
 
 def load_saved_preferences(
-    path: Path = SAVED_PROFILES_PATH,
+    path: Path | None = None,
     *,
-    last_account_path: Path = LAST_ACCOUNT_PATH,
-    state_path: Path = STATE_PATH,
+    last_account_path: Path | None = None,
+    state_path: Path | None = None,
 ) -> SavedHubPreferences:
+    path = path or SAVED_PROFILES_PATH
+    last_account_path = last_account_path or LAST_ACCOUNT_PATH
+    state_path = state_path or STATE_PATH
     """Load saved Hub URLs and encrypted remember-me credentials."""
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
@@ -574,9 +589,11 @@ def save_saved_preferences(
     *,
     remember_account: bool,
     remember_password: bool,
-    path: Path = SAVED_PROFILES_PATH,
-    last_account_path: Path = LAST_ACCOUNT_PATH,
+    path: Path | None = None,
+    last_account_path: Path | None = None,
 ) -> SavedHubPreferences:
+    path = path or SAVED_PROFILES_PATH
+    last_account_path = last_account_path or LAST_ACCOUNT_PATH
     """Persist successful Hub server URL and optional encrypted credentials."""
     normalized_url = normalize_base_url(base_url)
     clean_user = str(username or "").strip() if remember_account else ""
