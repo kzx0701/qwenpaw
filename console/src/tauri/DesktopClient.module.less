@@ -3,7 +3,11 @@
 }
 
 .shell {
-  display: flow-root;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   min-height: 100dvh;
   background: radial-gradient(ellipse at 0% 100%, #e2edff 0%, transparent 57%),
     radial-gradient(ellipse at 100% 0%, #e9f3ff 0%, transparent 52%), #f7faff;
@@ -16,6 +20,10 @@
   }
 
   header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -62,8 +70,9 @@
 }
 
 .connection {
+  width: 100%;
   max-width: 480px;
-  margin: clamp(48px, 22vh, 220px) auto 0;
+  margin: 0;
   padding: 24px;
   text-align: center;
   h1 {

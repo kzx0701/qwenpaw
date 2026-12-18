@@ -4480,7 +4480,41 @@
     "regenerate": "Regenerate",
     "regenerateUnavailable": "This older turn has no receipt ID. Send a new message to continue.",
     "turnCanceled": "Canceled",
-    "outputTruncated": "The model reached its output limit. This answer is incomplete. Ask it to continue or increase the output limit."
+    "autoReconnecting": "Connection unstable, reconnecting ({{attempt}}/{{max}})...",
+    "autoResuming": "Connection interrupted, resuming task ({{attempt}}/{{max}})...",
+    "outputTruncated": "The model reached its output limit. This answer is incomplete. Ask it to continue or increase the output limit.",
+    "friendlyError": {
+      "network_timeout": {
+        "summary": "Connection timed out"
+      },
+      "rate_limited": {
+        "summary": "Request rate limited"
+      },
+      "service_busy": {
+        "summary": "Model service unavailable"
+      },
+      "payload_too_large": {
+        "summary": "Request size limit exceeded"
+      },
+      "context_overflow": {
+        "summary": "Context length limit exceeded"
+      },
+      "content_safety": {
+        "summary": "Blocked by safety policy"
+      },
+      "quota_exceeded": {
+        "summary": "Service quota exceeded"
+      },
+      "auth_error": {
+        "summary": "Model authorization failed"
+      },
+      "unknown": {
+        "summary": "Request failed"
+      },
+      "showDetails": "Details",
+      "copyDiagnostic": "Copy",
+      "copiedDiagnostic": "Copied"
+    }
   },
   "security": {
     "parent": "Settings",

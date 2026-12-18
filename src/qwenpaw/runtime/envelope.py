@@ -804,6 +804,28 @@ class Envelope:
         heartbeat = Event(object="message", type="heartbeat")
         yield self._tag_seq(heartbeat)
 
+    async def reconnect_status(
+        self,
+        attempt: int,
+        max_attempts: int,
+        phase: str = "resuming",
+    ) -> AsyncGenerator[Any, None]:
+        """Emit a non-terminal heartbeat carrying reconnect progress."""
+        from ..schemas import Event
+
+        ev = Event(
+            object="message",
+            type="heartbeat",
+            metadata={
+                "qwenpaw_reconnect_status": {
+                    "attempt": attempt,
+                    "max_attempts": max_attempts,
+                    "phase": phase,
+                },
+            },
+        )
+        yield self._tag_seq(ev)
+
     # ------------------------------------------------------------------
     # Command short-circuit
     # ------------------------------------------------------------------
@@ -860,9 +882,11 @@ class Envelope:
         self,
         error_text: str,
         error_code: str = "error",
+        error_meta: dict[str, Any] | None = None,
     ) -> AsyncGenerator[Any, None]:
         self._error_text = error_text
         self._error_code = error_code
+        self._error_meta = dict(error_meta) if error_meta else None
         async for obj in self._finalize_response():
             yield obj
 
@@ -914,10 +938,16 @@ class Envelope:
 
         if self._error_text:
             self._response.status = RunStatus.Failed
-            self._response.error = {
+            error_payload: dict[str, Any] = {
                 "code": self._error_code,
                 "message": self._error_text,
             }
+            error_meta = getattr(self, "_error_meta", None)
+            if isinstance(error_meta, dict):
+                for key, value in error_meta.items():
+                    if key not in ("code", "message") and value is not None:
+                        error_payload[key] = value
+            self._response.error = error_payload
         elif self._cancelled:
             self._response.status = RunStatus.Cancelled
         else:

@@ -493,6 +493,12 @@ def _load_local_image(
     return resolved, frozen, None, freeze_error
 
 
+import time as _time
+
+_FAILED_PROBE_COOLDOWN_SECONDS = 600.0
+_FAILED_PROBE_TIMESTAMPS: dict[tuple[str, str], float] = {}
+
+
 async def _probe_multimodal_if_needed(
     media_type: str = "image",
 ) -> bool | None:
@@ -524,6 +530,22 @@ async def _probe_multimodal_if_needed(
         if not active:
             return None
 
+        probe_key = (active.provider_id, active.model)
+        last_failed_at = _FAILED_PROBE_TIMESTAMPS.get(probe_key)
+        if (
+            last_failed_at is not None
+            and (_time.monotonic() - last_failed_at)
+            < _FAILED_PROBE_COOLDOWN_SECONDS
+        ):
+            logger.info(
+                "Skipping multimodal probe for %s/%s (in %.0fs failure "
+                "cooldown)",
+                active.provider_id,
+                active.model,
+                _FAILED_PROBE_COOLDOWN_SECONDS,
+            )
+            return None
+
         if media_type == "image":
             logger.info(
                 "Multimodal capability unknown for %s/%s — "
@@ -543,13 +565,19 @@ async def _probe_multimodal_if_needed(
                 active.model,
                 supports,
             )
-            # Fire full probe in background to persist video support too
-            asyncio.create_task(
-                manager.probe_model_multimodal(
-                    active.provider_id,
-                    active.model,
-                ),
-            )
+            if supports is None:
+                _FAILED_PROBE_TIMESTAMPS[probe_key] = _time.monotonic()
+            else:
+                _FAILED_PROBE_TIMESTAMPS.pop(probe_key, None)
+            # Only fire full probe in background when image probe succeeded
+            # so video support is persisted without retrying failed/unsupported models.
+            if supports is True:
+                asyncio.create_task(
+                    manager.probe_model_multimodal(
+                        active.provider_id,
+                        active.model,
+                    ),
+                )
         else:
             # video: must run full probe to get video result
             logger.info(
@@ -563,6 +591,10 @@ async def _probe_multimodal_if_needed(
                 active.model,
             )
             supports = result.get("supports_video", False)
+            if supports is None:
+                _FAILED_PROBE_TIMESTAMPS[probe_key] = _time.monotonic()
+            else:
+                _FAILED_PROBE_TIMESTAMPS.pop(probe_key, None)
             logger.info(
                 "Full probe completed for %s/%s: supports_video=%s",
                 active.provider_id,

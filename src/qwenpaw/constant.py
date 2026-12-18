@@ -313,7 +313,7 @@ UPLOAD_MAX_SIZE_MB: int | None = (
 # LLM API retry configuration
 LLM_MAX_RETRIES = EnvVarLoader.get_int(
     "QWENPAW_LLM_MAX_RETRIES",
-    3,
+    4,
     min_value=0,
 )
 
@@ -325,8 +325,15 @@ LLM_BACKOFF_BASE = EnvVarLoader.get_float(
 
 LLM_BACKOFF_CAP = EnvVarLoader.get_float(
     "QWENPAW_LLM_BACKOFF_CAP",
-    10.0,
+    15.0,
     min_value=0.5,
+)
+
+# Runtime-level automatic resume attempts for transient mid-stream failures.
+RUNTIME_AUTO_RESUME_MAX_ATTEMPTS = EnvVarLoader.get_int(
+    "QWENPAW_RUNTIME_AUTO_RESUME_MAX_ATTEMPTS",
+    2,
+    min_value=0,
 )
 
 # LLM concurrency control

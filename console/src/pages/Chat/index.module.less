@@ -788,6 +788,38 @@
 }
 /* End #6583 */
 
+@keyframes reconnectSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.reconnectBanner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: center;
+  margin: 6px auto;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--app-border-subtle, rgba(0, 0, 0, 0.08));
+  background: var(--app-surface, #ffffff);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  color: var(--app-text-secondary, rgba(0, 0, 0, 0.65));
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.reconnectSpinner {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid var(--app-border-subtle, rgba(0, 0, 0, 0.14));
+  border-top-color: var(--app-accent, #1677ff);
+  animation: reconnectSpin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+
 /* ---- Rate-limit guidance banner ---- */
 .rateLimitBanner {
   display: flex;

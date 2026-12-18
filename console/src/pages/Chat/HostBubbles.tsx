@@ -20,9 +20,9 @@ import React, { useMemo, useSyncExternalStore } from "react";
 import VendorRequestCard from "@agentscope-ai/chat/lib/AgentScopeRuntimeWebUI/core/AgentScopeRuntime/Request/Card";
 import AgentScopeRuntimeResponseBuilder from "@agentscope-ai/chat/lib/AgentScopeRuntimeWebUI/core/AgentScopeRuntime/Response/Builder";
 import ResponseActions from "@agentscope-ai/chat/lib/AgentScopeRuntimeWebUI/core/AgentScopeRuntime/Response/Actions";
-import ResponseError from "@agentscope-ai/chat/lib/AgentScopeRuntimeWebUI/core/AgentScopeRuntime/Response/Error";
 import ResponseReasoning from "@agentscope-ai/chat/lib/AgentScopeRuntimeWebUI/core/AgentScopeRuntime/Response/Reasoning";
 import ResponseTool from "@agentscope-ai/chat/lib/AgentScopeRuntimeWebUI/core/AgentScopeRuntime/Response/Tool";
+import { FriendlyResponseError } from "./FriendlyResponseError";
 import {
   AgentScopeRuntimeContentType,
   AgentScopeRuntimeMessageType,
@@ -199,7 +199,12 @@ function renderResponseMessage(item: IAgentScopeRuntimeMessage) {
         </div>
       );
     case AgentScopeRuntimeMessageType.ERROR:
-      return <ResponseError key={item.id} data={item} />;
+      return (
+        <FriendlyResponseError
+          key={item.id}
+          data={item as unknown as Record<string, unknown>}
+        />
+      );
     case AgentScopeRuntimeMessageType.HEARTBEAT:
       return null;
     default:
@@ -319,7 +324,12 @@ function DefaultHostResponseCard({
           <span>{t("chat.outputTruncated")}</span>
         </div>
       ) : null}
-      {data.error ? <ResponseError data={data.error} /> : null}
+      {data.error ? (
+        <FriendlyResponseError
+          data={data.error as unknown as Record<string, unknown>}
+          hasPartialOutput={messages.length > 0}
+        />
+      ) : null}
       {!messages.length && data.status === "canceled" ? (
         <Bubble.Interrupted title={t("chat.turnCanceled")} />
       ) : null}

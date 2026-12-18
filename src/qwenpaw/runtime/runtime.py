@@ -34,6 +34,43 @@ from .phases import Phase
 logger = logging.getLogger(__name__)
 
 
+def _is_auto_resumable_error(exc: BaseException) -> bool:
+    """Return True only for transient errors safe to auto-resume."""
+    if not isinstance(exc, Exception):
+        return False
+    if isinstance(
+        exc,
+        (
+            asyncio.CancelledError,
+            KeyboardInterrupt,
+            GeneratorExit,
+            ConfigurationException,
+        ),
+    ):
+        return False
+    from ..providers.model_error_policy import classify_model_error
+
+    return classify_model_error(exc).retryable
+
+
+def _build_auto_resume_msgs() -> list[Any]:
+    """Build an internal continuation prompt for transient mid-run recovery."""
+    from agentscope.message import Msg
+
+    return [
+        Msg(
+            name="user",
+            role="user",
+            content=(
+                "The previous response was interrupted by a temporary "
+                "connection issue. Continue from where you left off without "
+                "repeating already completed steps."
+            ),
+            metadata={"_qwenpaw_auto_resume": True},
+        ),
+    ]
+
+
 class Runtime:
     """Per-workspace request orchestrator.
 
@@ -147,20 +184,54 @@ class Runtime:
                     or "(empty)",
                 )
                 await record_agent_activity()
+                from ..constant import RUNTIME_AUTO_RESUME_MAX_ATTEMPTS
                 from ..providers.model_selection import runtime_model_context
 
+                max_resume = max(0, int(RUNTIME_AUTO_RESUME_MAX_ATTEMPTS))
+                resume_attempt = 0
+                run_msgs = ctx.input_msgs
                 exhausted = object()
-                async with aclosing(executor.run(ctx.input_msgs)) as events:
-                    while True:
-                        # Reset before yielding: consumers and finalizers may
-                        # resume/close this generator in a different task.
-                        with runtime_model_context(
-                            getattr(ctx.agent, "model", None),
+                while True:
+                    try:
+                        async with aclosing(executor.run(run_msgs)) as events:
+                            while True:
+                                # Reset before yielding: consumers and finalizers may
+                                # resume/close this generator in a different task.
+                                with runtime_model_context(
+                                    getattr(ctx.agent, "model", None),
+                                ):
+                                    ev = await anext(events, exhausted)
+                                if ev is exhausted:
+                                    break
+                                yield ev
+                        break
+                    except BaseException as run_exc:
+                        if (
+                            resume_attempt >= max_resume
+                            or not _is_auto_resumable_error(run_exc)
                         ):
-                            ev = await anext(events, exhausted)
-                        if ev is exhausted:
-                            break
-                        yield ev
+                            raise
+                        resume_attempt += 1
+                        backoff = min(6.0, 1.5 * resume_attempt)
+                        logger.warning(
+                            "runtime: transient error in session=%s, "
+                            "auto-resuming (%d/%d) in %.1fs: %s",
+                            getattr(ctx, "session_id", ""),
+                            resume_attempt,
+                            max_resume,
+                            backoff,
+                            run_exc,
+                        )
+                        ctx.error = run_exc
+                        await self._try_save_on_cancel(ctx)
+                        ctx.error = None
+                        async for status_ev in envelope.reconnect_status(
+                            resume_attempt,
+                            max_resume,
+                        ):
+                            yield status_ev
+                        await asyncio.sleep(backoff)
+                        run_msgs = _build_auto_resume_msgs()
 
             # --- [phase 6] POST_RESPONSE ---
             await hooks.run(Phase.POST_RESPONSE, ctx)
@@ -209,6 +280,7 @@ class Runtime:
             async for ev in envelope.error_envelope(
                 e.message or str(e),
                 e.error_code or "CONFIGURATION_REQUIRED",
+                error_meta={"kind": "auth_error", "retryable": False},
             ):
                 yield ev
             raise
@@ -230,9 +302,11 @@ class Runtime:
                 "_error_code",
                 e.__class__.__name__,
             )
+            err_meta = ctx.extras.get("_error_meta")
             async for ev in envelope.error_envelope(
                 err_text,
                 err_code,
+                error_meta=err_meta if isinstance(err_meta, dict) else None,
             ):
                 yield ev
             raise

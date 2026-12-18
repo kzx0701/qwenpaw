@@ -105,6 +105,11 @@ import ContextUsageIndicator from "./components/ContextUsageIndicator";
 import { wrapChatResponseUsageStream } from "./turnUsage";
 import { SESSION_LIST_REFRESH_EVENT } from "../../stores/sessionListStore";
 import { wrapReplayFastForward } from "./replayFastForward";
+import {
+  extractReconnectStatus,
+  wrapAutoReconnectStream,
+  type ReconnectStatus,
+} from "./streamReconnect";
 import { clearTurnStopped, markTurnStopped } from "./stoppedTurns";
 import { useTurnUsageStore } from "./turnUsageStore";
 import ChatHeaderTitle from "./components/ChatHeaderTitle";
@@ -1335,6 +1340,8 @@ export default function ChatPage() {
   }, []);
 
   const [showModelPrompt, setShowModelPrompt] = useState(false);
+  const [reconnectStatus, setReconnectStatus] =
+    useState<ReconnectStatus | null>(null);
   const [rateLimitAlternatives, setRateLimitAlternatives] = useState<
     Array<{
       provider_id: string;
@@ -3365,8 +3372,30 @@ export default function ChatPage() {
         sessionApi.triggerResolve(localIdToResolve);
       }
 
+      const reconnectableResponse = usesQwenPawBackend
+        ? wrapAutoReconnectStream(
+            response,
+            () =>
+              fetch(getApiUrl("/console/chat"), {
+                method: "POST",
+                headers,
+                body: JSON.stringify({
+                  reconnect: true,
+                  session_id: requestSnapshot.sessionId,
+                  user_id: requestSnapshot.userId,
+                  channel: requestSnapshot.channel,
+                }),
+                signal: data.signal,
+              }),
+            {
+              signal: data.signal,
+              onStatusChange: setReconnectStatus,
+            },
+          )
+        : response;
+
       return wrapChatResponseUsageStream(
-        response,
+        reconnectableResponse,
         chatRef,
         usageTurn,
         usesQwenPawBackend
@@ -4222,6 +4251,22 @@ export default function ChatPage() {
             return null;
           }
 
+          const backendReconnect = extractReconnectStatus(payload);
+          if (backendReconnect) {
+            setReconnectStatus(backendReconnect);
+            return { object: "message", type: "heartbeat" } as ReturnType<
+              NonNullable<
+                NonNullable<
+                  IAgentScopeRuntimeWebUIOptions["api"]
+                >["responseParser"]
+              >
+            >;
+          }
+
+          if (payload.type !== "heartbeat" && payload.type !== "replay_end") {
+            setReconnectStatus((prev) => (prev ? null : prev));
+          }
+
           // Replay boundary marker from the reconnect stream. The
           // fast-forward wrapper strips it at the byte level; if one
           // still slips through, map it to the SDK's heartbeat no-op —
@@ -4547,6 +4592,24 @@ export default function ChatPage() {
               enabled={!isSessionTransition && !isAgentTransition}
             />
           </div>
+
+          {/* Auto-reconnect / resume subtle status pill */}
+          {reconnectStatus && (
+            <div role="status" aria-live="polite" className={styles.reconnectBanner}>
+              <span className={styles.reconnectSpinner} aria-hidden="true" />
+              <span>
+                {reconnectStatus.phase === "resuming"
+                  ? t("chat.autoResuming", {
+                      attempt: reconnectStatus.attempt,
+                      max: reconnectStatus.maxAttempts,
+                    })
+                  : t("chat.autoReconnecting", {
+                      attempt: reconnectStatus.attempt,
+                      max: reconnectStatus.maxAttempts,
+                    })}
+              </span>
+            </div>
+          )}
 
           {/* Rate-limit guidance banner */}
           {usesQwenPawBackend && rateLimitAlternatives.length > 0 && (
