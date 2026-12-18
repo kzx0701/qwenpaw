@@ -62,7 +62,7 @@ export const chatApi = {
     if (!filename) return "";
     if (filename.startsWith("http://") || filename.startsWith("https://"))
       return filename;
-    const cleaned = filename.replace(/^\/+/, "");
+    const cleaned = filename.replace(/\\/g, "/").replace(/^\/+/, "");
     const path = `${FILES_PREVIEW}/${cleaned}`;
     const url = getApiUrl(path);
 

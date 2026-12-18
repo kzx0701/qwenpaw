@@ -287,6 +287,16 @@ describe("toStoredName", () => {
       "http://host/files/preview/%E4%B8%AD%E6%96%87.txt",
       "/中文.txt",
     ],
+    [
+      "normalizes Windows backslash path from preview URL",
+      "http://host/files/preview/D:\\workspace\\qpaw\\media\\p01.jpg?token=abc",
+      "D:/workspace/qpaw/media/p01.jpg",
+    ],
+    [
+      "strips leading slash before Windows drive letter in preview URL",
+      "http://host/files/preview//D:/workspace/qpaw/media/p01.jpg?token=abc",
+      "D:/workspace/qpaw/media/p01.jpg",
+    ],
   ])("%s", (_: string, input: string, expected: string) => {
     expect(toStoredName(input)).toBe(expected);
   });

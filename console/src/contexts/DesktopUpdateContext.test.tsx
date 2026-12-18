@@ -811,4 +811,97 @@ describe("DesktopUpdateContext", () => {
 
     expect(result.current.checking).toBe(false);
   });
+
+  it("refreshes version and body when manual checkForUpdate runs after an earlier update", async () => {
+    mocks.checkDesktopUpdate.mockResolvedValueOnce({
+      version: "2.4.0",
+      body: "Initial notes",
+      supportsLaterInstall: true,
+    });
+    const { result } = renderUpdate();
+    await flush();
+
+    expect(result.current.version).toBe("2.4.0");
+    expect(result.current.body).toBe("Initial notes");
+
+    mocks.checkDesktopUpdate.mockResolvedValueOnce({
+      version: "2.5.0",
+      body: "Updated notes",
+      supportsLaterInstall: false,
+    });
+
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.checkForUpdate();
+    });
+
+    expect(outcome).toEqual({
+      status: "available",
+      info: {
+        version: "2.5.0",
+        body: "Updated notes",
+        supportsLaterInstall: false,
+      },
+    });
+    expect(result.current.version).toBe("2.5.0");
+    expect(result.current.body).toBe("Updated notes");
+    expect(result.current.supportsLaterInstall).toBe(false);
+  });
+
+  it("refreshes body from remote while keeping cached version in downloaded phase", async () => {
+    mocks.checkCachedUpdate.mockResolvedValue("2.3.0");
+    mocks.checkDesktopUpdate.mockResolvedValueOnce({
+      version: "2.3.0",
+      body: "Initial notes",
+      supportsLaterInstall: true,
+    });
+    const { result } = renderUpdate();
+    await flush();
+
+    expect(result.current.phase).toBe("downloaded");
+    expect(result.current.body).toBe("Initial notes");
+
+    mocks.checkDesktopUpdate.mockResolvedValueOnce({
+      version: "2.3.0",
+      body: "Updated notes on server",
+      supportsLaterInstall: true,
+    });
+
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.checkForUpdate();
+    });
+
+    expect(outcome).toEqual({
+      status: "downloaded",
+      version: "2.3.0",
+      body: "Updated notes on server",
+    });
+    expect(result.current.version).toBe("2.3.0");
+    expect(result.current.body).toBe("Updated notes on server");
+  });
+
+  it("clears stale update state when manual check returns null", async () => {
+    mocks.checkDesktopUpdate.mockResolvedValueOnce({
+      version: "2.4.0",
+      body: "Initial notes",
+      supportsLaterInstall: true,
+    });
+    const { result } = renderUpdate();
+    await flush();
+    expect(result.current.hasUpdate).toBe(true);
+
+    mocks.checkDesktopUpdate.mockResolvedValueOnce(null);
+
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.checkForUpdate();
+    });
+
+    expect(outcome).toEqual({ status: "up-to-date" });
+    expect(result.current.hasUpdate).toBe(false);
+    expect(result.current.version).toBe("");
+    expect(result.current.body).toBe("");
+    expect(result.current.supportsLaterInstall).toBe(false);
+  });
 });

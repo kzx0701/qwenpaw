@@ -141,7 +141,10 @@ export default function AppBrand({
     const targetVersion = formatDisplayVersion(
       override?.version || desktop.version,
     );
-    const targetBody = override?.body?.trim() || desktop.body;
+    const targetBody =
+      override && "body" in override
+        ? (override.body?.trim() ?? "")
+        : desktop.body;
     setUpdateModalVersion(targetVersion);
     setUpdateModalOpen(true);
     setUpdateMarkdown(
@@ -157,22 +160,23 @@ export default function AppBrand({
     if (isBackgroundActive || isApplyingDownloadedUpdate) {
       return;
     }
-    if (isReady || hasUpdate) {
-      handleOpenUpdateModal();
-      return;
-    }
     if (desktop.checking) return;
 
     let outcome;
     try {
       outcome = await desktop.checkForUpdate();
     } catch {
-      outcome = { status: "up-to-date" as const };
+      outcome = { status: "error" as const, message: "" };
     }
     if (outcome.status === "available") {
       handleOpenUpdateModal(outcome.info);
     } else if (outcome.status === "downloaded") {
-      handleOpenUpdateModal({ version: outcome.version });
+      handleOpenUpdateModal({
+        version: outcome.version,
+        ...(outcome.body !== undefined ? { body: outcome.body } : {}),
+      });
+    } else if (outcome.status === "error" && (isReady || hasUpdate)) {
+      handleOpenUpdateModal();
     } else {
       message.success(
         t("sidebar.updateModal.upToDate", {

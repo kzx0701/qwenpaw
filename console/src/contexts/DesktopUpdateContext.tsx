@@ -33,7 +33,7 @@ export type UpdatePhase =
 
 export type CheckForUpdateOutcome =
   | { status: "available"; info: DesktopUpdateInfo }
-  | { status: "downloaded"; version: string }
+  | { status: "downloaded"; version: string; body?: string }
   | { status: "up-to-date" }
   | { status: "error"; message: string };
 
@@ -84,6 +84,12 @@ export function DesktopUpdateProvider({ children }: { children: ReactNode }) {
 
   const samplesRef = useRef<{ t: number; downloaded: number }[]>([]);
   const checkPromiseRef = useRef<Promise<CheckForUpdateOutcome> | null>(null);
+  const phaseRef = useRef<UpdatePhase>(phase);
+  const versionRef = useRef<string>(version);
+  const cachedVersionRef = useRef<string | null>(null);
+
+  phaseRef.current = phase;
+  versionRef.current = version;
 
   // Probe on mount: check remote update + check cached update on disk.
   useEffect(() => {
@@ -94,6 +100,7 @@ export function DesktopUpdateProvider({ children }: { children: ReactNode }) {
     checkCachedUpdate()
       .then((cachedVersion) => {
         if (cancelled || !cachedVersion) return;
+        cachedVersionRef.current = cachedVersion;
         setVersion(cachedVersion);
         setHasUpdate(true);
         setSupportsLaterInstall(true);
@@ -106,10 +113,14 @@ export function DesktopUpdateProvider({ children }: { children: ReactNode }) {
     checkDesktopUpdate()
       .then((info) => {
         if (cancelled || !info) return;
-        setVersion((prev) => prev || info.version);
+        if (cachedVersionRef.current) {
+          setVersion(cachedVersionRef.current);
+        } else {
+          setVersion((prev) => prev || info.version);
+          setSupportsLaterInstall(Boolean(info.supportsLaterInstall));
+        }
         setBody(info.body?.trim() ?? "");
         setHasUpdate(true);
-        setSupportsLaterInstall(Boolean(info.supportsLaterInstall));
       })
       .catch((err) => {
         console.warn("[updates] desktop update check failed", err);
@@ -169,6 +180,7 @@ export function DesktopUpdateProvider({ children }: { children: ReactNode }) {
         setPhase("installing");
       },
       onDownloadDone: (payload) => {
+        cachedVersionRef.current = payload.version;
         setPhase("downloaded");
         setVersion(payload.version);
       },
@@ -239,21 +251,54 @@ export function DesktopUpdateProvider({ children }: { children: ReactNode }) {
       if (!isDesktopApp()) {
         return { status: "up-to-date" };
       }
-      if (phase === "downloaded") {
-        return { status: "downloaded", version };
-      }
       if (checkPromiseRef.current) {
         return checkPromiseRef.current;
       }
       const run = (async (): Promise<CheckForUpdateOutcome> => {
         setChecking(true);
         try {
+          const isDownloaded =
+            phaseRef.current === "downloaded" ||
+            Boolean(cachedVersionRef.current);
+          if (isDownloaded) {
+            const downloadedVersion =
+              cachedVersionRef.current || versionRef.current;
+            try {
+              const info = await checkDesktopUpdate();
+              if (info) {
+                const nextBody = info.body?.trim() ?? "";
+                setBody(nextBody);
+                return {
+                  status: "downloaded",
+                  version: downloadedVersion,
+                  body: nextBody,
+                };
+              }
+            } catch (err) {
+              console.warn("[updates] desktop update check failed", err);
+            }
+            return { status: "downloaded", version: downloadedVersion };
+          }
+
           const info = await checkDesktopUpdate();
           if (!info) {
+            setHasUpdate(false);
+            setVersion("");
+            setBody("");
+            setSupportsLaterInstall(false);
             return { status: "up-to-date" };
           }
-          setVersion((prev) => prev || info.version);
-          setBody(info.body?.trim() ?? "");
+          const nextBody = info.body?.trim() ?? "";
+          if (cachedVersionRef.current) {
+            setBody(nextBody);
+            return {
+              status: "downloaded",
+              version: cachedVersionRef.current,
+              body: nextBody,
+            };
+          }
+          setVersion(info.version);
+          setBody(nextBody);
           setHasUpdate(true);
           setSupportsLaterInstall(Boolean(info.supportsLaterInstall));
           return { status: "available", info };
@@ -267,7 +312,7 @@ export function DesktopUpdateProvider({ children }: { children: ReactNode }) {
       })();
       checkPromiseRef.current = run;
       return run;
-    }, [phase, version]);
+    }, []);
 
   const value = useMemo<ContextValue>(
     () => ({
