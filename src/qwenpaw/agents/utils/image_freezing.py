@@ -80,7 +80,16 @@ def _local_path_from_url(url: str) -> Path | None:
             raw_path = parsed.path
         return Path(url2pathname(unquote(raw_path)))
     if parsed.scheme == "":
-        return Path(unquote(url)).expanduser()
+        raw = unquote(url)
+        if (
+            len(raw) >= 4
+            and raw[0] == "/"
+            and raw[1].isalpha()
+            and raw[2] == ":"
+            and raw[3] in ("/", "\\")
+        ):
+            raw = raw[1:]
+        return Path(raw).expanduser()
     if len(parsed.scheme) == 1 and parsed.scheme.isalpha():
         return Path(unquote(url))
     return None

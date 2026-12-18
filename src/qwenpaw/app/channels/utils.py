@@ -443,7 +443,7 @@ def file_url_to_local_path(url: str) -> Optional[str]:
     if (
         os.name == "nt"
         and len(parsed.scheme) == 1
-        and parsed.path.startswith("\\")
+        and parsed.path.startswith(("\\", "/"))
     ):
         return s
     return None

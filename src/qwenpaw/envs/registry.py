@@ -46,13 +46,13 @@ ENV_VAR_SPECS = (
     ),
     EnvVarSpec(
         "QWENPAW_LLM_STREAM_FIRST_CONTENT_TIMEOUT",
-        "30",
+        "120",
         "hot_runtime",
         "float",
     ),
     EnvVarSpec(
         "QWENPAW_LLM_STREAM_IDLE_TIMEOUT",
-        "30",
+        "120",
         "hot_runtime",
         "float",
     ),
