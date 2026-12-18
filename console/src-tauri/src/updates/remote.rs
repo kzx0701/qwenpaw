@@ -13,7 +13,7 @@ pub(super) async fn check_and_download(
 ) -> Option<(tauri_plugin_updater::Update, Vec<u8>)> {
     emit(app, "update:check-start", &serde_json::json!({}));
 
-    let update = match check_installable_update(app).await {
+    let mut update = match check_installable_update(app).await {
         Ok(Some(update)) => update,
         Ok(None) => {
             emit_error(app, "check", &"no desktop update available");
@@ -24,6 +24,9 @@ pub(super) async fn check_and_download(
             return None;
         }
     };
+    // Keep cache-bypass headers on the manifest check only, not the installer download.
+    update.headers.remove("cache-control");
+    update.headers.remove("pragma");
 
     log::info!(
         "[updates] downloading desktop update version={}",
@@ -43,6 +46,8 @@ pub(super) async fn check_installable_update(
 ) -> Result<Option<tauri_plugin_updater::Update>, tauri_plugin_updater::Error> {
     let updater = app
         .updater_builder()
+        .header("Cache-Control", "no-cache")?
+        .header("Pragma", "no-cache")?
         .on_before_exit({
             let app = app.clone();
             move || app.cleanup_before_exit()
