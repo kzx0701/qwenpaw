@@ -181,12 +181,18 @@ class OpenAIProvider(Provider):
             self._request_session,
         )
 
-    def _client(self, timeout: float = 5) -> AsyncOpenAI:
+    def _client(
+        self,
+        timeout: float = 5,
+        max_retries: int | None = None,
+    ) -> AsyncOpenAI:
         kwargs: dict = {
             "base_url": self.base_url,
             "api_key": self.api_key,
             "timeout": timeout,
         }
+        if max_retries is not None:
+            kwargs["max_retries"] = max_retries
         headers = self._build_default_headers()
         if headers:
             kwargs["default_headers"] = headers
@@ -620,7 +626,7 @@ class OpenAIProvider(Provider):
     async def probe_model_multimodal(
         self,
         model_id: str,
-        timeout: float = 60,
+        timeout: float = 15,
         image_only: bool = False,
     ) -> ProbeResult:
         """Probe multimodal support via OpenAI-compatible API."""
@@ -696,7 +702,11 @@ class OpenAIProvider(Provider):
             self.base_url,
         )
         start_time = time.monotonic()
-        client = await run_sync_io(self._client, timeout=timeout)
+        client = await run_sync_io(
+            self._client,
+            timeout=timeout,
+            max_retries=0,
+        )
         try:
             res = await client.chat.completions.create(
                 model=model_id,
@@ -817,7 +827,7 @@ class OpenAIProvider(Provider):
 
         is_http = video_url == _PROBE_VIDEO_URL
         req_timeout = timeout * 3 if is_http else timeout
-        client = self._client(timeout=req_timeout)
+        client = self._client(timeout=req_timeout, max_retries=0)
         try:
             res = await client.chat.completions.create(
                 model=model_id,

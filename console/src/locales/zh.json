@@ -4332,7 +4332,41 @@
     "regenerate": "重新生成",
     "regenerateUnavailable": "该历史回合没有请求标识，请发送新消息继续。",
     "turnCanceled": "已停止",
-    "outputTruncated": "模型已达到输出上限，当前回答不完整。请让模型继续回答，或提高输出上限。"
+    "autoReconnecting": "连接波动，正在自动重连（{{attempt}}/{{max}}）…",
+    "autoResuming": "连接波动，正在自动续接任务（{{attempt}}/{{max}}）…",
+    "outputTruncated": "模型已达到输出上限，当前回答不完整。请让模型继续回答，或提高输出上限。",
+    "friendlyError": {
+      "network_timeout": {
+        "summary": "网络连接超时"
+      },
+      "rate_limited": {
+        "summary": "当前请求频率受限"
+      },
+      "service_busy": {
+        "summary": "模型服务暂时不可用"
+      },
+      "payload_too_large": {
+        "summary": "单次请求体积超出限制"
+      },
+      "context_overflow": {
+        "summary": "对话上下文超出长度限制"
+      },
+      "content_safety": {
+        "summary": "内容触发安全限制"
+      },
+      "quota_exceeded": {
+        "summary": "当前服务额度不足"
+      },
+      "auth_error": {
+        "summary": "模型服务认证异常"
+      },
+      "unknown": {
+        "summary": "本次请求未能完成"
+      },
+      "showDetails": "详情",
+      "copyDiagnostic": "复制",
+      "copiedDiagnostic": "已复制"
+    }
   },
   "security": {
     "parent": "设置",

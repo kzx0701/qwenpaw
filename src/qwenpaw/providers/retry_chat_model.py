@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import random
 from dataclasses import dataclass
 from time import monotonic
 from typing import Any, AsyncGenerator, AsyncIterator
@@ -365,12 +366,22 @@ def _normalize_rate_limit_config(
     )
 
 
-def _compute_backoff(attempt: int, retry_config: RetryConfig) -> float:
-    """Exponential back-off: base * 2^(attempt-1), capped."""
-    return min(
+def _compute_backoff(
+    attempt: int,
+    retry_config: RetryConfig,
+    exc: Exception | None = None,
+) -> float:
+    """Exponential back-off with light jitter, honoring bounded Retry-After."""
+    base_delay = min(
         retry_config.backoff_cap,
         retry_config.backoff_base * (2 ** max(0, attempt - 1)),
     )
+    jittered = base_delay * random.uniform(0.85, 1.15)
+    if exc is not None:
+        retry_after = _extract_retry_after(exc)
+        if retry_after is not None and 0 < retry_after <= retry_config.backoff_cap:
+            return max(jittered, retry_after)
+    return min(retry_config.backoff_cap, jittered)
 
 
 class RetryChatModel(ChatModelBase):
@@ -928,7 +939,7 @@ class RetryChatModel(ChatModelBase):
                 await self._handle_rate_limit_exc(exc, limiter)
                 if not _is_retryable(exc) or attempt >= attempts:
                     raise
-                delay = _compute_backoff(attempt, self._retry_config)
+                delay = _compute_backoff(attempt, self._retry_config, exc)
                 logger.warning(
                     f"LLM structured output failed "
                     f"(attempt {attempt}/{attempts}): {exc}. "
@@ -1059,7 +1070,7 @@ class RetryChatModel(ChatModelBase):
                 if not _is_retryable(exc) or attempt >= attempts:
                     raise
 
-                delay = _compute_backoff(attempt, self._retry_config)
+                delay = _compute_backoff(attempt, self._retry_config, exc)
                 logger.warning(
                     "LLM call failed (attempt %d/%d): %s. "
                     "Retrying in %.1fs ...",
@@ -1197,7 +1208,11 @@ class RetryChatModel(ChatModelBase):
                 if not _is_retryable(retry_exc) or attempt >= max_attempts:
                     raise
 
-                retry_delay = _compute_backoff(attempt, self._retry_config)
+                retry_delay = _compute_backoff(
+                    attempt,
+                    self._retry_config,
+                    retry_exc,
+                )
                 logger.warning(
                     "LLM stream failed (attempt %d/%d): %s. "
                     "Retrying in %.1fs ...",

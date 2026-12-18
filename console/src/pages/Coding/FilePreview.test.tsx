@@ -146,21 +146,23 @@ describe("FilePreview read-only HTML", () => {
   ].join("\n");
 
   it.each(["scene.html", "scene.htm"])(
-    "shows browser guidance instead of a blank script-generated %s",
+    "renders script-generated %s in an isolated interactive sandbox",
     (filePath) => {
       render(<FilePreview filePath={filePath} content={dynamicContent} />);
 
-      expect(screen.queryByTitle("files.htmlPreview")).not.toBeInTheDocument();
-      expect(screen.getByRole("status")).toHaveTextContent(
-        "files.htmlReadOnlyNotice",
-      );
+      const frame = screen.getByTitle("files.htmlPreview");
+      const sandbox = frame.getAttribute("sandbox") ?? "";
+      expect(sandbox).toContain("allow-scripts");
+      expect(sandbox).not.toContain("allow-same-origin");
+      expect(frame.getAttribute("srcdoc")).toContain("<script>");
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
       expect(
         screen.getByRole("button", { name: "files.openHtmlInBrowser" }),
       ).toBeInTheDocument();
     },
   );
 
-  it("opens the original HTML with its workspace context from the fallback", () => {
+  it("opens the original HTML with its workspace context from the toolbar", () => {
     const options = {
       filePath: "scene.html",
       content: dynamicContent,
@@ -178,97 +180,37 @@ describe("FilePreview read-only HTML", () => {
     expect(openHtmlFile).toHaveBeenCalledWith(options);
   });
 
-  it("retains static content and explains why its scripts are unavailable", () => {
+  it("preserves interactive scripts and controls inside an opaque-origin sandbox", () => {
     const content = [
       "<h1>Sales report</h1>",
       '<button onclick="updateChart()">Update</button>',
       '<input value="report">',
-      '<a href="https://example.com" target="_blank">Details</a>',
-      '<form action="/submit" method="post"></form>',
-      '<meta http-equiv="refresh" content="5">',
-      '<p contenteditable="true">Report summary</p>',
       '<script src="chart.js"></script>',
     ].join("\n");
     render(<FilePreview filePath="report.html" content={content} />);
 
     const frame = screen.getByTitle("files.htmlPreview");
-    expect(frame).toHaveAttribute("sandbox", "");
-    expect(frame).toHaveAttribute("tabindex", "-1");
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "files.htmlReadOnlyNotice",
-    );
+    const sandbox = frame.getAttribute("sandbox") ?? "";
+    expect(sandbox).toContain("allow-scripts");
+    expect(sandbox).toContain("allow-forms");
+    expect(sandbox).not.toContain("allow-same-origin");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
     const document = new DOMParser().parseFromString(
       frame.getAttribute("srcdoc") ?? "",
       "text/html",
     );
     expect(document.querySelector("h1")?.textContent).toBe("Sales report");
-    expect(document.querySelector("script")).toBeNull();
-    expect(document.querySelector("[onclick]")).toBeNull();
-    expect(document.querySelector("meta[http-equiv='refresh']")).toBeNull();
-    expect(document.querySelector("[contenteditable]")).toBeNull();
-    expect(document.querySelector("button")?.getAttribute("disabled")).toBe("");
-    expect(document.querySelector("input")?.getAttribute("disabled")).toBe("");
-    expect(document.querySelector("a")?.getAttribute("href")).toBeNull();
-    expect(document.querySelector("a")?.getAttribute("target")).toBeNull();
-    expect(document.querySelector("form")?.getAttribute("action")).toBeNull();
-    expect(document.querySelector("form")?.getAttribute("method")).toBeNull();
-  });
-
-  it.each([
-    '<script type="application/json">{"name":"report"}</script>',
-    '<script type="application/ld+json">{"name":"report"}</script>',
-    '<script type="importmap">{"imports":{}}</script>',
-    "<template><script>draw()</script></template>",
-    "<!-- <script>draw()</script> -->",
-  ])("does not warn for inert script markup: %s", (script) => {
-    render(
-      <FilePreview
-        filePath="report.html"
-        content={`<h1>Static report</h1>${script}`}
-      />,
+    expect(document.querySelector("script")).not.toBeNull();
+    expect(document.querySelector("[onclick]")).not.toBeNull();
+    expect(document.querySelector("button")?.hasAttribute("disabled")).toBe(
+      false,
     );
-
-    expect(screen.getByTitle("files.htmlPreview")).toHaveAttribute(
-      "sandbox",
-      "",
-    );
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
-  });
-
-  it.each([
-    '<script src="scene.js"></script>',
-    '<script type="module">draw()</script>',
-    '<script type="text/javascript">draw()</script>',
-    '<script type="application/javascript">draw()</script>',
-    '<script type="text/ecmascript">draw()</script>',
-    '<div onload="draw()"></div>',
-  ])("shows the fallback for executable content: %s", (content) => {
-    render(<FilePreview filePath="scene.html" content={content} />);
-
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "files.htmlReadOnlyNotice",
-    );
-    expect(screen.queryByTitle("files.htmlPreview")).not.toBeInTheDocument();
-  });
-
-  it.each([
-    '<img src="photo.png" alt="Rainy street">',
-    '<svg><circle cx="20" cy="20" r="10" /></svg>',
-  ])("retains native visual content when scripts are present: %s", (image) => {
-    render(
-      <FilePreview
-        filePath="visual.html"
-        content={`${image}<script>enhance()</script>`}
-      />,
-    );
-
-    expect(screen.getByTitle("files.htmlPreview")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "files.htmlReadOnlyNotice",
+    expect(document.querySelector("input")?.hasAttribute("disabled")).toBe(
+      false,
     );
   });
 
-  it("preserves a page without scripts as a normal static preview", () => {
+  it("preserves a page without scripts as a normal preview", () => {
     render(
       <FilePreview
         filePath="report.html"
@@ -277,21 +219,25 @@ describe("FilePreview read-only HTML", () => {
     );
 
     const frame = screen.getByTitle("files.htmlPreview");
-    expect(frame).toHaveAttribute("sandbox", "");
+    expect(frame.getAttribute("sandbox")).toContain("allow-scripts");
+    expect(frame.getAttribute("sandbox")).not.toContain("allow-same-origin");
     expect(frame.getAttribute("srcdoc")).toContain("Static report");
     expect(frame.getAttribute("srcdoc")).toContain("color: teal");
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
-  it("updates between static preview and browser guidance as content changes", () => {
+  it("updates iframe content cleanly as html changes", () => {
     const { rerender } = render(
       <FilePreview filePath="scene.html" content="<h1>Static report</h1>" />,
     );
-    expect(screen.getByTitle("files.htmlPreview")).toBeInTheDocument();
+    expect(screen.getByTitle("files.htmlPreview").getAttribute("srcdoc")).toContain(
+      "Static report",
+    );
 
     rerender(<FilePreview filePath="scene.html" content={dynamicContent} />);
-    expect(screen.queryByTitle("files.htmlPreview")).not.toBeInTheDocument();
-    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(screen.getByTitle("files.htmlPreview").getAttribute("srcdoc")).toContain(
+      "<script>",
+    );
 
     rerender(
       <FilePreview filePath="scene.html" content="<h1>Updated report</h1>" />,
@@ -299,7 +245,6 @@ describe("FilePreview read-only HTML", () => {
     expect(
       screen.getByTitle("files.htmlPreview").getAttribute("srcdoc"),
     ).toContain("Updated report");
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });
 
