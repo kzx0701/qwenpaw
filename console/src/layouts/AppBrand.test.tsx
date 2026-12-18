@@ -324,4 +324,66 @@ describe("AppBrand", () => {
     const failedBar = await screen.findByRole("progressbar");
     expect(failedBar).toHaveAttribute("data-status", "failed");
   });
+
+  it("re-checks remote latest.json on click even when hasUpdate is already true", async () => {
+    mocks.isDesktopApp.mockReturnValue(true);
+    mocks.desktopState.hasUpdate = true;
+    mocks.desktopState.version = "2.4.0";
+    mocks.desktopState.body = "Old release notes";
+    mocks.desktopState.checkForUpdate.mockResolvedValueOnce({
+      status: "available",
+      info: {
+        version: "2.4.0",
+        body: "Updated release notes",
+        supportsLaterInstall: true,
+      },
+    });
+
+    render(<AppBrand version="2.3.0" />);
+
+    fireEvent.click(await screen.findByText("v2.3.0"));
+
+    expect(mocks.desktopState.checkForUpdate).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("Updated release notes")).toBeVisible();
+    expect(screen.queryByText("Old release notes")).toBeNull();
+  });
+
+  it("re-checks remote notes on click when update is already downloaded", async () => {
+    mocks.isDesktopApp.mockReturnValue(true);
+    mocks.desktopState.phase = "downloaded";
+    mocks.desktopState.hasUpdate = true;
+    mocks.desktopState.version = "2.4.0";
+    mocks.desktopState.body = "Stale downloaded notes";
+    mocks.desktopState.checkForUpdate.mockResolvedValueOnce({
+      status: "downloaded",
+      version: "2.4.0",
+      body: "Fresh downloaded notes",
+    });
+
+    render(<AppBrand version="2.3.0" />);
+
+    fireEvent.click(await screen.findByText("v2.3.0"));
+
+    expect(mocks.desktopState.checkForUpdate).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("Fresh downloaded notes")).toBeVisible();
+    expect(screen.queryByText("Stale downloaded notes")).toBeNull();
+  });
+
+  it("falls back to existing update modal when re-check errors while hasUpdate is true", async () => {
+    mocks.isDesktopApp.mockReturnValue(true);
+    mocks.desktopState.hasUpdate = true;
+    mocks.desktopState.version = "2.4.0";
+    mocks.desktopState.body = "Known release notes";
+    mocks.desktopState.checkForUpdate.mockResolvedValueOnce({
+      status: "error",
+      message: "network error",
+    });
+
+    render(<AppBrand version="2.3.0" />);
+
+    fireEvent.click(await screen.findByText("v2.3.0"));
+
+    expect(await screen.findByText("Known release notes")).toBeVisible();
+    expect(mocks.message.success).not.toHaveBeenCalled();
+  });
 });

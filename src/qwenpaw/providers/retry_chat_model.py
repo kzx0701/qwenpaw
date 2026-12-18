@@ -581,7 +581,7 @@ class RetryChatModel(ChatModelBase):
             if self._stream_idle_timeout_override is not None
             else EnvVarLoader.get_float(
                 _STREAM_IDLE_TIMEOUT_ENV,
-                30.0,
+                120.0,
                 min_value=0.0,
             )
         )
@@ -769,7 +769,7 @@ class RetryChatModel(ChatModelBase):
             return max(0.0, float(self._stream_first_content_timeout_override))
         return EnvVarLoader.get_float(
             _STREAM_FIRST_CONTENT_TIMEOUT_ENV,
-            30.0,
+            120.0,
             min_value=0.0,
         )
 

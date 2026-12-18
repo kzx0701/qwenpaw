@@ -76,6 +76,16 @@ describe("chatApi.filePreviewUrl", () => {
     const result = chatApi.filePreviewUrl("img.png");
     expect(result).not.toContain("?token");
   });
+
+  it("normalizes Windows backslashes and leading slash before drive letter", () => {
+    vi.mocked(getApiToken).mockReturnValue("");
+    expect(
+      chatApi.filePreviewUrl("D:\\workspace\\qpaw\\media\\p01.jpg"),
+    ).toBe("/api/files/preview/D:/workspace/qpaw/media/p01.jpg");
+    expect(
+      chatApi.filePreviewUrl("/D:\\workspace\\qpaw\\media\\p01.jpg"),
+    ).toBe("/api/files/preview/D:/workspace/qpaw/media/p01.jpg");
+  });
 });
 
 // ---------------------------------------------------------------------------

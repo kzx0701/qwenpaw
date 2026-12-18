@@ -714,7 +714,7 @@ async def post_console_upload(
     path = (media_dir / stored_name).resolve()
     path.write_bytes(data)
     return {
-        "url": path,
+        "url": path.as_posix(),
         "file_name": safe_name,
         "size": len(data),
     }

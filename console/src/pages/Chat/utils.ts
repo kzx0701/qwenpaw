@@ -159,9 +159,11 @@ export function toStoredName(v: string): string {
     if (h !== -1) rest = rest.slice(0, h);
     if (rest) {
       const decoded = decodeUriPathSegments(rest);
+      const normalizedWindows = decoded.replace(/^\/+([a-zA-Z]:[\\/])/, "$1");
       // Windows absolute path: C:\... or C:/...
-      const isWindowsAbsolute = /^[a-zA-Z]:[\\/]/.test(decoded);
-      if (isWindowsAbsolute) return decoded;
+      if (/^[a-zA-Z]:[\\/]/.test(normalizedWindows)) {
+        return normalizedWindows.replace(/\\/g, "/");
+      }
       return decoded.startsWith("/") ? decoded : `/${decoded}`;
     }
   }
