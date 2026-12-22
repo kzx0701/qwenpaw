@@ -4,9 +4,10 @@ import { useState, useCallback, useLayoutEffect, useRef } from "react";
 import { Button, Empty, Input, Select } from "@agentscope-ai/design";
 import { Tabs, Alert, Segmented } from "antd";
 import InlineHelp from "@/components/InlineHelp";
-import { LockKeyhole, Plus, Server, Search } from "lucide-react";
+import { LockKeyhole, Plus, Server, Search, Wrench } from "lucide-react";
 import type { MCPClientInfo } from "../../../api/types";
 import { MCPClientCard, MCPHeaderRows } from "./components";
+import { MCPAccessModal } from "./components/MCPAccessModal";
 import { useMCP } from "./useMCP";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/PageHeader";
@@ -96,6 +97,11 @@ function MCPPage() {
     updatePolicy,
     refreshClients,
   } = useMCP(enterpriseTab);
+  const [policyKey, setPolicyKey] = useState<string | null>(null);
+  const policyClient =
+    enterpriseTab && ready
+      ? clients.find((client) => client.key === policyKey)
+      : undefined;
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const visibleClients = clients.filter(
@@ -153,6 +159,7 @@ function MCPPage() {
   useLayoutEffect(() => {
     if (activeAgentRef.current === agentId) return;
     activeAgentRef.current = agentId;
+    setPolicyKey(null);
     setCreateModalOpen(false);
     resetModal();
   }, [agentId, resetModal]);
@@ -497,6 +504,15 @@ function MCPPage() {
                   </span>
                 }
                 enabled={client.enabled}
+                actions={
+                  <Button
+                    type="text"
+                    title={t("mcp.tools")}
+                    aria-label={t("mcp.tools")}
+                    icon={<Wrench size={16} />}
+                    onClick={() => setPolicyKey(client.key)}
+                  />
+                }
                 onToggle={() => handleToggleEnabled(client)}
               />
             </Cascade>
@@ -528,7 +544,10 @@ function MCPPage() {
       />
       <Tabs
         activeKey={pageTab}
-        onChange={setPageTab}
+        onChange={(tab) => {
+          setPolicyKey(null);
+          setPageTab(tab);
+        }}
         items={[
           {
             key: "local",
@@ -542,6 +561,16 @@ function MCPPage() {
           },
         ]}
       />
+
+      {policyClient && (
+        <MCPAccessModal
+          key={`${agentId}:${policyClient.key}`}
+          client={policyClient}
+          open
+          onClose={() => setPolicyKey(null)}
+          onSave={(policy) => updatePolicy(policyClient.key, policy)}
+        />
+      )}
 
       <Modal
         centered

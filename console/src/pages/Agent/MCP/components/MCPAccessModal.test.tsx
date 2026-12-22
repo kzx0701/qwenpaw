@@ -313,6 +313,21 @@ describe("MCPAccessModal", () => {
     expect(screen.queryByTestId("client-panel")).not.toBeInTheDocument();
   });
 
+  it("shows Hub-authorized tool policies before the service is enabled", async () => {
+    renderModal(
+      makeClient({
+        source: "enterprise_hub",
+        enabled: false,
+        tools: ["lookup"],
+      }),
+    );
+    await screen.findByTestId("tool-panel");
+    expect(toolPanelProps.current.groups.map((g) => g.toolName)).toEqual([
+      "lookup",
+    ]);
+    expect(apiMocks.listMCPTools).not.toHaveBeenCalled();
+  });
+
   it("flags disabled clients and skips tool loading", async () => {
     renderModal(makeClient({ enabled: false }));
     await waitFor(() =>

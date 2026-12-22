@@ -425,26 +425,42 @@ async def test_enterprise_mcp_switches_are_independent_of_refresh(
                 await http.post("/mcp/enterprise/sync", headers=headers)
             ).json()
 
-        async def disable(service, headers):
+        async def toggle(service, headers, enabled):
             response = await http.patch(
                 f"/mcp/toggle/enterprise-hub-{service}",
                 headers=headers,
-                json={"enabled": False},
+                json={"enabled": enabled},
             )
             assert response.status_code == 200
-            assert response.json()["enabled"] is False
+            assert response.json()["enabled"] is enabled
 
-        assert len((await sync(default))["clients"]) == 2
-        assert len((await sync(finance))["clients"]) == 2
+        for agent in (default, finance):
+            initial = (await sync(agent))["clients"]
+            assert len(initial) == 2
+            assert not any(card["enabled"] for card in initial)
+
+        policy_url = "/mcp/policy/enterprise-hub-brain"
+        baseline = (await http.get(policy_url, headers=finance)).json()
+        for effect in ("allow", "deny", "ask"):
+            policy = {
+                **baseline,
+                "default_effect": effect,
+                "tool_defaults": [{"tool_name": "lookup", "effect": "deny"}],
+            }
+            response = await http.put(policy_url, headers=default, json=policy)
+            assert response.status_code == 200
+            assert response.json()["default_effect"] == effect
+
+        await toggle("brain", default, True)
+        await toggle("erp", finance, True)
+        await toggle("erp", default, True)
         pause = True
         refresh = asyncio.create_task(sync(default))
         await asyncio.wait_for(requested.wait(), timeout=3)
-        switch = asyncio.create_task(disable("erp", default))
+        switch = asyncio.create_task(toggle("erp", default, False))
         release.set()
         await asyncio.gather(refresh, switch)
         pause = False
-        await disable("erp", default)
-        await disable("brain", finance)
         items[1].update(
             name="数字大脑 MCP", description="查看授权数据集", revision=2,
         )
@@ -459,6 +475,8 @@ async def test_enterprise_mcp_switches_are_independent_of_refresh(
             }
 
         refreshed = await sync(default)
+        assert (await http.get(policy_url, headers=default)).json() == policy
+        assert (await http.get(policy_url, headers=finance)).json() == baseline
         updated = next(
             c for c in refreshed["clients"] if c["key"] == "enterprise-hub-erp"
         )

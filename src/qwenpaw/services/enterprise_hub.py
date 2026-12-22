@@ -812,7 +812,7 @@ async def _save_enterprise_mcp_card(
     request = MCPClientCreateRequest(
         name=service["name"],
         description=service["description"],
-        enabled=existing.enabled if existing else True,
+        enabled=existing.enabled if existing else False,
         transport="streamable_http",
         url=connection.base_url + service["proxy_url"],
         headers={"Authorization": f"Bearer {connection.session_token}"},

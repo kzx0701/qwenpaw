@@ -266,7 +266,17 @@ class MCPConfigService:
         access: MCPAccessPolicy,
     ) -> MCPAccessPolicy:
         card = await self.load_card(client_key)
-        ensure_mcp_connection_editable(card)
+        if card.config.get("managed_by") == ENTERPRISE_HUB_MCP_OWNER:
+            from ...services.enterprise_hub import hub_connection_lock
+
+            async with hub_connection_lock:
+                card = await self.load_card(client_key)
+                return await self._save_policy(card, access)
+        return await self._save_policy(card, access)
+
+    async def _save_policy(
+        self, card: DriverCard, access: MCPAccessPolicy
+    ) -> MCPAccessPolicy:
         card.policy = driver_policy_from_mcp_access_update(
             card.policy,
             access,

@@ -118,12 +118,14 @@ vi.mock("@/components/interaction/ServiceCard", () => ({
   ServiceCard: ({
     name,
     metadata,
+    actions,
     enabled,
     onToggle,
     onConfigure,
   }: {
     name: string;
     metadata?: React.ReactNode;
+    actions?: React.ReactNode;
     enabled: boolean;
     onToggle: () => void;
     onConfigure?: () => void;
@@ -138,6 +140,7 @@ vi.mock("@/components/interaction/ServiceCard", () => ({
         {name}
       </button>
       {metadata}
+      {actions}
       {onConfigure && (
         <button type="button" onClick={onConfigure}>
           Configure
@@ -180,6 +183,12 @@ vi.mock("./components", () => ({
         toggle {client.name}
       </button>
     </article>
+  ),
+}));
+
+vi.mock("./components/MCPAccessModal", () => ({
+  MCPAccessModal: ({ client }: { client: MCPClientInfo }) => (
+    <div role="dialog">{client.name}</div>
   ),
 }));
 
@@ -226,7 +235,7 @@ describe("MCPPage load recovery", () => {
     mocks.latestSubmit = null;
   });
 
-  it("shows only per-agent switches on the enterprise tab", async () => {
+  it("offers per-agent switches and policy editing on the enterprise tab", async () => {
     const brain = {
       ...client,
       key: "brain",
@@ -259,6 +268,8 @@ describe("MCPPage load recovery", () => {
     expect(screen.getByRole("switch", { name: "数字大脑" })).toBeChecked();
     const disabled = screen.getByRole("switch", { name: "ERP" });
     expect(disabled).not.toBeChecked();
+    await user.click(screen.getAllByRole("button", { name: "mcp.tools" })[1]);
+    expect(screen.getByRole("dialog")).toHaveTextContent("ERP");
     await user.click(disabled);
     expect(mocks.toggleEnabled).toHaveBeenCalledWith(erp);
 
@@ -272,6 +283,7 @@ describe("MCPPage load recovery", () => {
       }),
     );
     view.rerender(<MCPPage />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "数字大脑" })).not.toBeChecked();
     expect(screen.getByRole("switch", { name: "ERP" })).toBeChecked();
   });

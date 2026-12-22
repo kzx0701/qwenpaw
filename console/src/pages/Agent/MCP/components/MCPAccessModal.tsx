@@ -98,7 +98,18 @@ export const MCPAccessModal: React.FC<MCPAccessModalProps> = ({
 
         if (!client.enabled) {
           if (!cancelled) {
-            setToolsError(t("mcp.access.disabledTools"));
+            if (client.source === "enterprise_hub" && client.tools?.length) {
+              setTools(
+                client.tools.map((name) => ({
+                  name,
+                  description: "",
+                  enabled: true,
+                  input_schema: {},
+                })),
+              );
+            } else {
+              setToolsError(t("mcp.access.disabledTools"));
+            }
           }
           return;
         }
@@ -133,7 +144,7 @@ export const MCPAccessModal: React.FC<MCPAccessModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [open, client.key, client.enabled, t]);
+  }, [open, client.key, client.enabled, client.source, client.tools, t]);
 
   const groups = useMemo(
     () => (policy ? buildMCPAccessToolGroups(tools, policy) : []),
