@@ -192,6 +192,8 @@ vi.mock("../api/modules/hub", () => ({
 
 vi.mock("../api/modules/enterpriseHub", () => ({
   ENTERPRISE_HUB_STATUS_EVENT: "qwenpaw:enterprise-hub-updated",
+  getCachedEnterpriseHubStatus: () => null,
+  setCachedEnterpriseHubStatus: () => {},
   enterpriseHubApi: {
     getStatus: () => Promise.resolve(mocks.enterpriseHubStatus),
     disconnect: () => mocks.disconnect(),
