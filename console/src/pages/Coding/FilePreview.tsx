@@ -11,7 +11,6 @@
 
 import {
   ExternalLink,
-  FileCode2,
   FileWarning,
   LoaderCircle,
 } from "lucide-react";
