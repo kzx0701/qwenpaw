@@ -117,7 +117,20 @@ export interface ConversationUsageResult {
 
 export const ENTERPRISE_HUB_STATUS_EVENT = "qwenpaw:enterprise-hub-updated";
 
+let cachedHubStatus: HubStatus | null = null;
+
+export function getCachedEnterpriseHubStatus(): HubStatus | null {
+  return cachedHubStatus;
+}
+
+export function setCachedEnterpriseHubStatus(status: HubStatus | null): void {
+  cachedHubStatus = status;
+}
+
 export function emitEnterpriseHubStatusChanged(status?: HubStatus): void {
+  if (status) {
+    cachedHubStatus = status;
+  }
   if (typeof window === "undefined") return;
   window.dispatchEvent(
     new CustomEvent<HubStatus | undefined>(ENTERPRISE_HUB_STATUS_EVENT, {
@@ -127,7 +140,11 @@ export function emitEnterpriseHubStatusChanged(status?: HubStatus): void {
 }
 
 export const enterpriseHubApi = {
-  getStatus: () => request<HubStatus>("/newdee-enterprise-hub/status"),
+  getStatus: async () => {
+    const res = await request<HubStatus>("/newdee-enterprise-hub/status");
+    cachedHubStatus = res;
+    return res;
+  },
 
   connect: (body: HubConnectPayload) =>
     request<HubConnectResult>("/newdee-enterprise-hub/connect", {

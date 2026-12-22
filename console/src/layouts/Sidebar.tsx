@@ -45,6 +45,8 @@ import {
   emitEnterpriseHubStatusChanged,
   ENTERPRISE_HUB_STATUS_EVENT,
   enterpriseHubApi,
+  getCachedEnterpriseHubStatus,
+  setCachedEnterpriseHubStatus,
   type HubStatus,
 } from "../api/modules/enterpriseHub";
 import {
@@ -159,7 +161,7 @@ export default function Sidebar({
   const [hubUsername, setHubUsername] = useState("");
   const [authUsername, setAuthUsername] = useState("");
   const [enterpriseStatus, setEnterpriseStatus] = useState<HubStatus | null>(
-    null,
+    () => (hubMode ? null : getCachedEnterpriseHubStatus?.() ?? null),
   );
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [accountLoading, setAccountLoading] = useState(false);
@@ -323,6 +325,7 @@ export default function Sidebar({
       .getStatus()
       .then((res) => {
         if (cancelled) return;
+        setCachedEnterpriseHubStatus?.(res);
         setEnterpriseStatus(res);
         if (!res.connected && !res.personalMode) {
           emitEnterpriseHubStatusChanged(res);
@@ -333,13 +336,17 @@ export default function Sidebar({
     const handleEnterpriseHubUpdate = (event: Event) => {
       const detail = (event as CustomEvent<HubStatus | undefined>).detail;
       if (detail) {
+        setCachedEnterpriseHubStatus?.(detail);
         setEnterpriseStatus(detail);
         return;
       }
       void enterpriseHubApi
         .getStatus()
         .then((res) => {
-          if (!cancelled) setEnterpriseStatus(res);
+          if (!cancelled) {
+            setCachedEnterpriseHubStatus?.(res);
+            setEnterpriseStatus(res);
+          }
         })
         .catch(() => {});
     };
