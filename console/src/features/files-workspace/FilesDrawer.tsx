@@ -2,10 +2,8 @@ import {
   ArrowLeft,
   Copy,
   Download,
-  Expand,
   FileText,
   Maximize2,
-  MessageSquarePlus,
   Minimize2,
   X,
 } from "lucide-react";
@@ -24,7 +22,6 @@ import { ConfigProvider } from "antd";
 import { workspaceApi } from "../../api/modules/workspace";
 import { buildAuthHeaders } from "../../api/authHeaders";
 import FilePreview, { isPreviewable } from "../../pages/Coding/FilePreview";
-import { setTextareaValue } from "../../pages/Chat/utils";
 import { downloadFileFromUrl } from "../../utils/downloadFileFromUrl";
 import { copyText } from "../../utils/clipboard";
 import { useAppMessage } from "../../hooks/useAppMessage";
@@ -49,26 +46,6 @@ interface FilesDrawerProps {
   state: Exclude<FilesDrawerState, { kind: "closed" }>;
   dispatch: (event: FilesDrawerEvent) => void;
   scope: Extract<FilesWorkspaceScope, { kind: "session" }>;
-}
-
-function insertFileReference(path: string): void {
-  const textarea = document.querySelector<HTMLTextAreaElement>(
-    '[class*="sender"] textarea',
-  );
-  if (!textarea) return;
-  const start = textarea.selectionStart ?? textarea.value.length;
-  const end = textarea.selectionEnd ?? start;
-  const reference = `@ ${path}`;
-  const prefix = textarea.value.slice(0, start);
-  const suffix = textarea.value.slice(end);
-  const spacing = prefix && !/\s$/.test(prefix) ? " " : "";
-  const next = `${prefix}${spacing}${reference} ${suffix}`;
-  setTextareaValue(textarea, next);
-  const caret = prefix.length + spacing.length + reference.length + 1;
-  requestAnimationFrame(() => {
-    textarea.focus();
-    textarea.setSelectionRange(caret, caret);
-  });
 }
 
 export default function FilesDrawer({
@@ -610,37 +587,6 @@ export default function FilesDrawer({
                   </div>
                 )}
               </div>
-              <footer className={styles.drawerFooter}>
-                {target && (
-                  <button
-                    type="button"
-                    className={styles.secondaryButton}
-                    onClick={() => {
-                      if (
-                        isFullscreen ||
-                        window.matchMedia("(max-width: 1024px)").matches
-                      ) {
-                        setIsFullscreen(false);
-                        dispatch({ type: "CLOSE" });
-                      }
-                      insertFileReference(target.path);
-                    }}
-                  >
-                    <MessageSquarePlus size={15} />
-                    {t("files.mentionInChat")}
-                  </button>
-                )}
-                {target && (
-                  <button
-                    type="button"
-                    className={styles.primaryButton}
-                    onClick={() => dispatch({ type: "EXPAND_WORKSPACE" })}
-                  >
-                    <Expand size={15} />
-                    {t("files.expandWorkspace")}
-                  </button>
-                )}
-              </footer>
             </>
           )}
         </motion.div>
