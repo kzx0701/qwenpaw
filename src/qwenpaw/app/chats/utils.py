@@ -575,6 +575,25 @@ _INJECTED_SKILL_BLOCK_RE = re.compile(
     re.DOTALL,
 )
 
+# Matches model-facing file/media local-path hints injected right after a
+# media/file block by ``process_file_and_media_blocks_in_message``.
+_INJECTED_UPLOAD_HINT_RE = re.compile(
+    r"^(?:用户上传文件(?: \".+\")?，已经下载到 \S.*"
+    r"|User uploaded a file(?: \".+\")?, downloaded to \S.*)$",
+)
+_MEDIA_BLOCK_TYPES = frozenset({"image", "audio", "video", "file"})
+
+
+def _is_injected_upload_hint(
+    text: str,
+    role: str,
+    prev_block_type: Optional[str],
+) -> bool:
+    """Return whether a user text block is a model-only upload path hint."""
+    if role != "user" or prev_block_type not in _MEDIA_BLOCK_TYPES:
+        return False
+    return bool(_INJECTED_UPLOAD_HINT_RE.match(text.strip()))
+
 
 def strip_injected_skill_block(text: str, role: str) -> str:
     """Hide the system-injected <skill> block from display.
@@ -723,6 +742,7 @@ def agentscope_msg_to_message(
 
         current_message = None
         current_type = None
+        prev_btype: Optional[str] = None
 
         for block in msg.content:
             # Normalize pydantic block models to dict so the rest of
@@ -751,6 +771,13 @@ def agentscope_msg_to_message(
                     btype = "file"
 
             if btype == "text":
+                raw_text = block.get("text", "")
+                if isinstance(raw_text, str) and _is_injected_upload_hint(
+                    raw_text,
+                    role,
+                    prev_btype,
+                ):
+                    continue
                 if current_type != MessageType.MESSAGE:
                     if current_message:
                         results.append(current_message.completed())
@@ -765,11 +792,12 @@ def agentscope_msg_to_message(
                     delta=False,
                     index=None,
                     text=clean_display_text(
-                        block.get("text", ""),
+                        raw_text,
                         role,
                     ),
                 )
                 current_message.add_content(new_content=text_content)
+                prev_btype = btype
 
             elif btype == "hint":
                 # Hint blocks are runtime/model-facing state (for example,
@@ -905,6 +933,7 @@ def agentscope_msg_to_message(
                     **kwargs,
                 )
                 current_message.add_content(new_content=image_content)
+                prev_btype = btype
 
             elif btype == "audio":
                 if current_type != MessageType.MESSAGE:
@@ -946,6 +975,7 @@ def agentscope_msg_to_message(
                     **kwargs,
                 )
                 current_message.add_content(new_content=audio_content)
+                prev_btype = btype
 
             elif btype == "video":
                 if current_type != MessageType.MESSAGE:
@@ -985,6 +1015,7 @@ def agentscope_msg_to_message(
                     **kwargs,
                 )
                 current_message.add_content(new_content=video_content)
+                prev_btype = btype
 
             elif btype == "file":
                 if current_type != MessageType.MESSAGE:
@@ -1029,6 +1060,7 @@ def agentscope_msg_to_message(
                     **kwargs,
                 )
                 current_message.add_content(new_content=file_content)
+                prev_btype = btype
 
             else:
                 if current_type != MessageType.MESSAGE:
