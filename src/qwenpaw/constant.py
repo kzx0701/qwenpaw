@@ -199,6 +199,10 @@ BUILTIN_QA_AGENT_SKILL_NAMES: tuple[str, ...] = (
     "QA_source_index",
 )
 
+# Builtin lightweight profile used by the Console "New simple chat" action.
+LIGHTWEIGHT_AGENT_ID = "lightweight"
+LIGHTWEIGHT_AGENT_TEMPLATE = "lightweight"
+
 # CoPaw-era builtin QA; may remain in config.json — disabled when the current
 # ``BUILTIN_QA_AGENT_ID`` profile is first created (see ``migration``), not
 # every startup, so users can re-enable this id if they want.

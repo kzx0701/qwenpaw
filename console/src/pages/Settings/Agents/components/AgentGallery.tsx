@@ -96,7 +96,15 @@ const AgentTile = memo(function AgentTile({
             status={agent.startup_status}
             enabled={agent.enabled}
           />
-          <span>{agent.backend === "qwenpaw" ? "新小蝶" : agent.backend}</span>
+          <span>
+            {agent.backend === "qwenpaw"
+              ? `新小蝶${
+                  agent.template_id === "lightweight"
+                    ? ` · ${t("agent.lightweight.badge")}`
+                    : ""
+                }`
+              : agent.backend}
+          </span>
           <Button
             type="text"
             aria-label={t(agent.pinned ? "agent.unpinAgent" : "agent.pinAgent")}

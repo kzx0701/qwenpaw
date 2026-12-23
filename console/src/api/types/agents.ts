@@ -30,6 +30,33 @@ export interface AgentSummary {
   managed_by_app?: string | null;
   /** False for app-owned profiles that must not appear in normal Chat. */
   available_in_chat?: boolean;
+  template_id?: string | null;
+}
+
+export interface AgentMemoryControls {
+  memory_enabled: boolean;
+  auto_memory_enabled: boolean;
+  memory_search_enabled: boolean;
+  auto_memory_search_enabled: boolean;
+  dream_cron_enabled: boolean;
+  scroll_history_enabled: boolean;
+}
+
+export interface LightweightToolOption {
+  name: string;
+  description?: string;
+  icon?: string | null;
+}
+
+export interface LightweightAgentConfig {
+  memory: AgentMemoryControls;
+  tool_names: string[];
+  skill_names: string[];
+}
+
+export interface LightweightAgentConfigResponse {
+  config: LightweightAgentConfig;
+  available_tools: LightweightToolOption[];
 }
 
 export type AgentBackend = string;
@@ -152,6 +179,7 @@ export interface AgentProfileConfig {
   running?: unknown;
   llm_routing?: unknown;
   system_prompt_files?: string[];
+  template_id?: string | null;
   tools?: unknown;
   security?: unknown;
   mail?: AgentMailConfig | null;
@@ -192,6 +220,7 @@ export interface CreateAgentRequest {
     reasoning_effort?: string;
     [key: string]: unknown;
   };
+  memory_controls?: AgentMemoryControls;
 }
 
 export interface CopyAgentRequest {

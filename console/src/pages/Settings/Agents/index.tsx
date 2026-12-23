@@ -2,13 +2,21 @@ import { AgentGallery } from "./components/AgentGallery";
 import { useState, useRef } from "react";
 import { Button, Form } from "antd";
 import { useAppMessage } from "../../../hooks/useAppMessage";
-import { Plus as PlusOutlined } from "lucide-react";
+import { Plus as PlusOutlined, SlidersHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { agentsApi } from "../../../api/modules/agents";
-import type { AgentSummary, CopyAgentRequest } from "../../../api/types/agents";
+import type {
+  AgentMemoryControls,
+  AgentSummary,
+  CopyAgentRequest,
+} from "../../../api/types/agents";
 import { useAgentStore } from "../../../stores/agentStore";
 import { useAgents } from "./useAgents";
-import { AgentModal, CopyAgentModal } from "./components";
+import {
+  AgentModal,
+  CopyAgentModal,
+  LightweightAgentConfigModal,
+} from "./components";
 import { MAIL_DOMAIN_WHITELIST } from "./components/mailDomains";
 import { PageHeader } from "@/components/PageHeader";
 import {
@@ -16,6 +24,10 @@ import {
   DEFAULT_AGENT_ID,
   isDefaultAgentPlaceholderName,
 } from "@/utils/agentDisplayName";
+import {
+  DEFAULT_AGENT_MEMORY_CONTROLS,
+  memoryControlsFromAgentConfig,
+} from "@/utils/agentMemoryControls";
 import { reorderAgents } from "./reorder";
 import styles from "./index.module.less";
 
@@ -36,6 +48,9 @@ export default function AgentsPage() {
   const [copyModalVisible, setCopyModalVisible] = useState(false);
   const [copyingAgent, setCopyingAgent] = useState<AgentSummary | null>(null);
   const [copying, setCopying] = useState(false);
+  const [lightweightConfigVisible, setLightweightConfigVisible] =
+    useState(false);
+  const editingMemoryControlsRef = useRef<AgentMemoryControls | null>(null);
   const orderQueue = useRef<string[] | null>(null);
   const orderSaving = useRef(false);
   const [form] = Form.useForm();
@@ -44,6 +59,7 @@ export default function AgentsPage() {
 
   const handleCreate = () => {
     setEditingAgent(null);
+    editingMemoryControlsRef.current = null;
     form.resetFields();
     form.setFieldsValue({
       workspace_dir: "",
@@ -51,6 +67,7 @@ export default function AgentsPage() {
       mail_credential: undefined,
       mail_push: undefined,
       backend: "qwenpaw",
+      memory_controls: DEFAULT_AGENT_MEMORY_CONTROLS,
     });
     setSelectedSkills([]);
     setModalVisible(true);
@@ -62,11 +79,14 @@ export default function AgentsPage() {
       const config = await agentsApi.getAgent(agent.id);
       setEditingAgent(agent);
       const { mail, ...configRest } = config;
+      const memoryControls = memoryControlsFromAgentConfig(config);
+      editingMemoryControlsRef.current = memoryControls;
       const isUnmodifiedDefaultName =
         agent.id === DEFAULT_AGENT_ID &&
         isDefaultAgentPlaceholderName(configRest.name);
       form.setFieldsValue({
         ...configRest,
+        memory_controls: memoryControls,
         name: isUnmodifiedDefaultName
           ? t("agent.defaultDisplayName")
           : configRest.name,
@@ -170,7 +190,13 @@ export default function AgentsPage() {
           ? workspaceRaw.trim() || undefined
           : workspaceRaw;
 
-      const { mail_mode, mail_credential, mail_push, ...rest } = values;
+      const {
+        mail_mode,
+        mail_credential,
+        mail_push,
+        memory_controls,
+        ...rest
+      } = values;
       // 0.2.0: the rules editor UI is hidden, so `mail_push.rules` is no
       // longer a registered form field and won't appear in validateFields()
       // results. Read the form store directly to pass legacy rules through
@@ -264,12 +290,26 @@ export default function AgentsPage() {
 
       if (editingAgent) {
         await agentsApi.updateAgent(editingAgent.id, payload);
+        const previousControls = editingMemoryControlsRef.current;
+        const memoryChanged =
+          values.backend === "qwenpaw" &&
+          memory_controls &&
+          JSON.stringify(memory_controls) !== JSON.stringify(previousControls);
+        if (memoryChanged) {
+          await agentsApi.updateMemorySettings(
+            editingAgent.id,
+            memory_controls as AgentMemoryControls,
+          );
+        }
         message.success(t("agent.updateSuccess"));
       } else {
         const result = await agentsApi.createAgent({
           ...payload,
           language: i18n.language,
           skill_names: values.backend === "qwenpaw" ? selectedSkills : [],
+          ...(values.backend === "qwenpaw" && memory_controls
+            ? { memory_controls }
+            : {}),
         });
         message.success(`${t("agent.createSuccess")} (ID: ${result.id})`);
       }
@@ -328,6 +368,12 @@ export default function AgentsPage() {
         extra={
           <div className={styles.headerRight}>
             <Button
+              icon={<SlidersHorizontal size="1em" />}
+              onClick={() => setLightweightConfigVisible(true)}
+            >
+              {t("agent.lightweight.configure")}
+            </Button>
+            <Button
               type="primary"
               icon={<PlusOutlined size="1em" />}
               onClick={handleCreate}
@@ -371,6 +417,11 @@ export default function AgentsPage() {
           setCopyModalVisible(false);
           setCopyingAgent(null);
         }}
+      />
+
+      <LightweightAgentConfigModal
+        open={lightweightConfigVisible}
+        onCancel={() => setLightweightConfigVisible(false)}
       />
     </div>
   );

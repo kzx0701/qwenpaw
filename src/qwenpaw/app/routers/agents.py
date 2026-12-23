@@ -38,11 +38,15 @@ from ..utils import safe_join, schedule_agent_reload
 from .model_validation import validate_model_slot
 from ...config.config import (
     AgentMailConfig,
+    AgentMemoryControlsConfig,
     AgentProfileConfig,
     AgentProfileRef,
     EmbeddingModelConfig,
     FallbackPolicyConfig,
+    LightweightAgentConfig,
     ModelSlotConfig,
+    apply_agent_memory_controls,
+    build_lightweight_agent_tools_config,
     load_agent_config,
     mutate_agent_config,
     save_agent_mail_credentials,
@@ -63,7 +67,11 @@ from ...plugins._harness_http import backend_catalog
 from ...plugins.registry import PluginRegistry
 from ..agent_startup import AgentStartupStatus
 from ..multi_agent_manager import MultiAgentManager
-from ...constant import WORKING_DIR
+from ...constant import (
+    LIGHTWEIGHT_AGENT_ID,
+    LIGHTWEIGHT_AGENT_TEMPLATE,
+    WORKING_DIR,
+)
 from ...utils.io_utils import read_json_async, run_sync_io, write_json_atomic
 from ...utils.logging import sanitize_log_value
 
@@ -111,6 +119,7 @@ class AgentSummary(BaseModel):
     active_model: ModelSlotConfig | None = None
     managed_by_app: str | None = None
     available_in_chat: bool = True
+    template_id: str | None = None
 
 
 class AgentListResponse(BaseModel):
@@ -345,6 +354,7 @@ class CreateAgentRequest(BaseModel):
     mail: AgentMailConfig | None = None
     backend: str = "qwenpaw"
     backend_settings: dict[str, Any] = Field(default_factory=dict)
+    memory_controls: AgentMemoryControlsConfig | None = None
 
     @model_validator(mode=f"after")
     def validate_thinking_budget(self):
@@ -386,6 +396,23 @@ class CopyAgentRequest(BaseModel):
     copy_md_files: bool = True
     copy_skills: bool = False
     copy_jobs: bool = False
+
+
+class LightweightToolOption(BaseModel):
+    """One built-in tool selectable for lightweight agents."""
+
+    name: str
+    description: str = ""
+    icon: str | None = None
+
+
+class LightweightAgentConfigResponse(BaseModel):
+    """Lightweight-agent defaults and the tool catalog for their UI."""
+
+    config: LightweightAgentConfig
+    available_tools: list[LightweightToolOption] = Field(
+        default_factory=list,
+    )
 
 
 _COPYABLE_MD_FILES = (
@@ -596,6 +623,7 @@ async def list_agents(request: Request = None) -> AgentListResponse:
                     active_model=active_model,
                     managed_by_app=managed_by_app,
                     available_in_chat=managed_by_app is None,
+                    template_id=agent_config.template_id,
                 ),
             )
         except Exception:  # noqa: E722
@@ -688,6 +716,215 @@ async def set_agent_pinned(
         "agent_id": agentId,
         "pinned": True if agentId == "default" else pinned,
     }
+
+
+@router.get(
+    "/lightweight-config",
+    response_model=LightweightAgentConfigResponse,
+    summary="Get lightweight agent defaults",
+    description=(
+        "Return default capabilities for lightweight/simple agents and the "
+        "built-in tool catalog available to them."
+    ),
+)
+async def get_lightweight_agent_config() -> LightweightAgentConfigResponse:
+    """Return persisted lightweight-agent defaults and tool choices."""
+    config = await run_sync_io(load_config)
+    return _build_lightweight_config_response(config)
+
+
+@router.put(
+    "/lightweight-config",
+    response_model=LightweightAgentConfigResponse,
+    summary="Update lightweight agent defaults",
+    description=(
+        "Persist default capabilities used when creating new lightweight "
+        "agents. Existing lightweight agents keep their own configuration."
+    ),
+)
+async def update_lightweight_agent_config(
+    body: LightweightAgentConfig = Body(...),
+) -> LightweightAgentConfigResponse:
+    """Persist lightweight-agent defaults in the root config."""
+
+    def apply_defaults(config: Any) -> None:
+        config.agents.lightweight_agent = body
+
+    updated = await run_sync_io(mutate_config, apply_defaults)
+    return _build_lightweight_config_response(updated)
+
+
+@router.post(
+    "/lightweight/ensure",
+    response_model=AgentProfileRef,
+    summary="Ensure lightweight agent exists",
+    description=(
+        "Return the builtin lightweight agent profile, creating it with the "
+        "current lightweight defaults when it does not exist yet."
+    ),
+)
+async def ensure_lightweight_agent(
+    http_request: Request = None,
+) -> AgentProfileRef:
+    """Create the lightweight agent on first use and return its profile."""
+    config = await run_sync_io(load_config)
+    existing = config.agents.profiles.get(LIGHTWEIGHT_AGENT_ID)
+    if existing is not None:
+        return existing
+
+    defaults = config.agents.lightweight_agent
+    workspace_dir = await run_sync_io(
+        safe_join,
+        Path(f"{WORKING_DIR}/workspaces").expanduser(),
+        LIGHTWEIGHT_AGENT_ID,
+    )
+    await run_sync_io(workspace_dir.mkdir, parents=True, exist_ok=True)
+    language = normalize_agent_language(
+        config.agents.language or "zh",
+    )
+    agent_config = _build_lightweight_agent_profile(
+        defaults=defaults,
+        workspace_dir=workspace_dir,
+        language=language,
+    )
+    await run_sync_io(
+        _initialize_agent_workspace,
+        workspace_dir,
+        skill_names=list(defaults.skill_names),
+        language=language,
+        apply_md_templates=False,
+        create_skills_dir=bool(defaults.skill_names),
+        create_memory_dir=defaults.memory.memory_enabled,
+    )
+    agent_ref = AgentProfileRef(
+        id=LIGHTWEIGHT_AGENT_ID,
+        workspace_dir=str(workspace_dir),
+        enabled=True,
+    )
+    try:
+        await run_sync_io(
+            _persist_created_agent,
+            LIGHTWEIGHT_AGENT_ID,
+            agent_ref,
+            agent_config,
+        )
+    except HTTPException as exc:
+        if exc.status_code != 400:
+            raise
+        latest = await run_sync_io(load_config)
+        raced = latest.agents.profiles.get(LIGHTWEIGHT_AGENT_ID)
+        if raced is None:
+            raise
+        return raced
+
+    logger.info(
+        "Created lightweight agent %s (tools=%s, skills=%s)",
+        LIGHTWEIGHT_AGENT_ID,
+        defaults.tool_names,
+        defaults.skill_names,
+    )
+    if http_request is not None:
+        manager = _get_multi_agent_manager(http_request)
+        manager.schedule_agent_startup(LIGHTWEIGHT_AGENT_ID)
+    return agent_ref
+
+
+def _lightweight_agent_identity(language: str) -> tuple[str, str]:
+    """Return the localized display name and description."""
+    if (language or "").lower().startswith("zh"):
+        return (
+            "轻量智能体",
+            "用于独立简单任务的轻量智能体",
+        )
+    return (
+        "Lightweight Agent",
+        "Lightweight agent for quick independent tasks",
+    )
+
+
+def _build_lightweight_agent_profile(
+    *,
+    defaults: LightweightAgentConfig,
+    workspace_dir: Path,
+    language: str,
+) -> AgentProfileConfig:
+    """Build a minimal regular agent profile from lightweight defaults."""
+    from ...config.config import ChannelConfig, HeartbeatConfig, MCPConfig
+
+    name, description = _lightweight_agent_identity(language)
+    agent_config = AgentProfileConfig(
+        id=LIGHTWEIGHT_AGENT_ID,
+        name=name,
+        description=description,
+        workspace_dir=str(workspace_dir),
+        template_id=LIGHTWEIGHT_AGENT_TEMPLATE,
+        language=language,
+        channels=ChannelConfig(),
+        mcp=MCPConfig(),
+        heartbeat=HeartbeatConfig(),
+        tools=build_lightweight_agent_tools_config(defaults.tool_names),
+        system_prompt_files=[],
+    )
+    apply_agent_memory_controls(agent_config, defaults.memory)
+    return agent_config
+
+
+def _build_lightweight_config_response(
+    config: Any,
+) -> LightweightAgentConfigResponse:
+    """Assemble lightweight defaults and the current tool catalog."""
+    from ...config.config import _default_builtin_tools
+
+    tools_config = getattr(config, "tools", None)
+    builtin_tools = getattr(tools_config, "builtin_tools", None)
+    tool_configs = (
+        list(builtin_tools.values())
+        if isinstance(builtin_tools, dict) and builtin_tools
+        else list(_default_builtin_tools().values())
+    )
+    available_tools = [
+        LightweightToolOption(
+            name=tool_config.name,
+            description=tool_config.description or "",
+            icon=tool_config.icon,
+        )
+        for tool_config in tool_configs
+    ]
+    return LightweightAgentConfigResponse(
+        config=config.agents.lightweight_agent,
+        available_tools=available_tools,
+    )
+
+
+@router.patch(
+    "/{agentId}/memory-settings",
+    response_model=AgentProfileConfig,
+    summary="Update agent memory switches",
+    description=(
+        "Persist high-level memory/context switches without overwriting other "
+        "agent settings, then trigger an agent reload."
+    ),
+)
+async def update_agent_memory_settings(
+    agentId: str = PathParam(...),
+    body: AgentMemoryControlsConfig = Body(...),
+    request: Request = None,
+) -> AgentProfileConfig:
+    """Update memory controls for one agent."""
+
+    def apply_settings(existing_config: AgentProfileConfig) -> None:
+        apply_agent_memory_controls(existing_config, body)
+
+    try:
+        updated = await run_sync_io(
+            mutate_agent_config,
+            agentId,
+            apply_settings,
+        )
+    except (ValueError, AppBaseException) as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    schedule_agent_reload(request, agentId)
+    return updated
 
 
 @router.get(
@@ -967,6 +1204,9 @@ async def create_agent(
         ),
         language=language,
     )
+
+    if request.memory_controls is not None:
+        apply_agent_memory_controls(agent_config, request.memory_controls)
 
     if request.mail is not None:
         await _require_qwenpawmail_driver_card(
@@ -2368,12 +2608,14 @@ def _initialize_agent_workspace(
     apply_md_templates: bool = True,
     create_skills_dir: bool = True,
     create_jobs_file: bool = True,
+    create_memory_dir: bool = True,
 ) -> None:
     """Initialize agent workspace with only explicitly requested skills."""
     from ...config import load_config as load_global_config
 
     (workspace_dir / "sessions").mkdir(exist_ok=True)
-    (workspace_dir / "memory").mkdir(exist_ok=True)
+    if create_memory_dir:
+        (workspace_dir / "memory").mkdir(exist_ok=True)
     if create_skills_dir:
         get_workspace_skills_dir(workspace_dir).mkdir(exist_ok=True)
 

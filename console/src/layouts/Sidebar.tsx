@@ -22,6 +22,7 @@ import {
   RotateCw,
   Settings,
   ShieldCheck,
+  Zap,
 } from "lucide-react";
 import { useAppMessage } from "../hooks/useAppMessage";
 import AgentSelector from "../components/AgentSelector";
@@ -49,11 +50,9 @@ import {
   setCachedEnterpriseHubStatus,
   type HubStatus,
 } from "../api/modules/enterpriseHub";
-import {
-  creditMicros,
-  isCreditBalance,
-} from "../pages/EnterpriseHub/credits";
+import { creditMicros, isCreditBalance } from "../pages/EnterpriseHub/credits";
 import api from "../api";
+import { agentsApi } from "../api/modules/agents";
 import { useSidebarStore } from "../stores/sidebarStore";
 import { buildChatPath } from "../utils/sessionRoute";
 import { addRouterBasename, getOsRootHref } from "../utils/navigationMode";
@@ -274,7 +273,13 @@ export default function Sidebar({
         (item) =>
           (!hubMode && !personalMode) || item.id !== "core.enterprise-hub",
       ),
-    [focusItemIdSet, hiddenPluginItemIdSet, hubMode, personalMode, rawSettingsMenu],
+    [
+      focusItemIdSet,
+      hiddenPluginItemIdSet,
+      hubMode,
+      personalMode,
+      rawSettingsMenu,
+    ],
   );
 
   const selectedFlatNav = useMemo(() => {
@@ -548,6 +553,53 @@ export default function Sidebar({
       navigate("/chat");
     }
   }, [location.pathname, navigate]);
+
+  const [lightweightStarting, setLightweightStarting] = useState(false);
+
+  const handleNewSimpleChat = useCallback(async () => {
+    if (lightweightStarting) return;
+    setLightweightStarting(true);
+    try {
+      const lightweight = await agentsApi.ensureLightweightAgent();
+      if (lightweight.enabled === false) {
+        message.error(t("agent.lightweight.disabled"));
+        return;
+      }
+      if (sessionApi.isSessionSwitching) {
+        sessionApi.finishSessionSwitch();
+        window.dispatchEvent(new CustomEvent("qwenpaw:sidebar-switch-done"));
+      }
+      await refreshAgents().catch(() => undefined);
+      const onChatPage = location.pathname.startsWith("/chat");
+      if (selectedAgent !== lightweight.id) {
+        setSelectedAgent(lightweight.id);
+        if (!onChatPage) {
+          navigate("/chat");
+        }
+        return;
+      }
+      if (onChatPage) {
+        window.dispatchEvent(new CustomEvent("qwenpaw:sidebar-new-chat"));
+      } else {
+        sessionStorage.setItem("qwenpaw_pending_new_chat", "1");
+        navigate("/chat");
+      }
+    } catch (error) {
+      console.error("Failed to start simple chat:", error);
+      message.error(t("agent.lightweight.createFailed"));
+    } finally {
+      setLightweightStarting(false);
+    }
+  }, [
+    lightweightStarting,
+    location.pathname,
+    message,
+    navigate,
+    refreshAgents,
+    selectedAgent,
+    setSelectedAgent,
+    t,
+  ]);
 
   const handleOpenSettings = useCallback(() => {
     navigate("/settings/general", {
@@ -953,6 +1005,21 @@ export default function Sidebar({
                   <SparkNewChatLine size={18} />
                 </button>
               </Tooltip>
+              <Tooltip
+                title={t("chat.newSimpleChat", "New simple chat")}
+                placement="right"
+                mouseEnterDelay={0.5}
+              >
+                <button
+                  type="button"
+                  className={styles.collapsedNavItem}
+                  aria-label={t("chat.newSimpleChat", "New simple chat")}
+                  onClick={() => void handleNewSimpleChat()}
+                  disabled={lightweightStarting}
+                >
+                  <Zap size={18} />
+                </button>
+              </Tooltip>
               <Popover
                 open={historyPopoverOpen}
                 onOpenChange={setHistoryPopoverOpen}
@@ -1119,6 +1186,16 @@ export default function Sidebar({
               <SparkNewChatLine size={18} />
               <span>{t("chat.newTask", "New task")}</span>
             </button>
+            <button
+              type="button"
+              data-press
+              className={skin.newSimpleChat}
+              onClick={() => void handleNewSimpleChat()}
+              disabled={lightweightStarting}
+            >
+              <Zap size={18} />
+              <span>{t("chat.newSimpleChat", "New simple chat")}</span>
+            </button>
             <div className={skin.pluginSlot}>
               <Slot name="sider.top" kind="fill" />
             </div>
@@ -1158,7 +1235,9 @@ export default function Sidebar({
               !hubMode && enterpriseStatus?.connected,
             );
             const personalActive = Boolean(
-              !hubMode && !enterpriseConnected && enterpriseStatus?.personalMode,
+              !hubMode &&
+                !enterpriseConnected &&
+                enterpriseStatus?.personalMode,
             );
             const credits = enterpriseStatus?.usage?.member?.credits;
             const creditRemainingZero =
@@ -1175,22 +1254,22 @@ export default function Sidebar({
               enterpriseConnected && enterpriseStatus?.username
                 ? enterpriseStatus.username
                 : personalActive
-                  ? enterpriseStatus?.personalLicense?.username ||
-                    authUsername ||
-                    t("sidebar.personalModeTitle", "个人模式")
-                  : authUsername || t("sidebar.localWorkspace");
+                ? enterpriseStatus?.personalLicense?.username ||
+                  authUsername ||
+                  t("sidebar.personalModeTitle", "个人模式")
+                : authUsername || t("sidebar.localWorkspace");
             const identityTitle =
               hubMode || personalActive
                 ? t("sidebar.quickMenu.settings", "Settings")
                 : enterpriseConnected
-                  ? [
-                      t("nav.enterpriseHub", "Enterprise Hub"),
-                      enterpriseStatus?.username,
-                      enterpriseStatus?.baseUrl,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")
-                  : t("sidebar.connectEnterpriseHub");
+                ? [
+                    t("nav.enterpriseHub", "Enterprise Hub"),
+                    enterpriseStatus?.username,
+                    enterpriseStatus?.baseUrl,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : t("sidebar.connectEnterpriseHub");
             const identitySecondaryContent = hubUsername ? (
               "新小蝶 Hub"
             ) : enterpriseConnected ? (

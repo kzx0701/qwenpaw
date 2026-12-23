@@ -2,11 +2,14 @@ import { request } from "../request";
 import type { EmbeddingModelConfig } from "../types/agent";
 import type {
   AgentListResponse,
+  AgentMemoryControls,
   AgentModelSettingsPatch,
   AgentProfileConfig,
   CreateAgentRequest,
   CopyAgentRequest,
   AgentProfileRef,
+  LightweightAgentConfig,
+  LightweightAgentConfigResponse,
   MemoryGraphSnapshot,
   MemoryTagPage,
   MemoryTagFilePage,
@@ -91,6 +94,26 @@ export const agentsApi = {
     request<AgentProfileConfig>(`/agents/${agentId}/model-settings`, {
       method: "PATCH",
       body: JSON.stringify(settings),
+    }),
+
+  updateMemorySettings: (agentId: string, controls: AgentMemoryControls) =>
+    request<AgentProfileConfig>(`/agents/${agentId}/memory-settings`, {
+      method: "PATCH",
+      body: JSON.stringify(controls),
+    }),
+
+  getLightweightConfig: () =>
+    request<LightweightAgentConfigResponse>("/agents/lightweight-config"),
+
+  updateLightweightConfig: (config: LightweightAgentConfig) =>
+    request<LightweightAgentConfigResponse>("/agents/lightweight-config", {
+      method: "PUT",
+      body: JSON.stringify(config),
+    }),
+
+  ensureLightweightAgent: () =>
+    request<AgentProfileRef>("/agents/lightweight/ensure", {
+      method: "POST",
     }),
 
   updateBackendSettings: (

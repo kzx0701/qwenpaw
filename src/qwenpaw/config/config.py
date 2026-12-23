@@ -2643,6 +2643,158 @@ class AgentProfileConfig(BaseModel):
     )
 
 
+class AgentMemoryControlsConfig(BaseModel):
+    """High-level memory switches shared by creation UI and agent config."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    memory_enabled: bool = Field(
+        default=True,
+        description="Whether the long-term memory backend is enabled",
+    )
+    auto_memory_enabled: bool = Field(
+        default=True,
+        description="Whether periodic auto-memory extraction is enabled",
+    )
+    memory_search_enabled: bool = Field(
+        default=True,
+        description="Whether the memory_search tool is exposed to the agent",
+    )
+    auto_memory_search_enabled: bool = Field(
+        default=False,
+        description="Whether every turn performs automatic memory recall",
+    )
+    dream_cron_enabled: bool = Field(
+        default=True,
+        description="Whether scheduled dream memory consolidation is enabled",
+    )
+    scroll_history_enabled: bool = Field(
+        default=True,
+        description=(
+            "Whether the Scroll durable history/recall context strategy is "
+            "enabled (False selects the native context strategy)"
+        ),
+    )
+
+
+def _default_lightweight_memory_controls() -> AgentMemoryControlsConfig:
+    """Return the lightweight defaults: every optional memory feature off."""
+    return AgentMemoryControlsConfig(
+        memory_enabled=False,
+        auto_memory_enabled=False,
+        memory_search_enabled=False,
+        auto_memory_search_enabled=False,
+        dream_cron_enabled=False,
+        scroll_history_enabled=False,
+    )
+
+
+DEFAULT_LIGHTWEIGHT_AGENT_TOOLS: tuple[str, ...] = (
+    "read_file",
+    "write_file",
+    "edit_file",
+    "execute_shell_command",
+    "get_current_time",
+)
+
+
+class LightweightAgentConfig(BaseModel):
+    """Defaults applied when a lightweight/simple agent is created."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    memory: AgentMemoryControlsConfig = Field(
+        default_factory=_default_lightweight_memory_controls,
+    )
+    tool_names: List[str] = Field(
+        default_factory=lambda: list(DEFAULT_LIGHTWEIGHT_AGENT_TOOLS),
+        description="Built-in tool names enabled for lightweight agents",
+    )
+    skill_names: List[str] = Field(
+        default_factory=list,
+        description="Initial workspace skill names installed at creation",
+    )
+
+    @field_validator("tool_names", "skill_names")
+    @classmethod
+    def normalize_lightweight_names(cls, value: List[str]) -> List[str]:
+        """Strip blanks and preserve first-seen order without repeats."""
+        normalized: List[str] = []
+        for item in value:
+            name = str(item).strip()
+            if name and name not in normalized:
+                normalized.append(name)
+        return normalized
+
+
+def extract_agent_memory_controls(
+    agent_config: AgentProfileConfig,
+) -> AgentMemoryControlsConfig:
+    """Project an agent's runtime config onto the high-level switches."""
+    running = agent_config.running
+    reme_config = running.reme_light_memory_config
+    interval = reme_config.auto_memory_interval
+    memory_enabled = (
+        (running.memory_manager_backend or "").strip().lower() != "none"
+    )
+    return AgentMemoryControlsConfig(
+        memory_enabled=memory_enabled,
+        auto_memory_enabled=(
+            memory_enabled and interval is not None and int(interval) > 0
+        ),
+        memory_search_enabled=(
+            memory_enabled and bool(reme_config.memory_search_enabled)
+        ),
+        auto_memory_search_enabled=(
+            memory_enabled
+            and bool(reme_config.auto_memory_search_config.enabled)
+        ),
+        dream_cron_enabled=(
+            memory_enabled and bool(reme_config.dream_cron_enabled)
+        ),
+        scroll_history_enabled=(
+            running.light_context_config.strategy == "scroll"
+        ),
+    )
+
+
+def apply_agent_memory_controls(
+    agent_config: AgentProfileConfig,
+    controls: AgentMemoryControlsConfig,
+) -> None:
+    """Apply high-level memory switches to an agent profile in place."""
+    running = agent_config.running
+    current_backend = (running.memory_manager_backend or "").strip().lower()
+    if controls.memory_enabled:
+        if current_backend in {"", "none", "remelight"}:
+            running.memory_manager_backend = "remelight"
+    else:
+        running.memory_manager_backend = "none"
+
+    reme_config = running.reme_light_memory_config
+    if not controls.memory_enabled:
+        reme_config.auto_memory_interval = 0
+        reme_config.memory_search_enabled = False
+        reme_config.auto_memory_search_config.enabled = False
+        reme_config.dream_cron_enabled = False
+    else:
+        if controls.auto_memory_enabled:
+            if reme_config.auto_memory_interval is None or (
+                int(reme_config.auto_memory_interval) <= 0
+            ):
+                reme_config.auto_memory_interval = 5
+        else:
+            reme_config.auto_memory_interval = 0
+        reme_config.memory_search_enabled = controls.memory_search_enabled
+        reme_config.auto_memory_search_config.enabled = (
+            controls.auto_memory_search_enabled
+        )
+        reme_config.dream_cron_enabled = controls.dream_cron_enabled
+    running.light_context_config.strategy = (
+        "scroll" if controls.scroll_history_enabled else "native"
+    )
+
+
 class AgentsConfig(BaseModel):
     """Agents configuration (root config.json only contains references)."""
 
@@ -2662,6 +2814,10 @@ class AgentsConfig(BaseModel):
             ),
         },
         description="Agent profile references (ID and workspace path only)",
+    )
+    lightweight_agent: LightweightAgentConfig = Field(
+        default_factory=LightweightAgentConfig,
+        description="Default capabilities for lightweight/simple agents",
     )
 
     # Legacy fields for backward compatibility (deprecated)
@@ -3124,6 +3280,18 @@ def build_local_agent_tools_config() -> ToolsConfig:
             "edit_file",
         },
     )
+    builtin_tools = {
+        name: tc.model_copy(update={"enabled": name in allow})
+        for name, tc in _default_builtin_tools().items()
+    }
+    return ToolsConfig(builtin_tools=builtin_tools)
+
+
+def build_lightweight_agent_tools_config(
+    enabled_tool_names: List[str] | tuple[str, ...] | None = None,
+) -> ToolsConfig:
+    """Build a minimal tools preset for lightweight/simple agents."""
+    allow = frozenset(enabled_tool_names or ())
     builtin_tools = {
         name: tc.model_copy(update={"enabled": name in allow})
         for name, tc in _default_builtin_tools().items()

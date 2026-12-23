@@ -540,3 +540,29 @@
     border-radius: 4px;
   }
 }
+
+.surface .newSimpleChat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  margin: 2px 0 4px;
+  padding: 0 14px;
+  min-height: 38px;
+  border: 1px solid color-mix(in srgb, var(--app-accent) 20%, transparent);
+  border-radius: 14px;
+  background: var(--app-accent-soft);
+  color: var(--app-accent-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    background: var(--app-accent-soft-hover);
+  }
+  &:disabled {
+    cursor: default;
+    opacity: 0.65;
+  }
+}

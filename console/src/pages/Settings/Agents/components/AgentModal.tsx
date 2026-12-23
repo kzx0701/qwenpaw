@@ -23,6 +23,8 @@ import type { PoolSkillSpec } from "@/api/types/skill";
 import { skillApi } from "@/api/modules/skill";
 import styles from "../index.module.less";
 import { AgentBackendFields } from "./AgentBackendFields";
+import { AgentMemoryControlsPanel } from "./AgentMemoryControls";
+import { DEFAULT_AGENT_MEMORY_CONTROLS } from "@/utils/agentMemoryControls";
 import {
   MAIL_DOMAIN_PICKER_DOMAINS,
   MAIL_DOMAIN_WHITELIST,
@@ -240,6 +242,14 @@ export function AgentModal({
             disabled={!!editingAgent}
           />
         </Form.Item>
+        {selectedBackend === "qwenpaw" && (
+          <Form.Item
+            name="memory_controls"
+            initialValue={DEFAULT_AGENT_MEMORY_CONTROLS}
+          >
+            <AgentMemoryControlsPanel />
+          </Form.Item>
+        )}
         <Form.Item
           name="mail_mode"
           label={t("agent.mailManagement")}
