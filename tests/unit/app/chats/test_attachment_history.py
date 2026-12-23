@@ -149,3 +149,53 @@ def test_missing_or_invalid_original_content_uses_legacy_history(original):
     [message] = agentscope_msg_to_message(msg)
 
     assert message.content[0].text == "legacy text"
+
+
+@pytest.mark.parametrize(
+    "hint_text",
+    [
+        "用户上传文件，已经下载到 /tmp/media/logo.png",
+        '用户上传文件 "logo.png"，已经下载到 /tmp/media/logo.png',
+        "User uploaded a file, downloaded to /tmp/media/logo.png",
+        'User uploaded a file "logo.png", downloaded to /tmp/media/logo.png',
+    ],
+)
+def test_hides_model_only_upload_hint_after_user_image(hint_text):
+    msg = Msg(
+        name="user",
+        role="user",
+        content=[
+            {"type": "text", "text": "能看到图片吗"},
+            {
+                "type": "data",
+                "source": {
+                    "type": "base64",
+                    "media_type": "image/png",
+                    "data": "iVBORw0KGgo=",
+                },
+            },
+            {"type": "text", "text": hint_text},
+        ],
+    )
+
+    [message] = agentscope_msg_to_message(msg)
+
+    assert [part.type for part in message.content] == [
+        ContentType.TEXT,
+        ContentType.IMAGE,
+    ]
+    assert message.content[0].text == "能看到图片吗"
+
+
+def test_preserves_plain_user_text_even_if_it_mentions_upload_hint():
+    plain = "用户上传文件，已经下载到 /tmp/demo.png"
+    msg = Msg(
+        name="user",
+        role="user",
+        content=[{"type": "text", "text": plain}],
+    )
+
+    [message] = agentscope_msg_to_message(msg)
+
+    assert len(message.content) == 1
+    assert message.content[0].text == plain
