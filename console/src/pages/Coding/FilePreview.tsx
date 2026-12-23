@@ -10,7 +10,6 @@
  */
 
 import {
-  ExternalLink,
   FileWarning,
   LoaderCircle,
 } from "lucide-react";
@@ -27,7 +26,6 @@ import { RenderableCodeBlock } from "../../components/RenderableCodeBlock";
 import type { WorkspaceRoot } from "../../features/files-workspace/types";
 import { ExternalMarkdownLink } from "../../components/Markdown/externalLinkComponents";
 import { useAgentStore } from "../../stores/agentStore";
-import { openHtmlFile } from "../../utils/openHtmlFile";
 import {
   parseMarkdownFrontmatter,
   parseMemoryTags,
@@ -489,38 +487,11 @@ function MarkdownPreview({
 const HTML_PREVIEW_SANDBOX =
   "allow-scripts allow-forms allow-modals allow-popups allow-downloads";
 
-function HtmlPreview({
-  content,
-  filePath,
-  chatId,
-  projectDirOverride,
-  root,
-  workspaceBacked,
-}: FilePreviewProps) {
+function HtmlPreview({ content }: { content: string }) {
   const { t } = useTranslation();
-  const openButton = (
-    <button
-      type="button"
-      className={styles.htmlOpenButton}
-      onClick={() =>
-        openHtmlFile({
-          content,
-          filePath,
-          chatId,
-          projectDirOverride,
-          root,
-          workspaceBacked,
-        })
-      }
-    >
-      <ExternalLink size={14} strokeWidth={1.5} aria-hidden="true" />
-      {t("files.openHtmlInBrowser")}
-    </button>
-  );
 
   return (
     <div className={styles.htmlWrap}>
-      <div className={styles.htmlToolbar}>{openButton}</div>
       <iframe
         className={styles.htmlFrame}
         srcDoc={content}
@@ -641,16 +612,7 @@ export default function FilePreview({
       />
     );
   if (type === "html") {
-    return (
-      <HtmlPreview
-        filePath={filePath}
-        content={content}
-        chatId={chatId}
-        root={root}
-        projectDirOverride={projectDirOverride}
-        workspaceBacked={workspaceBacked}
-      />
-    );
+    return <HtmlPreview content={content} />;
   }
   if (type === "csv") return <CsvPreview content={content} />;
   return null;
