@@ -11,11 +11,6 @@ import FilePreview, { getPreviewType, isPreviewable } from "./FilePreview";
 import { resolveMarkdownFilePath } from "./markdownFileReferences";
 import { workspaceApi } from "../../api/modules/workspace";
 import { openExternalLink } from "../../utils/openExternalLink";
-import { openHtmlFile } from "../../utils/openHtmlFile";
-
-vi.mock("../../utils/openHtmlFile", () => ({
-  openHtmlFile: vi.fn(),
-}));
 
 vi.mock("../../utils/openExternalLink", () => ({
   openExternalLink: vi.fn(),
@@ -157,28 +152,10 @@ describe("FilePreview read-only HTML", () => {
       expect(frame.getAttribute("srcdoc")).toContain("<script>");
       expect(screen.queryByRole("status")).not.toBeInTheDocument();
       expect(
-        screen.getByRole("button", { name: "files.openHtmlInBrowser" }),
-      ).toBeInTheDocument();
+        screen.queryByRole("button", { name: "files.openHtmlInBrowser" }),
+      ).not.toBeInTheDocument();
     },
   );
-
-  it("opens the original HTML with its workspace context from the toolbar", () => {
-    const options = {
-      filePath: "scene.html",
-      content: dynamicContent,
-      chatId: "chat-1",
-      projectDirOverride: "/project",
-      root: "workspace" as const,
-      workspaceBacked: true,
-    };
-    render(<FilePreview {...options} />);
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "files.openHtmlInBrowser" }),
-    );
-
-    expect(openHtmlFile).toHaveBeenCalledWith(options);
-  });
 
   it("preserves interactive scripts and controls inside an opaque-origin sandbox", () => {
     const content = [

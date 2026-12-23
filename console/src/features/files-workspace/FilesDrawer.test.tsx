@@ -112,44 +112,6 @@ describe("FilesDrawer", () => {
     localStorage.clear();
   });
 
-  it.each(["fullscreen", "tablet"])(
-    "closes the %s overlay before focusing a file mention in chat",
-    async (mode) => {
-      const mediaQuery = window.matchMedia("(max-width: 1024px)");
-      vi.stubGlobal(
-        "matchMedia",
-        vi.fn((query: string) => ({
-          ...mediaQuery,
-          media: query,
-          matches: mode === "tablet" && query === "(max-width: 1024px)",
-        })),
-      );
-      const user = userEvent.setup();
-      renderWithProviders(<PreviewFocusHarness />);
-      const composer = screen.getByRole("textbox", { name: "Chat input" });
-      await user.click(composer);
-      await user.keyboard("{End}");
-      const trigger = screen.getByRole("button", { name: "Open preview" });
-      await user.click(trigger);
-      await screen.findByRole("button", { name: "common.copy" });
-      if (mode === "fullscreen") {
-        await user.click(
-          screen.getByRole("button", { name: "files.enterFullscreen" }),
-        );
-      }
-      await user.click(
-        screen.getByRole("button", { name: "files.mentionInChat" }),
-      );
-      await waitFor(() => {
-        expect(composer).toHaveValue("Draft @ readme.md ");
-        expect(composer).toHaveFocus();
-        expect(screen.queryByRole("region")).not.toBeInTheDocument();
-        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      });
-      expect(trigger).not.toHaveFocus();
-    },
-  );
-
   it("cycles fullscreen focus and restores the trigger on close", async () => {
     vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue([
       new DOMRect(0, 0, 40, 40),
@@ -165,7 +127,7 @@ describe("FilesDrawer", () => {
     expect(screen.getByRole("dialog")).toHaveAttribute("aria-modal", "true");
     const background = screen.getByTestId("chat-background");
     expect(background).toHaveAttribute("inert");
-    const last = screen.getByRole("button", { name: "files.expandWorkspace" });
+    const last = screen.getByRole("button", { name: "common.close" });
     last.focus();
     await user.tab();
     expect(first).toHaveFocus();
@@ -565,49 +527,38 @@ describe("FilesDrawer", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("keeps Preview open after inserting a file reference", async () => {
-    const dispatch = vi.fn();
-    const user = userEvent.setup();
+  it("omits the preview footer bar with mention and expand workspace actions", async () => {
     renderWithProviders(
-      <>
-        <div className="sender">
-          <textarea />
-        </div>
-        <FilesDrawer
-          state={{
-            kind: "preview",
-            target: {
-              source: "workspace",
-              path: "hello.txt",
-              root: "project",
-            },
-            trigger: null,
-          }}
-          dispatch={dispatch}
-          scope={{
-            kind: "session",
-            agentId: "default",
-            sessionId: "session-1",
-          }}
-        />
-      </>,
+      <FilesDrawer
+        state={{
+          kind: "preview",
+          target: {
+            source: "workspace",
+            path: "hello.txt",
+            root: "project",
+          },
+          trigger: null,
+        }}
+        dispatch={vi.fn()}
+        scope={{
+          kind: "session",
+          agentId: "default",
+          sessionId: "session-1",
+        }}
+      />,
     );
 
-    await user.click(
-      await screen.findByRole("button", {
-        name: /mentionInChat|在聊天中引用/i,
-      }),
-    );
-
-    await waitFor(() => {
-      expect(screen.getByRole("textbox")).toHaveValue("@ hello.txt ");
-    });
-    expect(dispatch).not.toHaveBeenCalledWith({ type: "CLOSE" });
+    await screen.findByRole("button", { name: "common.copy" });
     expect(
-      screen.getByRole("button", {
+      screen.queryByRole("button", {
         name: /mentionInChat|在聊天中引用/i,
       }),
-    ).toBeInTheDocument();
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: /expandWorkspace|展开工作区/i,
+      }),
+    ).not.toBeInTheDocument();
   });
 
   it("keeps pointer resizing direct until the gesture ends", async () => {
