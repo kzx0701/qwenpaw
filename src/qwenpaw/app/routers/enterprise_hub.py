@@ -25,7 +25,7 @@ from ...services.enterprise_hub import (
     turn_scopes,
 )
 
-from ..agent_context import get_agent_for_request
+from ..agent_context import get_active_agent_id, get_agent_for_request
 
 logger = logging.getLogger("qwenpaw.app.routers.enterprise_hub")
 
@@ -122,6 +122,30 @@ async def enterprise_hub_turn_scope(submission_id: str):
 
 @router.post("/connect")
 async def enterprise_hub_connect(body: ConnectBody, request: Request):
+    workspace = None
+    try:
+        workspace = await get_agent_for_request(request)
+    except HTTPException as exc:
+        if exc.status_code not in (403, 404):
+            raise
+        logger.warning(
+            "Requested agent unavailable during Enterprise Hub connect; "
+            "falling back to active agent: %s",
+            exc.detail,
+        )
+        try:
+            workspace = await get_agent_for_request(
+                request,
+                agent_id=get_active_agent_id(),
+            )
+        except Exception:
+            logger.warning(
+                "Enterprise MCP workspace unavailable during connect",
+            )
+            workspace = None
+    except Exception:
+        logger.warning("Enterprise MCP workspace unavailable during connect")
+        workspace = None
     try:
         return await connect_hub(
             body.base_url,
@@ -129,7 +153,7 @@ async def enterprise_hub_connect(body: ConnectBody, request: Request):
             body.password,
             remember_account=body.remember_account,
             remember_password=body.remember_password,
-            workspace=await get_agent_for_request(request),
+            workspace=workspace,
             registry=getattr(request.app.state, "multi_agent_manager", None),
         )
     except HubError as exc:

@@ -164,7 +164,6 @@ import {
   stripScrollHeadlineTextBlocks,
 } from "./headlineFilter";
 import FilesDrawer from "../../features/files-workspace/FilesDrawer";
-import SessionProjectDirectory from "../../features/project-directory/SessionProjectDirectory";
 import TerminalDock from "../../features/terminal/TerminalDock";
 import { useTerminalEnabled } from "../../features/terminal/useTerminalEnabled";
 import { migrateTerminalGroup } from "../../features/terminal/terminalIdentity";
@@ -246,6 +245,7 @@ function resolveBackendChatId(chatId?: string | null): string | undefined {
 import WhisperSpeechButton, {
   WhisperSpeechButtonRef,
 } from "./components/WhisperSpeechButton";
+import BrowserSpeechButton from "./components/WhisperSpeechButton/BrowserSpeechButton";
 
 import {
   toDisplayUrl,
@@ -2695,14 +2695,14 @@ export default function ChatPage() {
         e.key.toLowerCase() === "m"
       ) {
         e.preventDefault();
-        if (whisperEnabled) {
+        if (whisperEnabled || whisperChecked) {
           whisperSpeechRef.current?.toggleRecording();
         }
       }
     };
     document.addEventListener("keydown", handleShortcut);
     return () => document.removeEventListener("keydown", handleShortcut);
-  }, [isChatActive, whisperEnabled]);
+  }, [isChatActive, whisperChecked, whisperEnabled]);
   chatIdRef.current = chatId;
   navigateRef.current = navigate;
 
@@ -3994,7 +3994,7 @@ export default function ChatPage() {
         ...i18nConfig?.sender,
         components: { input: LongTextPasteInput },
         beforeSubmit: handleBeforeSubmit,
-        allowSpeech: whisperChecked && !whisperEnabled,
+        allowSpeech: false,
         beforeUI: showSenderBeforeUI ? (
           <>
             {isQueueOnlyTab && (
@@ -4019,21 +4019,17 @@ export default function ChatPage() {
             />
           </>
         ) : undefined,
-        prefix: (
-          <>
-            {whisperEnabled ? (
-              <WhisperSpeechButton
-                ref={whisperSpeechRef}
-                onTranscription={handleWhisperTranscription}
-              />
-            ) : null}
-            {usesQwenPawBackend && (
-              <LoopModeSelector
-                className={isMobile ? styles.mobileComposerControl : undefined}
-                compact={isMobile}
-                chatId={backendChatId}
-                agentId={selectedAgent}
-              />
+        prefix: undefined,
+        actionAffix: (
+          <span
+            className={`${styles.senderActionAffix} ${
+              compactSender ? styles.compactSenderAffix : ""
+            }`}
+          >
+            {pluginSenderPrefix.length > 0 && (
+              <span className={styles.senderPluginActions}>
+                {pluginSenderPrefix}
+              </span>
             )}
             {usesQwenPawBackend && !isSessionTransition ? (
               advisorConversation ? (
@@ -4052,69 +4048,86 @@ export default function ChatPage() {
                 capabilities={backendCapabilities}
               />
             ) : null}
-            {pluginSenderPrefix}
-          </>
-        ),
-        actionAffix: (
-          <span
-            className={`${styles.senderActionAffix} ${
-              compactSender ? styles.compactSenderAffix : ""
-            }`}
-          >
-            {(usesQwenPawBackend || backendCapabilities?.context_usage) && (
-              <span className={styles.senderContextAffix}>
-                <ContextUsageIndicator
-                  onCompact={handleCompactCommand}
-                  onNew={handleNewCommand}
-                />
-              </span>
-            )}
-            {usesQwenPawBackend && !isSessionTransition && (
-              <SessionProjectDirectory
-                scope={sessionScope}
-                compact={isMobile || compactSender}
-                className={[
-                  !isMobile && !compactSender
-                    ? styles.senderProjectControl
-                    : "",
-                  isMobile || compactSender ? styles.mobileComposerControl : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
+            {whisperEnabled ? (
+              <WhisperSpeechButton
+                ref={whisperSpeechRef}
+                className={styles.senderIconButton}
+                onTranscription={handleWhisperTranscription}
               />
-            )}
-            {usesQwenPawBackend ? (
-              <ApprovalLevelToggle
-                sessionId={queueKey}
-                runningConfigApprovalLevel={runningConfigApprovalLevel}
-                decisionModelConfigured={decisionModelConfigured}
-                compact={isMobile || compactSender}
-                className={[
-                  !isMobile && !compactSender
-                    ? styles.senderApprovalControl
-                    : "",
-                  isMobile || compactSender ? styles.mobileComposerControl : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-                onChange={(sessionOverride) => {
-                  sessionApprovalLevelRef.current = sessionOverride;
-                }}
-              />
-            ) : approvalPresets.length > 0 ? (
-              <BackendApprovalToggle
-                backend={selectedAgentBackend}
-                sessionId={queueKey}
-                presets={approvalPresets}
-                className={isMobile ? styles.mobileComposerControl : undefined}
-                compact={isMobile}
-                onChange={(settings) => {
-                  backendControlsRef.current = settings;
-                }}
+            ) : whisperChecked ? (
+              <BrowserSpeechButton
+                ref={whisperSpeechRef}
+                className={styles.senderIconButton}
+                onTranscription={handleWhisperTranscription}
               />
             ) : null}
           </span>
         ),
+        afterUI:
+          usesQwenPawBackend ||
+          approvalPresets.length > 0 ||
+          backendCapabilities?.context_usage ? (
+            <div
+              className={styles.senderFooterTray}
+              data-qwenpaw-sender-footer-tray="true"
+            >
+              <div className={styles.senderFooterTrayLeft}>
+                {usesQwenPawBackend && (
+                  <LoopModeSelector
+                    className={[
+                      !isMobile ? styles.senderLoopControl : "",
+                      isMobile ? styles.mobileComposerControl : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    compact={isMobile}
+                    chatId={backendChatId}
+                    agentId={selectedAgent}
+                  />
+                )}
+                {usesQwenPawBackend ? (
+                  <ApprovalLevelToggle
+                    sessionId={queueKey}
+                    runningConfigApprovalLevel={runningConfigApprovalLevel}
+                    decisionModelConfigured={decisionModelConfigured}
+                    compact={isMobile}
+                    className={[
+                      !isMobile ? styles.senderApprovalControl : "",
+                      isMobile ? styles.mobileComposerControl : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    onChange={(sessionOverride) => {
+                      sessionApprovalLevelRef.current = sessionOverride;
+                    }}
+                  />
+                ) : approvalPresets.length > 0 ? (
+                  <BackendApprovalToggle
+                    backend={selectedAgentBackend}
+                    sessionId={queueKey}
+                    presets={approvalPresets}
+                    className={
+                      isMobile ? styles.mobileComposerControl : undefined
+                    }
+                    compact={isMobile}
+                    onChange={(settings) => {
+                      backendControlsRef.current = settings;
+                    }}
+                  />
+                ) : null}
+              </div>
+              {(usesQwenPawBackend || backendCapabilities?.context_usage) && (
+                <div className={styles.senderFooterTrayRight}>
+                  <span className={styles.senderContextAffix}>
+                    <ContextUsageIndicator
+                      onCompact={handleCompactCommand}
+                      onNew={handleNewCommand}
+                    />
+                  </span>
+                </div>
+              )}
+            </div>
+          ) : undefined,
         ...(supportsAttachments
           ? {
               attachments: {
@@ -4134,6 +4147,7 @@ export default function ChatPage() {
                   return (
                     <Tooltip title={tooltipTitle}>
                       <IconButton
+                        className={styles.senderIconButton}
                         aria-label={t("chat.composer.attach")}
                         disabled={props?.disabled}
                         icon={<SparkAttachmentLine size="1em" />}
@@ -4147,7 +4161,7 @@ export default function ChatPage() {
             }
           : {}),
         placeholder: extPlaceholder ?? t("chat.inputPlaceholder"),
-        ...(extDisclaimer !== undefined ? { disclaimer: extDisclaimer } : {}),
+        disclaimer: extDisclaimer ?? "",
         suggestions: [...baseSuggestions, ...activePluginSuggestions],
       },
       session: {
@@ -4512,7 +4526,6 @@ export default function ChatPage() {
     handleNewCommand,
     isMobile,
     compactSender,
-    sessionScope,
     filesWorkspaceOpen,
     toggleFilesWorkspace,
     terminalOpen,
