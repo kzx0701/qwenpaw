@@ -268,16 +268,16 @@ const ContextUsageIndicator: React.FC<{
         })}
         style={{
           display: "grid",
-          width: 32,
-          height: 32,
-          padding: 4,
+          width: 28,
+          height: 28,
+          padding: 2,
           placeItems: "center",
           flex: "none",
           cursor: "pointer",
           color: "inherit",
           background: "transparent",
           border: 0,
-          borderRadius: 9,
+          borderRadius: "50%",
         }}
       >
         <FusionUsageDial contextRate={contextRate} cacheRate={cacheRate} />

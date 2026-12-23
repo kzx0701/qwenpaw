@@ -143,14 +143,22 @@
 .trigger {
   min-width: var(--app-icon-button);
   min-height: var(--app-icon-button);
-  padding: 0 7px;
+  padding: 0 8px;
 
   > svg {
     width: var(--app-icon-xs);
     height: var(--app-icon-xs);
   }
-  border: 1px solid;
-  border-radius: 6px;
-  background: var(--app-surface);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
   font: inherit;
+  font-size: var(--app-font-caption);
+  font-weight: 500;
+  transition: background-color 160ms ease;
+
+  &:hover,
+  &[aria-expanded="true"] {
+    background: var(--app-fill-subtle);
+  }
 }
