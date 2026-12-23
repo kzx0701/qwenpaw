@@ -122,6 +122,8 @@ vi.mock("@agentscope-ai/chat", () => ({
       <div data-testid="chat-ui">
         {props.options?.theme?.rightHeader}
         {props.options?.sender?.prefix}
+        {props.options?.sender?.actionAffix}
+        {props.options?.sender?.afterUI}
       </div>
     );
   }),

@@ -258,20 +258,24 @@
   min-width: 0;
   max-width: 100%;
   height: auto;
-  min-height: max(32px, calc(32px * var(--app-font-scale)));
-  padding: 0 9px;
-  border: 1px solid var(--app-border);
-  border-radius: 8px;
+  min-height: max(30px, calc(30px * var(--app-font-scale)));
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
   background: transparent;
   color: var(--app-text-secondary);
-  font-size: var(--app-font-body);
+  font-size: var(--app-font-secondary);
+  font-weight: 500;
   line-height: 1.35;
   cursor: pointer;
   white-space: nowrap;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
   &:hover,
   &[aria-expanded="true"] {
-    color: var(--app-accent);
-    border-color: var(--app-accent);
+    color: var(--app-text);
+    background: var(--app-fill-subtle);
   }
   > span:first-of-type {
     min-width: 0;

@@ -1303,3 +1303,66 @@ def test_personal_mode_endpoints_and_mode_switching(
     assert test_ok.json()["personalLicense"]["company"] == "江苏新蝶数字科技有限公司"
     assert test_ok.json()["personalLicense"]["phone"] == "无"
     assert test_ok.json()["personalLicense"]["expiresAt"] is None
+
+
+def test_enterprise_hub_connect_falls_back_when_agent_header_missing(
+    monkeypatch,
+):
+    from fastapi import FastAPI, HTTPException
+    from fastapi.testclient import TestClient
+
+    from qwenpaw.app.routers import enterprise_hub as router_module
+
+    calls = []
+    fallback_workspace = object()
+
+    async def fake_get_agent_for_request(_request, agent_id=None):
+        calls.append(agent_id)
+        if agent_id is None:
+            raise HTTPException(status_code=404, detail="Agent 'PNMGEh' not found")
+        return fallback_workspace
+
+    received = {}
+
+    async def fake_connect_hub(
+        base_url,
+        username,
+        password,
+        *,
+        remember_account=True,
+        remember_password=False,
+        workspace=None,
+        registry=None,
+    ):
+        received["workspace"] = workspace
+        return {"baseUrl": base_url, "username": username, "usage": None}
+
+    monkeypatch.setattr(
+        router_module,
+        "get_agent_for_request",
+        fake_get_agent_for_request,
+    )
+    monkeypatch.setattr(
+        router_module,
+        "get_active_agent_id",
+        lambda: "default",
+    )
+    monkeypatch.setattr(router_module, "connect_hub", fake_connect_hub)
+
+    app = FastAPI()
+    app.include_router(router_module.router, prefix="/api")
+    client = TestClient(app)
+
+    res = client.post(
+        "/api/newdee-enterprise-hub/connect",
+        headers={"X-Agent-Id": "PNMGEh"},
+        json={
+            "base_url": "https://hub.example.com",
+            "username": "alice",
+            "password": "secret",
+        },
+    )
+    assert res.status_code == 200
+    assert res.json()["username"] == "alice"
+    assert calls == [None, "default"]
+    assert received["workspace"] is fallback_workspace

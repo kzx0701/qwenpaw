@@ -1,16 +1,24 @@
 .trigger {
-  min-height: 24px;
-  padding: 0 7px;
+  min-height: 26px;
+  padding: 0 8px;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   color: var(--app-warning-text);
-  border: 1px solid var(--app-warning-border);
-  border-radius: 6px;
-  background: var(--app-warning-bg);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
   font: inherit;
+  font-size: var(--app-font-caption);
+  font-weight: 500;
   cursor: pointer;
-  line-height: 22px;
+  line-height: 20px;
+  transition: background-color 160ms ease;
+
+  &:hover,
+  &[aria-expanded="true"] {
+    background: var(--app-fill-subtle);
+  }
 }
 
 .description {

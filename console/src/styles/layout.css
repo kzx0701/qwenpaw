@@ -760,12 +760,11 @@ html.dark-mode [class*="chatDisabledOverlay"] :global(input[type="text"]) {
 /* Sender area dark mode */
 html.dark-mode [class*="qwenpaw-sender-content"],
 html.dark-mode [class*="sender-content"] {
-  background: var(--app-surface-raised) !important;
+  background: transparent !important;
 }
 
 /* Chat page bottom input area container */
 html.dark-mode .qwenpaw-chat-anywhere-input,
-html.dark-mode [class*="chat-anywhere-input"],
 html.dark-mode [class*="qwenpaw-chat-anywhere-default-footer"],
 html.dark-mode [class*="chat-anywhere-footer"] {
   background: var(--app-bg) !important;
@@ -783,14 +782,30 @@ html.dark-mode .qwenpaw-sender input {
   color: var(--app-text) !important;
 }
 
-/* Chat input action buttons (mic, attachment, send) */
-html.dark-mode .qwenpaw-sender-actions button,
-html.dark-mode [class*="sender-actions"] button {
+/* Chat input action buttons (mic, attachment) */
+html.dark-mode
+  .qwenpaw-sender-actions
+  button:not([data-qwenpaw-composer-submit="true"]):not(
+    [class*="sender-actions-btn"]
+  ),
+html.dark-mode
+  [class*="sender-actions"]
+  button:not([data-qwenpaw-composer-submit="true"]):not(
+    [class*="sender-actions-btn"]
+  ) {
   color: var(--app-text-secondary) !important;
 }
 
-html.dark-mode .qwenpaw-sender-actions button:hover,
-html.dark-mode [class*="sender-actions"] button:hover {
+html.dark-mode
+  .qwenpaw-sender-actions
+  button:not([data-qwenpaw-composer-submit="true"]):not(
+    [class*="sender-actions-btn"]
+  ):hover,
+html.dark-mode
+  [class*="sender-actions"]
+  button:not([data-qwenpaw-composer-submit="true"]):not(
+    [class*="sender-actions-btn"]
+  ):hover {
   color: var(--app-text) !important;
 }
 

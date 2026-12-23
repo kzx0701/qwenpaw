@@ -401,7 +401,7 @@ export default function AppBrand({
         content={activeProgressPopoverContent}
         trigger="click"
       >
-        <Tooltip title={tooltipTitle}>{versionAnchorNode}</Tooltip>
+        {versionAnchorNode}
       </Popover>
     ) : (
       versionAnchorNode

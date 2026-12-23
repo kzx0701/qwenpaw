@@ -281,11 +281,13 @@ describe("AppBrand", () => {
     const fill = bar.firstElementChild as HTMLElement;
     expect(fill.style.width).toBe("45%");
 
+    fireEvent.mouseEnter(versionNode);
     fireEvent.click(versionNode);
     expect(mocks.message.info).not.toHaveBeenCalled();
     expect(
       await screen.findByText("sidebar.updateModal.downloadingTo"),
     ).toBeInTheDocument();
+    expect(document.querySelector(".ant-tooltip")).toBeNull();
   });
 
   it("formats remote update modal version from SemVer post metadata", async () => {

@@ -22,6 +22,7 @@ export interface WhisperSpeechButtonRef {
 }
 
 interface WhisperSpeechButtonProps {
+  className?: string;
   disabled?: boolean;
   onTranscription: (text: string) => void;
 }
@@ -35,7 +36,9 @@ const RECT_HEIGHT_MIN = 250;
 const RECT_HEIGHT_MAX = 500;
 const DURATION = 0.8;
 
-const RecordingIcon: React.FC<{ className?: string }> = ({ className }) => (
+export const RecordingIcon: React.FC<{ className?: string }> = ({
+  className,
+}) => (
   <svg
     viewBox={`0 0 ${SIZE} ${SIZE}`}
     xmlns="http://www.w3.org/2000/svg"
@@ -90,7 +93,7 @@ const RecordingIcon: React.FC<{ className?: string }> = ({ className }) => (
 const WhisperSpeechButton = forwardRef<
   WhisperSpeechButtonRef,
   WhisperSpeechButtonProps
->(({ disabled, onTranscription }, ref) => {
+>(({ className, disabled, onTranscription }, ref) => {
   const { t } = useTranslation();
   const [recording, setRecording] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -228,7 +231,9 @@ const WhisperSpeechButton = forwardRef<
   return (
     <Tooltip title={accessibleLabel} mouseEnterDelay={0.5}>
       <IconButton
+        className={className}
         aria-label={accessibleLabel}
+        data-recording={recording || loading ? "true" : undefined}
         bordered={false}
         icon={
           loading ? (

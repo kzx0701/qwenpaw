@@ -1,5 +1,23 @@
 /* Chat page root layout */
 .chatPageRoot {
+  --composer-tray-bg: #f4f5f7;
+  --composer-card-bg: var(--app-surface);
+  --composer-border: rgba(15, 23, 42, 0.1);
+  --composer-border-hover: rgba(15, 23, 42, 0.16);
+  --composer-border-focus: color-mix(
+    in srgb,
+    var(--app-accent) 48%,
+    rgba(15, 23, 42, 0.14)
+  );
+  --composer-card-divider: rgba(15, 23, 42, 0.06);
+  --composer-shadow:
+    0 2px 10px rgba(15, 23, 42, 0.04),
+    0 1px 2px rgba(15, 23, 42, 0.025);
+  --composer-shadow-focus:
+    0 4px 18px rgba(15, 23, 42, 0.08),
+    0 1px 3px rgba(15, 23, 42, 0.04);
+  --composer-card-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+
   height: 100%;
   width: 100%;
   min-width: 0;
@@ -23,11 +41,93 @@
       }
     }
 
+    .qwenpaw-chat-anywhere-input {
+      padding: 6px 16px 0;
+    }
+
+    .qwenpaw-chat-anywhere-input-blank {
+      height: 14px;
+    }
+
+    .qwenpaw-chat-anywhere-input-wrapper {
+      position: relative;
+      border-radius: 20px;
+      transition:
+        border-color 180ms ease,
+        box-shadow 180ms ease;
+    }
+
+    .qwenpaw-chat-anywhere-input-wrapper:has(
+        [data-qwenpaw-sender-footer-tray="true"]
+      ) {
+      background: var(--composer-tray-bg);
+      border: 1px solid var(--composer-border);
+      box-shadow: var(--composer-shadow);
+
+      &:hover {
+        border-color: var(--composer-border-hover);
+      }
+
+      &:focus-within {
+        border-color: var(--composer-border-focus);
+        box-shadow: var(--composer-shadow-focus);
+      }
+    }
+
+    .qwenpaw-sender {
+      border-radius: 20px !important;
+      background-color: var(--composer-card-bg) !important;
+      border-color: var(--composer-border) !important;
+      box-shadow: var(--composer-shadow) !important;
+      transition:
+        border-color 180ms ease,
+        box-shadow 180ms ease;
+
+      &:hover {
+        border-color: var(--composer-border-hover) !important;
+      }
+
+      &:focus-within {
+        border-color: var(--composer-border-focus) !important;
+        box-shadow: var(--composer-shadow-focus) !important;
+      }
+    }
+
+    .qwenpaw-chat-anywhere-input-wrapper:has(
+        [data-qwenpaw-sender-footer-tray="true"]
+      )
+      .qwenpaw-sender {
+      width: 100%;
+      margin: 0;
+      border-radius: 19px !important;
+      box-shadow:
+        0 1px 0 var(--composer-card-divider),
+        var(--composer-card-shadow) !important;
+
+      &:after {
+        display: none !important;
+      }
+
+      &:hover,
+      &:focus-within {
+        box-shadow:
+          0 1px 0 var(--composer-card-divider),
+          var(--composer-card-shadow) !important;
+      }
+    }
+
+    [class$="-sender-content"] {
+      padding: 12px 14px 10px !important;
+      background: transparent !important;
+    }
+
     [class$="-sender-content-bottom"] {
+      margin-top: 10px;
       align-items: center;
+      justify-content: space-between;
       flex-wrap: wrap;
       row-gap: 8px;
-      column-gap: 6px;
+      column-gap: 8px;
       font-size: var(--app-font-caption);
 
       :where(
@@ -42,7 +142,7 @@
 
     textarea[data-sender-input="true"] {
       font-size: var(--app-font-body) !important;
-      line-height: 1.5 !important;
+      line-height: 1.55 !important;
     }
 
     [class$="-welcome-prompts-greeting"] {
@@ -89,6 +189,8 @@
 
       > div {
         flex-wrap: nowrap;
+        align-items: center;
+        gap: 4px !important;
         min-width: 0;
       }
     }
@@ -104,6 +206,72 @@
     [class$="-sender-actions-btn"] svg {
       width: var(--app-icon-default);
       height: var(--app-icon-default);
+    }
+
+    [class*="-sender-actions-list-presets"] button,
+    [data-qwenpaw-composer-submit="true"] {
+      width: 32px !important;
+      min-width: 32px !important;
+      height: 32px !important;
+      min-height: 32px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      border-radius: 50% !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      box-shadow: none !important;
+      transition:
+        background-color 160ms ease,
+        color 160ms ease,
+        transform 140ms ease,
+        box-shadow 160ms ease !important;
+
+      .ant-btn-icon,
+      [data-spark-icon] {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        font-size: calc(15px * var(--app-font-scale)) !important;
+        line-height: 1 !important;
+      }
+
+      svg {
+        width: calc(15px * var(--app-font-scale)) !important;
+        height: calc(15px * var(--app-font-scale)) !important;
+      }
+
+      &:not(:disabled):not([class*="-loading-button"]) {
+        background: var(--app-accent) !important;
+        color: #ffffff !important;
+        box-shadow: 0 2px 8px
+          color-mix(in srgb, var(--app-accent) 28%, transparent) !important;
+
+        &:hover {
+          background: var(--app-accent-hover) !important;
+          transform: scale(1.04);
+        }
+
+        &:active {
+          transform: scale(0.96);
+        }
+      }
+
+      &:disabled {
+        background: var(--app-fill) !important;
+        color: var(--app-text-tertiary) !important;
+        box-shadow: none !important;
+        opacity: 1 !important;
+      }
+
+      &[class*="-loading-button"] {
+        background: var(--app-fill-subtle) !important;
+        color: var(--app-text) !important;
+
+        &:hover {
+          background: var(--app-fill) !important;
+        }
+      }
     }
 
     // The SDK stop square occupies only a quarter of its SVG canvas.
@@ -130,6 +298,22 @@
       }
     }
   }
+}
+
+:global(html.dark-mode) .chatPageRoot {
+  --composer-tray-bg: #1b1b1e;
+  --composer-card-bg: #242428;
+  --composer-border: rgba(255, 255, 255, 0.1);
+  --composer-border-hover: rgba(255, 255, 255, 0.16);
+  --composer-border-focus: color-mix(
+    in srgb,
+    var(--app-accent) 55%,
+    rgba(255, 255, 255, 0.18)
+  );
+  --composer-card-divider: rgba(255, 255, 255, 0.06);
+  --composer-shadow: 0 4px 18px rgba(0, 0, 0, 0.24);
+  --composer-shadow-focus: 0 8px 28px rgba(0, 0, 0, 0.36);
+  --composer-card-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
 .filesPreviewOpen,
@@ -177,6 +361,40 @@
   }
 }
 
+.senderIconButton {
+  width: 32px !important;
+  min-width: 32px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease !important;
+
+  &:not([data-recording="true"]) {
+    color: var(--app-text-secondary) !important;
+  }
+
+  svg {
+    width: var(--app-icon-md) !important;
+    height: var(--app-icon-md) !important;
+    stroke-width: 1.75;
+  }
+
+  :global(.ant-btn-icon),
+  :global(.qwenpaw-btn-icon),
+  [data-spark-icon] {
+    font-size: var(--app-icon-md) !important;
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--app-fill-subtle) !important;
+    color: var(--app-text) !important;
+  }
+}
+
 .compactSenderAffix {
   min-width: 0;
   flex: 0 1 auto;
@@ -188,7 +406,7 @@
   flex-wrap: nowrap;
   min-width: 0;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 
   > * {
     min-width: 0;
@@ -196,20 +414,92 @@
   }
 }
 
+.senderPluginActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto !important;
+}
+
+.senderFooterTray {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: max(38px, calc(38px * var(--app-font-scale)));
+  min-height: max(38px, calc(38px * var(--app-font-scale)));
+  padding: 0 12px;
+}
+
+.senderFooterTrayLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.senderFooterTrayRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
 .senderContextAffix {
   display: inline-flex;
   min-width: 0;
   flex: 0 0 auto;
   align-items: center;
+
+  button {
+    transition: background-color 160ms ease;
+
+    &:hover {
+      background: var(--app-fill-subtle) !important;
+    }
+  }
 }
 
 /* Desktop sender controls share one height and reserve space for their labels.
  * The project control may give back width; approval stays on one line. */
 .senderProjectControl,
+.senderLoopControl,
 .senderApprovalControl {
   box-sizing: border-box;
-  min-height: max(34px, calc(34px * var(--app-font-scale))) !important;
+  min-height: max(26px, calc(26px * var(--app-font-scale))) !important;
+  height: max(26px, calc(26px * var(--app-font-scale)));
   white-space: nowrap !important;
+}
+
+.senderLoopControl,
+.senderApprovalControl {
+  padding: 0 8px !important;
+  border-radius: 8px !important;
+  font-size: var(--app-font-caption) !important;
+  font-weight: 500 !important;
+  gap: 5px !important;
+
+  > svg:first-child {
+    width: var(--app-icon-sm) !important;
+    height: var(--app-icon-sm) !important;
+    flex: 0 0 auto;
+  }
+
+  > svg:last-child:not(:first-child) {
+    width: var(--app-icon-xs) !important;
+    height: var(--app-icon-xs) !important;
+    opacity: 0.65;
+    flex: 0 0 auto;
+  }
 }
 
 .senderProjectControl {
@@ -218,6 +508,7 @@
   flex: 1 1 150px !important;
 }
 
+.senderLoopControl,
 .senderApprovalControl {
   flex: 0 0 auto !important;
 }
@@ -511,7 +802,7 @@
       width: 44px !important;
       min-width: 44px !important;
       height: 44px !important;
-      border-radius: 12px !important;
+      border-radius: 50% !important;
     }
   }
 

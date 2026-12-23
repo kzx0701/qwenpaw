@@ -1,37 +1,44 @@
 .modeTrigger,
 .activeMode {
   display: inline-flex;
-  min-height: max(28px, calc(28px * var(--app-font-scale)));
+  min-height: max(26px, calc(26px * var(--app-font-scale)));
   align-items: center;
-  gap: 6px;
-  border: 1px solid var(--app-border);
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--app-surface) 92%, transparent);
+  gap: 5px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
   color: var(--app-text-secondary);
   font-size: var(--app-font-caption);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
   white-space: nowrap;
 
   > svg {
     width: var(--app-icon-sm);
     height: var(--app-icon-sm);
+    flex: 0 0 auto;
+  }
+
+  > svg:last-child:not(:first-child) {
+    width: var(--app-icon-xs);
+    height: var(--app-icon-xs);
+    opacity: 0.65;
   }
 }
 
 .modeTrigger {
-  padding: 0 9px;
+  padding: 0 8px;
   cursor: pointer;
   transition:
     border-color 160ms ease,
-    background 160ms ease,
+    background-color 160ms ease,
     color 160ms ease;
 }
 
 .modeTrigger:hover,
 .modeTrigger[aria-expanded="true"] {
-  border-color: color-mix(in srgb, var(--app-accent) 42%, transparent);
-  background: color-mix(in srgb, var(--app-accent-soft) 64%, transparent);
+  border-color: transparent;
+  background: var(--app-fill-subtle);
   color: var(--app-text);
 }
 

@@ -1,23 +1,34 @@
 .trigger {
-  --hms-trigger-text: #201b17;
-  --hms-trigger-bg: var(--app-accent-faint);
-  --hms-trigger-border: var(--app-accent-border);
+  --hms-trigger-text: var(--app-text-secondary);
+  --hms-trigger-bg: transparent;
+  --hms-trigger-border: transparent;
   --hms-trigger-icon: var(--app-accent);
 
   display: inline-flex;
   max-width: 230px;
   height: auto;
-  min-height: max(34px, calc(34px * var(--app-font-scale)));
+  min-height: max(30px, calc(30px * var(--app-font-scale)));
   min-width: var(--app-icon-button);
   align-items: center;
-  gap: 7px;
-  padding: 0 11px;
+  gap: 6px;
+  padding: 0 10px;
   overflow: hidden;
   color: var(--hms-trigger-text);
   background: var(--hms-trigger-bg);
   border: 1px solid var(--hms-trigger-border);
-  border-radius: 10px;
+  border-radius: 999px;
+  font-size: var(--app-font-secondary);
+  font-weight: 500;
   cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+
+  &:hover,
+  &[aria-expanded="true"] {
+    color: var(--app-text);
+    background: var(--app-fill-subtle);
+  }
 
   span {
     overflow: hidden;
@@ -105,9 +116,9 @@
 }
 
 :global(.dark-mode) .trigger {
-  --hms-trigger-text: #f5eee8;
-  --hms-trigger-bg: var(--app-accent-soft);
-  --hms-trigger-border: var(--app-accent-border);
+  --hms-trigger-text: var(--app-text-secondary);
+  --hms-trigger-bg: transparent;
+  --hms-trigger-border: transparent;
   --hms-trigger-icon: var(--app-accent-text);
 }
 
