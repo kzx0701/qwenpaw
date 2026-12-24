@@ -256,6 +256,25 @@ vi.mock("./SidebarSessionList", () => ({
   ),
 }));
 
+vi.mock("./SidebarAgentAccordion", () => ({
+  default: ({
+    onNewChat,
+    onSessionClick,
+  }: {
+    onNewChat?: () => void;
+    onSessionClick?: (id: string) => void;
+  }) => (
+    <div data-testid="agent-accordion">
+      <button data-testid="sl-new-chat" onClick={onNewChat}>
+        new
+      </button>
+      <button data-testid="sl-click" onClick={() => onSessionClick?.("s-1")}>
+        open
+      </button>
+    </div>
+  ),
+}));
+
 vi.mock("./SidebarSettingsPanel", async (importOriginal) => {
   const actual = await importOriginal<
     typeof import("./SidebarSettingsPanel")
@@ -412,12 +431,6 @@ const workspaceItem = {
   location: "primary.agentScoped",
   label: "Workspace",
   route: "core.workspace",
-};
-const marketplaceItem = {
-  id: "core.marketplace",
-  location: "primary.agentScoped",
-  label: "Marketplace",
-  route: "core.marketplace",
 };
 const modelsItem = {
   id: "core.models",
@@ -625,24 +638,23 @@ describe("Sidebar", () => {
     mocks.renderActualSettingsPanel = false;
   });
 
-  it("keeps plugin fills and navigation alive through floating and docking", async () => {
+  // [NEWDEE] Floating sidebar drag handle is disabled; verify docked state and plugin fills.
+  it("keeps sidebar docked without the floating drag handle while preserving plugin fills", async () => {
     renderSidebar();
     const slot = screen.getByRole("textbox", { name: "Plugin sider.top" });
     fireEvent.change(slot, { target: { value: "unsaved plugin input" } });
-    const handle = screen.getByRole("button", {
-      name: "Drag sidebar to float; Enter to toggle docking",
-    });
-    fireEvent.keyDown(handle, { key: "Enter" });
+    expect(
+      screen.queryByRole("button", {
+        name: "Drag sidebar to float; Enter to toggle docking",
+      }),
+    ).not.toBeInTheDocument();
+    expect(
+      document.querySelector('[data-sidebar-placement="docked"]'),
+    ).toBeTruthy();
     expect(
       document.querySelector('[data-sidebar-placement="floating"]'),
-    ).toBeTruthy();
+    ).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Workspace" }));
-    expect(
-      screen.getByRole("button", { name: "Collapse tools" }),
-    ).toHaveAttribute("aria-expanded", "true");
-    fireEvent.click(
-      screen.getByRole("button", { name: "Return sidebar to left edge" }),
-    );
     expect(screen.getByRole("textbox", { name: "Plugin sider.top" })).toBe(
       slot,
     );
@@ -652,102 +664,64 @@ describe("Sidebar", () => {
     ).toHaveLength(1);
   });
 
-  it("cycles collapsed, compact and detailed tools without folding on navigation", () => {
+  // [NEWDEE] Flat labeled navigation replaces the 3-mode compact icon grid.
+  it("renders flat labeled navigation entries directly without requiring a tools mode toggle", () => {
     localStorage.removeItem("qwenpaw_sidebar_tools_mode");
-    renderSidebar();
-    expect(
-      screen.queryByRole("button", { name: "Workspace" }),
-    ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Compact tools" }));
-    fireEvent.click(screen.getByRole("button", { name: "Workspace" }));
-    expect(
-      screen.getByRole("button", { name: "Detailed tools" }),
-    ).toHaveAttribute("aria-expanded", "true");
-    expect(localStorage.getItem("qwenpaw_sidebar_tools_mode")).toBe("1");
-    fireEvent.click(screen.getByRole("button", { name: "Detailed tools" }));
-    expect(localStorage.getItem("qwenpaw_sidebar_tools_mode")).toBe("2");
-    fireEvent.click(screen.getByTestId("tool-header-toggle"));
-    expect(localStorage.getItem("qwenpaw_sidebar_tools_mode")).toBe("0");
-    expect(
-      screen.queryByRole("button", { name: "Pin tools" }),
-    ).not.toBeInTheDocument();
+    renderSidebar({ selectedKey: "core.workspace" });
+
+    const workspaceBtn = screen.getByRole("button", { name: "Workspace" });
+    expect(workspaceBtn).toBeVisible();
+    expect(workspaceBtn).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Models" })).toBeVisible();
+    expect(screen.queryByTestId("tool-header-toggle")).not.toBeInTheDocument();
   });
 
-  it("shows navigation labels as tooltips in compact tools mode", async () => {
-    localStorage.setItem("qwenpaw_sidebar_tools_mode", "1");
-    renderSidebar();
+  it("folds extra flat navigation entries beyond 6 and auto-expands when an overflow route is active", async () => {
+    const extraItems = Array.from({ length: 7 }, (_, idx) => ({
+      id: `core.extra-${idx + 1}`,
+      location: "primary.settings",
+      label: `Extra ${idx + 1}`,
+      route: `core.extra-${idx + 1}`,
+    }));
+    mocks.sidebar.focusItemIds = extraItems.map((item) => item.id);
+    mocks.menuItems = extraItems;
+    mocks.routes = extraItems.map((item, idx) => ({
+      id: item.id,
+      path: `/extra-${idx + 1}`,
+    }));
 
-    fireEvent.mouseEnter(screen.getByRole("button", { name: "Workspace" }));
+    const view = renderSidebar({ selectedKey: "core.extra-1" });
+    expect(screen.getByRole("button", { name: "Extra 6" })).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Extra 7" }),
+    ).not.toBeInTheDocument();
 
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Workspace");
-  });
-
-  it("keeps compact navigation tooltips from blocking adjacent items", async () => {
-    localStorage.setItem("qwenpaw_sidebar_tools_mode", "1");
-    mocks.sidebar.focusItemIds = ["core.marketplace", "core.inbox"];
-    mocks.menuItems = [marketplaceItem, inboxItem, modelsItem];
-    mocks.routes = [
-      { id: "core.marketplace", path: "/market" },
-      { id: "core.inbox", path: "/inbox" },
-      { id: "core.models", path: "/models" },
-      { id: "core.chat", path: "/chat" },
-    ];
-    renderSidebar({ selectedKey: "core.marketplace" });
-
-    fireEvent.mouseEnter(screen.getByRole("button", { name: "Marketplace" }));
-    expect(await screen.findByRole("tooltip")).toHaveStyle({
-      pointerEvents: "none",
+    const moreToggle = screen.getByRole("button", { name: /更多入口/ });
+    expect(moreToggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(moreToggle);
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Extra 7" })).toBeVisible();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Inbox" }));
-    expect(screen.getByTestId("probe-path")).toHaveTextContent("/inbox");
+    view.unmount();
+    renderSidebar({ selectedKey: "core.extra-7" });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Extra 7" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+    });
   });
 
-  it("collapses tools when the open header blank area is clicked", async () => {
-    localStorage.setItem("qwenpaw_sidebar_tools_mode", "1");
-    renderSidebar();
-
-    fireEvent.click(screen.getByTestId("tool-header-toggle"));
-
-    expect(localStorage.getItem("qwenpaw_sidebar_tools_mode")).toBe("0");
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("button", { name: "Workspace" }),
-      ).not.toBeInTheDocument(),
-    );
-    expect(screen.getByRole("button", { name: "Compact tools" })).toBeVisible();
-  });
-
-  it("restores the previous detailed mode after a header collapse", async () => {
-    localStorage.setItem("qwenpaw_sidebar_tools_mode", "2");
-    renderSidebar();
-
-    fireEvent.click(screen.getByTestId("tool-header-toggle"));
-
-    expect(localStorage.getItem("qwenpaw_sidebar_tools_mode")).toBe("0");
-    expect(localStorage.getItem("qwenpaw_sidebar_tools_last_open_mode")).toBe(
-      "2",
-    );
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("button", { name: "Workspace" }),
-      ).not.toBeInTheDocument(),
-    );
-
-    fireEvent.click(screen.getByTestId("tool-header-toggle"));
-
-    expect(localStorage.getItem("qwenpaw_sidebar_tools_mode")).toBe("2");
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Workspace" })).toBeVisible(),
-    );
-  });
-
-  it("renders the unified desktop sidebar with agent and settings menus", async () => {
+  it("renders the unified desktop sidebar with flat shortcuts and agent accordion", async () => {
     renderSidebar();
     await waitFor(() => {
-      expect(screen.getByTestId("agent-selector")).toBeTruthy();
+      expect(screen.getByTestId("agent-accordion")).toBeTruthy();
     });
-    expect(screen.getByTestId("session-list")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "New task" })).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "New simple chat" }),
+    ).not.toBeInTheDocument();
     // Menu labels resolve from the mocked menu registry
     expect(screen.getByText("Workspace")).toBeTruthy();
     expect(screen.getByText("Models")).toBeTruthy();
@@ -806,12 +780,12 @@ describe("Sidebar", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("distinguishes full settings navigation from quick settings", async () => {
+  it("hides the redundant More settings shortcut while keeping quick settings", async () => {
     renderSidebar();
 
     expect(
-      await screen.findByRole("button", { name: "More settings" }),
-    ).toBeVisible();
+      screen.queryByRole("button", { name: "More settings" }),
+    ).not.toBeInTheDocument();
     const quickSettings = screen.getByRole("button", { name: "Settings" });
     expect(quickSettings).toHaveAttribute("aria-haspopup", "dialog");
     expect(quickSettings).toHaveAttribute("aria-expanded", "false");
@@ -991,25 +965,8 @@ describe("Sidebar", () => {
     expect(mocks.setSelectedAgent).toHaveBeenCalledWith("agent-1");
   });
 
-  it("separates agent selection from the menu header hit area", () => {
-    renderSidebar();
-    const agent = screen.getByTestId("agent-selector");
-    const header = agent.parentElement!.parentElement!;
-    const background = header.querySelector<HTMLButtonElement>(
-      'button[aria-hidden="true"]',
-    )!;
-    const toggle =
-      header.querySelector<HTMLButtonElement>("button[data-mode]")!;
-    const initial = Number(toggle.dataset.mode);
-    fireEvent.click(agent);
-    expect(Number(toggle.dataset.mode)).toBe(initial);
-    fireEvent.click(background);
-    expect(Number(toggle.dataset.mode)).toBe((initial + 1) % 3);
-    fireEvent.click(toggle);
-    expect(Number(toggle.dataset.mode)).toBe((initial + 2) % 3);
-  });
-
-  it("keeps external plugin links working while floating", () => {
+  // [NEWDEE] Sidebar stays docked without floating drag handle; verify external plugin links still work.
+  it("keeps external plugin links working in the docked sidebar", () => {
     mocks.menuItems.push({
       id: "plugin.docs",
       location: "primary.settings",
@@ -1018,21 +975,17 @@ describe("Sidebar", () => {
     });
     const open = vi.spyOn(window, "open").mockImplementation(() => null);
     renderSidebar();
-    fireEvent.keyDown(
-      screen.getByRole("button", {
+    expect(
+      screen.queryByRole("button", {
         name: "Drag sidebar to float; Enter to toggle docking",
       }),
-      { key: "Enter" },
-    );
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Plugin docs" }));
     expect(open).toHaveBeenCalledWith(
       "https://example.com/plugin-docs",
       "_blank",
       "noopener,noreferrer",
     );
-    expect(
-      screen.getByRole("button", { name: "Collapse tools" }),
-    ).toHaveAttribute("aria-expanded", "true");
     open.mockRestore();
   });
 

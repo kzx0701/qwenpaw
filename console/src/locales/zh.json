@@ -399,6 +399,13 @@
     "expandTools": "展开菜单栏",
     "dragHandle": "拖动侧栏悬浮；按回车切换停靠",
     "dock": "侧栏归位",
+    "shortcuts": "快捷导航",
+    "agentsSection": "智能体",
+    "newTaskInAgent": "在 {{name}} 下新建任务",
+    "showMoreSessions": "查看更多 ({{count}})",
+    "collapseSessions": "收起部分",
+    "expandMoreEntries": "更多入口 ({{count}})",
+    "collapseMoreEntries": "收起更多入口",
     "newVersion": "发现新版本 v{{version}}，点击前往升级",
     "updateModal": {
       "title": "发现新版本 v{{version}}",

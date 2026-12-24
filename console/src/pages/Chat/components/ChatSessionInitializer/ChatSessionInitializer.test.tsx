@@ -184,4 +184,26 @@ describe("ChatSessionInitializer", () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(mockSetCurrentSessionId).not.toHaveBeenCalled();
   });
+
+  // [NEWDEE] Prevent a freshly remounted SDK from clobbering already-loaded sidebar sessions with [].
+  it("seeds the SDK from already-loaded store sessions instead of wiping the sidebar on initial empty mount", () => {
+    const preloaded = [
+      { id: HISTORY_SESSION_ID, name: "History", messages: [] },
+    ];
+    mockSessionState.sessions = [];
+    mockSessionState.currentSessionId = undefined;
+    useSessionListStore.setState({
+      sessions: preloaded,
+      loading: false,
+      lastUpdated: 123,
+      _setLibrarySessions: null,
+    });
+
+    renderWithProviders(<NavigationHarness />, {
+      initialEntries: ["/chat"],
+    });
+
+    expect(useSessionListStore.getState().sessions).toEqual(preloaded);
+    expect(mockSetSessions).toHaveBeenCalledWith(preloaded);
+  });
 });

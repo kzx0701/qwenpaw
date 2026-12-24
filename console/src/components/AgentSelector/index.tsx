@@ -137,7 +137,10 @@ export default function AgentSelector({
     if (selectedAgent !== "default") {
       if (!currentAgent) {
         message.warning(t("agent.currentAgentDeleted"));
-      } else if (isAgentAvailableInChat(currentAgent) && !currentAgent.enabled) {
+      } else if (
+        isAgentAvailableInChat(currentAgent) &&
+        !currentAgent.enabled
+      ) {
         message.warning(t("agent.currentAgentDisabled"));
       }
     }
@@ -338,7 +341,9 @@ export default function AgentSelector({
             </div>
           )}
         </div>
-        {agent.id !== "default" && renderToggleButton(agent, !agent.enabled)}
+        {agent.id !== "default" &&
+          !(agent.id === "lightweight" && agent.enabled) &&
+          renderToggleButton(agent, !agent.enabled)}
       </div>
       <div className={styles.agentOptionId}>{`ID: ${agent.id}`}</div>
     </div>

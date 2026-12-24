@@ -218,3 +218,26 @@
 | console/src/pages/EnterpriseHub/index.module.less | 新增拖拽上传区、无框申请码令牌栏位、激活校验动效舞台、本机已激活凭证卡、居中链路与固定高度无抖动样式 | `[NEWDEE]` | 寇子轩 | 2026-12-15 |
 | console/src/pages/EnterpriseHub/index.test.tsx | 更新并补充个人申请码、顶部校验弹窗、拖拽文件激活、两步停留确认及 Tab 切换状态复位单测 | `[NEWDEE]` | 寇子轩 | 2026-12-15 |
 | tests/unit/test_enterprise_hub.py | 更新并补充申请码文件、Ed25519 签名校验、设备绑定、过期拦截、`/personal-activate` 与 `NEWDEE2026` 单测 | `[NEWDEE]` | 寇子轩 | 2026-12-15 |
+| console/src/layouts/DockableSidebar.tsx | 新增 `dockable` 属性以支持禁用侧边栏悬浮拖拽手柄及拖拽悬浮能力 | `[NEWDEE]` | 寇子轩 | 2026-12-23 |
+| console/src/layouts/Sidebar.tsx | 传入 `dockable={false}` 隐藏左下角侧边栏拖拽按钮并保持侧边栏固定停靠 | `[NEWDEE]` | 寇子轩 | 2026-12-23 |
+| console/src/layouts/sidebarA.module.less | 移除 `.identityMain` 原先为拖拽按钮预留的 `margin-right: 26px` | `[NEWDEE]` | 寇子轩 | 2026-12-23 |
+| console/src/layouts/DockableSidebar.test.tsx | 补充 `dockable={false}` 时隐藏拖拽按钮并保持停靠状态的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-23 |
+| console/src/layouts/Sidebar.render.test.tsx | 更新侧边栏渲染单测：验证拖拽按钮已隐藏、扁平导航列表直接带标签渲染与超限折叠、以及 `SidebarAgentAccordion` 集成 | `[NEWDEE]` | 寇子轩 | 2026-12-23 |
+| console/src/components/SessionItem/index.tsx | 新增 `hideIdleDot`、`showInlineTime` 与 `hideInfoCard` 属性，支持去空闲灰点、右侧简短时间与 `···` 无抖动切换、关闭悬停信息弹窗，并优化菜单分组顺序 | `[NEWDEE]` | 寇子轩 | 2026-12-24 |
+| console/src/layouts/SidebarSessionList.tsx | 为会话项传入 `hideInfoCard` 关闭悬停信息浮层弹窗 | `[NEWDEE]` | 寇子轩 | 2026-12-24 |
+| console/src/components/SessionItem/sessionItem.module.less | 新增紧凑树形会话项样式（`.compactTree` / `.trailingSlot` / `.inlineTime`）与语义字号缩放适配 | `[NEWDEE]` | 寇子轩 | 2026-12-23 |
+| console/src/components/SessionItem/SessionItem.test.tsx | 补充紧凑树形模式下隐藏空闲灰点与内联时间展示的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-23 |
+| console/src/layouts/Sidebar.tsx | 重构展开态侧边栏为类 WorkBuddy 布局：顶部保留单一「新建任务」胶囊按钮（移除「新建简单会话」）、扁平图标+文字快捷导航列表（含超限折叠、隐藏冗余「更多设置」入口）及 `SidebarAgentAccordion` 智能体文件夹手风琴 | `[NEWDEE]` | 寇子轩 | 2026-12-23 |
+| console/src/layouts/sidebarA.module.less | 新增顶部紧凑双新建按钮、扁平导航列表（`.flatNav*`）、分隔线与智能体会话区语义 Token 样式 | `[NEWDEE]` | 寇子轩 | 2026-12-23 |
+| console/src/locales/zh.json | 新增侧边栏快捷导航、智能体手风琴及查看更多会话等中文文案 | `[NEWDEE]` | 寇子轩 | 2026-12-23 |
+| console/src/locales/en.json | 新增侧边栏快捷导航、智能体手风琴及查看更多会话等英文文案 | `[NEWDEE]` | 寇子轩 | 2026-12-23 |
+| console/src/pages/Chat/components/ChatSessionTransition.module.less | 为非错误态加载提示增加 `220ms` 淡入延迟，消除快速切换智能体/会话时「加载中…」胶囊瞬间闪烁 | `[NEWDEE]` | 寇子轩 | 2026-12-23 |
+| console/src/pages/Chat/index.tsx | 空白 `/chat` 路由下切换智能体采用 `key={`${selectedAgent}:${refreshKey}`}` 单帧原子替换，跳过两帧卸载白屏与冗余路由跳转 | `[NEWDEE]` | 寇子轩 | 2026-12-24 |
+| console/src/pages/Chat/components/ChatSessionInitializer/index.tsx | 新挂载 SDK 初始空数组不再覆盖 `SessionListPollingController` 已拉回的当前智能体会话列表，消除左侧列表切换闪空 | `[NEWDEE]` | 寇子轩 | 2026-12-24 |
+| console/src/pages/Chat/components/ChatSessionInitializer/ChatSessionInitializer.test.tsx | 补充新挂载 SDK 初始空数组反向同步已有会话列表的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-24 |
+| console/src/components/SessionItem/SessionActions.tsx | 彻底移除 Ant Design `Popover` 包装，重构为纯净单层 `createPortal` 紧凑下拉菜单（自动边界翻转、右键跟随光标、GPU 无残影淡入淡出） | `[NEWDEE]` | 寇子轩 | 2026-12-24 |
+| console/src/components/SessionItem/sessionActions.module.less | 重写为单层 `.portalPanel` GPU 合成层过渡与 `188px` 精致单列菜单样式，彻底避免全局 `.qwenpaw-popover-inner` 的 `backdrop-filter` 闪退残影 | `[NEWDEE]` | 寇子轩 | 2026-12-24 |
+| console/src/pages/Settings/Agents/components/AgentGallery.tsx | 将内置 `lightweight`（轻量智能体）纳入不可禁用与不可删除保护，与 `default` 保持一致（保留编辑与复制） | `[NEWDEE]` | 寇子轩 | 2026-12-24 |
+| console/src/pages/Settings/Agents/components/AgentGallery.test.tsx | 补充 `lightweight` 轻量智能体不可禁用/删除且可编辑复制的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-24 |
+| console/src/components/AgentSelector/index.tsx | 隐藏已启用 `lightweight` 智能体的禁用按钮 | `[NEWDEE]` | 寇子轩 | 2026-12-24 |
+| src/qwenpaw/app/routers/agents.py | 后端 `toggle_agent_enabled` 与 `delete_agent` 拦截对内置 `lightweight` 智能体的禁用和删除请求 | `[NEWDEE]` | 寇子轩 | 2026-12-24 |

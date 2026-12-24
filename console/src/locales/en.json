@@ -399,6 +399,13 @@
     "expandTools": "Expand menu",
     "dragHandle": "Drag sidebar to float; Enter to toggle docking",
     "dock": "Return sidebar to left edge",
+    "shortcuts": "Shortcuts",
+    "agentsSection": "Agents",
+    "newTaskInAgent": "New task in {{name}}",
+    "showMoreSessions": "Show more ({{count}})",
+    "collapseSessions": "Show less",
+    "expandMoreEntries": "More entries ({{count}})",
+    "collapseMoreEntries": "Fewer entries",
     "newVersion": "New version available: v{{version}}, click to upgrade",
     "updateModal": {
       "title": "New version available: v{{version}}",
