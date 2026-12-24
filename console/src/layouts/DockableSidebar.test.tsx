@@ -220,4 +220,15 @@ describe("DockableSidebar", () => {
       screen.queryByRole("button", { name: handleName }),
     ).not.toBeInTheDocument();
   });
+  it("hides the drag handle and stays docked when dockable is false", () => {
+    render(
+      <DockableSidebar width={280} mobile={false} dockable={false}>
+        <span>Sidebar</span>
+      </DockableSidebar>,
+    );
+    expect(placement()).toHaveAttribute("data-sidebar-placement", "docked");
+    expect(
+      screen.queryByRole("button", { name: handleName }),
+    ).not.toBeInTheDocument();
+  });
 });

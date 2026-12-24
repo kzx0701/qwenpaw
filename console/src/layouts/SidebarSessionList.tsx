@@ -247,6 +247,7 @@ const VirtualRow = React.memo(function VirtualRow({
           disabled={false}
           editing={isEditing}
           editValue={isEditing ? data.editValue : undefined}
+          hideInfoCard
           onClick={data.handleSessionClick}
           onEdit={data.handleEditStart}
           onDelete={data.handleDelete}

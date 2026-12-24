@@ -53,6 +53,10 @@ export interface SessionItemProps {
   disabled?: boolean;
   editing?: boolean;
   editValue?: string;
+  // [NEWDEE] Compact agent-accordion session item options.
+  hideIdleDot?: boolean;
+  showInlineTime?: boolean;
+  hideInfoCard?: boolean;
 
   // -- Events --
   onClick?: (sessionId: string) => void;
@@ -84,6 +88,9 @@ const SessionItem: React.FC<SessionItemProps> = ({
   disabled,
   editing,
   editValue,
+  hideIdleDot = false,
+  showInlineTime = false,
+  hideInfoCard = false,
   onClick,
   onEdit,
   onDelete,
@@ -132,6 +139,17 @@ const SessionItem: React.FC<SessionItemProps> = ({
         infoTimeReference,
       ),
     [i18n.language, i18n.resolvedLanguage, infoTimeReference, updatedAt],
+  );
+  const compactTime = useMemo(
+    () =>
+      showInlineTime
+        ? formatCompactSessionTime(
+            updatedAt,
+            i18n.resolvedLanguage ?? i18n.language ?? "en",
+            Date.now(),
+          )
+        : null,
+    [i18n.language, i18n.resolvedLanguage, showInlineTime, updatedAt],
   );
 
   const fallbackGroupKind =
@@ -237,22 +255,23 @@ const SessionItem: React.FC<SessionItemProps> = ({
   const dropdownItems = useMemo(
     () => [
       {
-        key: "rename",
-        icon: <Pencil size={14} />,
-        label: t("chat.contextMenu.rename", "Rename"),
-        onClick: handleStartEdit,
-      },
-      {
         key: "pin",
-        icon: pinned ? <PinOff size={14} /> : <Pin size={14} />,
+        icon: pinned ? <PinOff size={15} /> : <Pin size={15} />,
         label: pinned
           ? t("chat.contextMenu.unpin", "Unpin")
           : t("chat.contextMenu.pin", "Pin"),
         onClick: () => onPin?.(sessionId, !pinned),
       },
       {
+        key: "rename",
+        icon: <Pencil size={15} />,
+        label: t("chat.contextMenu.rename", "Rename"),
+        onClick: handleStartEdit,
+      },
+      { type: "divider" as const },
+      {
         key: "move",
-        icon: <FolderInput size={14} />,
+        icon: <FolderInput size={15} />,
         label: t("chat.contextMenu.moveToGroup", "Move to group"),
         children: groups.map((group) => ({
           key: `move-${group.id}`,
@@ -262,23 +281,23 @@ const SessionItem: React.FC<SessionItemProps> = ({
         })),
       },
       {
+        key: "copy-id",
+        icon: <Copy size={15} />,
+        label: t("chat.contextMenu.copyId", "Copy conversation ID"),
+        onClick: handleCopySessionId,
+      },
+      { type: "divider" as const },
+      {
         key: "archive",
-        icon: <Archive size={14} />,
+        icon: <Archive size={15} />,
         label: archived
           ? t("sessions.archive.unaction", "Unarchive")
           : t("sessions.archive.action", "Archive"),
         onClick: () => onArchive?.(sessionId),
       },
       {
-        key: "copy-id",
-        icon: <Copy size={14} />,
-        label: t("chat.contextMenu.copyId", "Copy conversation ID"),
-        onClick: handleCopySessionId,
-      },
-      { type: "divider" as const },
-      {
         key: "delete",
-        icon: <Trash2 size={14} />,
+        icon: <Trash2 size={15} />,
         label: t("chat.contextMenu.delete", "Delete"),
         danger: true,
         onClick: () => onDelete?.(sessionId),
@@ -303,6 +322,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
   const cls = [
     styles.item,
     styles.sidebar,
+    showInlineTime ? styles.compactTree : "",
     active ? styles.active : "",
     disabled ? styles.disabled : "",
     editing ? styles.editing : "",
@@ -310,6 +330,9 @@ const SessionItem: React.FC<SessionItemProps> = ({
   ]
     .filter(Boolean)
     .join(" ");
+
+  const showStatusSlot =
+    !editing && (!hideIdleDot || inProgress || hasUnseenResult);
 
   const itemContent = (
     <div className={cls} data-pinned={pinned}>
@@ -335,7 +358,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
         aria-disabled={!editing && disabled ? true : undefined}
         tabIndex={editing || disabled ? -1 : 0}
       >
-        {!editing && (
+        {showStatusSlot && (
           <span
             className={styles.statusSlot}
             role="img"
@@ -343,7 +366,9 @@ const SessionItem: React.FC<SessionItemProps> = ({
           >
             {inProgress && <span className={styles.runningDot} />}
             {hasUnseenResult && <span className={styles.unseenDot} />}
-            {isIdle && !hasUnseenResult && <span className={styles.idleDot} />}
+            {!hideIdleDot && isIdle && !hasUnseenResult && (
+              <span className={styles.idleDot} />
+            )}
           </span>
         )}
 
@@ -397,23 +422,47 @@ const SessionItem: React.FC<SessionItemProps> = ({
         )}
       </div>
 
-      {!editing && (
-        <SessionActions
-          items={dropdownItems}
-          name={name}
-          onOpenChange={handleDropdownOpenChange}
-        >
-          <button
-            type="button"
-            aria-label={t("appCenter.moreActions", "More actions")}
-            data-press
-            className={styles.moreBtn}
-            onClick={(e) => e.stopPropagation()}
+      {!editing &&
+        (showInlineTime ? (
+          <div className={styles.trailingSlot}>
+            {compactTime && (
+              <span className={styles.inlineTime} aria-hidden="true">
+                {compactTime}
+              </span>
+            )}
+            <SessionActions
+              items={dropdownItems}
+              name={name}
+              onOpenChange={handleDropdownOpenChange}
+            >
+              <button
+                type="button"
+                aria-label={t("appCenter.moreActions", "More actions")}
+                data-press
+                className={styles.moreBtn}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <MoreHorizontal size={14} />
+              </button>
+            </SessionActions>
+          </div>
+        ) : (
+          <SessionActions
+            items={dropdownItems}
+            name={name}
+            onOpenChange={handleDropdownOpenChange}
           >
-            <MoreHorizontal size={14} />
-          </button>
-        </SessionActions>
-      )}
+            <button
+              type="button"
+              aria-label={t("appCenter.moreActions", "More actions")}
+              data-press
+              className={styles.moreBtn}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <MoreHorizontal size={14} />
+            </button>
+          </SessionActions>
+        ))}
     </div>
   );
 
@@ -424,18 +473,22 @@ const SessionItem: React.FC<SessionItemProps> = ({
       context
       onOpenChange={handleDropdownOpenChange}
     >
-      <Popover
-        content={infoCard}
-        trigger={["hover", "focus"]}
-        placement="rightTop"
-        mouseEnterDelay={0.35}
-        destroyOnHidden
-        classNames={{ root: styles.infoPopover }}
-        open={infoOpen}
-        onOpenChange={handleInfoOpenChange}
-      >
-        {itemContent}
-      </Popover>
+      {hideInfoCard ? (
+        itemContent
+      ) : (
+        <Popover
+          content={infoCard}
+          trigger={["hover", "focus"]}
+          placement="rightTop"
+          mouseEnterDelay={0.35}
+          destroyOnHidden
+          classNames={{ root: styles.infoPopover }}
+          open={infoOpen}
+          onOpenChange={handleInfoOpenChange}
+        >
+          {itemContent}
+        </Popover>
+      )}
     </SessionActions>
   );
 };
@@ -444,6 +497,56 @@ interface FormattedSessionTime {
   exact: string;
   iso: string;
   relative: string;
+}
+
+// [NEWDEE] Format short trailing session date (HH:mm today, Yesterday, M月D日 this year).
+function formatCompactSessionTime(
+  value: string | null | undefined,
+  locale: string,
+  nowTimestamp: number,
+): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+
+  const now = new Date(nowTimestamp);
+  const startOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+  ).getTime();
+  const startOfTarget = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+  ).getTime();
+  const dayDiff = Math.round((startOfToday - startOfTarget) / 86_400_000);
+
+  if (dayDiff === 0) {
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+  if (dayDiff === 1) {
+    try {
+      return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(
+        -1,
+        "day",
+      );
+    } catch {
+      return locale.startsWith("zh") ? "昨天" : "Yesterday";
+    }
+  }
+  if (date.getFullYear() === now.getFullYear()) {
+    return new Intl.DateTimeFormat(locale, {
+      month: "short",
+      day: "numeric",
+    }).format(date);
+  }
+  return new Intl.DateTimeFormat(locale, {
+    year: "2-digit",
+    month: "numeric",
+    day: "numeric",
+  }).format(date);
 }
 
 function formatSessionTime(

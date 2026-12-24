@@ -17,6 +17,8 @@ const spring = { type: "spring" as const, stiffness: 340, damping: 36 };
 interface Props {
   width: number;
   mobile: boolean;
+  // [NEWDEE] Allow disabling the floating drag handle while keeping docked layout & mobile drawer.
+  dockable?: boolean;
   children: ReactNode;
   onMobileDismiss?: () => void;
 }
@@ -25,6 +27,7 @@ interface Props {
 export default function DockableSidebar({
   width,
   mobile,
+  dockable = true,
   children,
   onMobileDismiss,
 }: Props) {
@@ -125,7 +128,7 @@ export default function DockableSidebar({
     resetGesture();
   }, [resetGesture, stop, x, y]);
   useEffect(() => {
-    if (mobile) {
+    if (mobile || !dockable) {
       stop();
       resetGesture();
       setFloating(false);
@@ -133,7 +136,7 @@ export default function DockableSidebar({
       x.set(0);
       y.set(0);
     }
-  }, [mobile, resetGesture, stop, x, y]);
+  }, [mobile, dockable, resetGesture, stop, x, y]);
   useEffect(() => {
     const resize = () => {
       if (floating && !landing) {
@@ -158,7 +161,7 @@ export default function DockableSidebar({
   }, [floating, landing, place, cancel, x, y, height]);
   useEffect(() => stop, [stop]);
   const down = (event: PointerEvent<HTMLButtonElement>) => {
-    if (mobile || event.button !== 0) return;
+    if (mobile || !dockable || event.button !== 0) return;
     const rect = frame.current!.getBoundingClientRect();
     stop();
     setLanding(false);
@@ -333,7 +336,7 @@ export default function DockableSidebar({
           y: floating ? y : 0,
         }}
       >
-        {!mobile && (
+        {!mobile && dockable && (
           <div className={styles.transport}>
             <button
               ref={handle}

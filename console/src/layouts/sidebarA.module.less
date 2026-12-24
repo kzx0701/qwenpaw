@@ -317,7 +317,6 @@
   gap: 10px;
   flex: 1;
   min-width: 0;
-  margin-right: 26px;
   padding: 2px 6px 2px 2px;
   border: 0;
   border-radius: 12px;
@@ -448,24 +447,39 @@
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
-  margin: 10px 0 2px;
-  padding: 0 14px;
-  min-height: 40px;
-  border: 1px solid color-mix(in srgb, var(--app-accent) 12%, transparent);
-  border-radius: 14px;
+  width: 100%;
+  margin: 0;
+  padding: 0 10px;
+  min-height: max(36px, calc(36px * var(--app-font-scale)));
+  border: 1px solid color-mix(in srgb, var(--app-accent) 16%, transparent);
+  border-radius: 10px;
   background: var(--app-accent);
-  color: #fff;
-  box-shadow: 0 3px 8px color-mix(in srgb, var(--app-accent) 18%, transparent);
+  color: var(--app-text-inverse);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--app-accent) 16%, transparent);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--app-font-secondary);
   font-weight: 600;
   text-align: left;
   cursor: pointer;
+  transition:
+    background-color var(--app-motion-fast) var(--app-easing-standard),
+    box-shadow var(--app-motion-fast) var(--app-easing-standard);
+  svg {
+    width: var(--app-icon-md);
+    height: var(--app-icon-md);
+    flex-shrink: 0;
+  }
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   &:hover {
-    background: color-mix(in srgb, var(--app-accent) 90%, #000);
+    background: var(--app-accent-hover);
   }
   &:active {
-    box-shadow: inset 0 1px 3px rgb(0 0 0 / 10%);
+    background: var(--app-accent-active);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 12%);
   }
 }
 .avatar img {
@@ -546,23 +560,192 @@
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
-  margin: 2px 0 4px;
-  padding: 0 14px;
-  min-height: 38px;
-  border: 1px solid color-mix(in srgb, var(--app-accent) 20%, transparent);
-  border-radius: 14px;
-  background: var(--app-accent-soft);
-  color: var(--app-accent-text);
+  width: 100%;
+  margin: 0;
+  padding: 0 10px;
+  min-height: max(34px, calc(34px * var(--app-font-scale)));
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--app-fill-subtle);
+  color: var(--app-text-secondary);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--app-font-secondary);
   font-weight: 500;
   text-align: left;
   cursor: pointer;
-  &:hover {
-    background: var(--app-accent-soft-hover);
+  transition:
+    background-color var(--app-motion-fast) var(--app-easing-standard),
+    color var(--app-motion-fast) var(--app-easing-standard);
+  svg {
+    width: var(--app-icon-md);
+    height: var(--app-icon-md);
+    flex-shrink: 0;
+  }
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &:hover:not(:disabled) {
+    background: var(--app-fill);
+    color: var(--app-text);
   }
   &:disabled {
     cursor: default;
     opacity: 0.65;
+  }
+}
+
+/* ── [NEWDEE] WorkBuddy-style primary actions & flat shortcut navigation ── */
+
+.primaryActions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+  margin: 4px 0 6px;
+}
+
+.flatNav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+  margin-bottom: 4px;
+}
+
+.flatNavItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: max(33px, calc(33px * var(--app-font-scale)));
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--app-text-secondary);
+  font: inherit;
+  font-size: var(--app-font-secondary);
+  font-weight: 450;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--app-motion-fast) var(--app-easing-standard),
+    color var(--app-motion-fast) var(--app-easing-standard);
+
+  &:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: var(--app-fill-subtle);
+    color: var(--app-text);
+  }
+
+  &:active:not(:disabled):not([aria-disabled="true"]) {
+    background: var(--app-fill);
+  }
+
+  &[aria-current="page"] {
+    background: var(--app-nav-selected-bg);
+    color: var(--app-nav-selected-text);
+    font-weight: 600;
+
+    &:hover {
+      background: var(--app-nav-selected-bg-hover);
+    }
+  }
+}
+
+.flatNavItemActive {
+  background: var(--app-nav-selected-bg);
+  color: var(--app-nav-selected-text);
+  font-weight: 600;
+}
+
+.flatNavIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--app-icon-md);
+  height: var(--app-icon-md);
+  flex-shrink: 0;
+  overflow: visible;
+
+  svg {
+    width: var(--app-icon-md);
+    height: var(--app-icon-md);
+    flex-shrink: 0;
+  }
+}
+
+.flatNavLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.35;
+}
+
+.flatNavOverflow {
+  overflow: hidden;
+}
+
+.flatNavOverflowInner {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.flatNavMoreToggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: max(30px, calc(30px * var(--app-font-scale)));
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--app-text-tertiary);
+  font: inherit;
+  font-size: var(--app-font-caption);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--app-motion-fast) var(--app-easing-standard),
+    color var(--app-motion-fast) var(--app-easing-standard);
+
+  &:hover {
+    background: var(--app-fill-subtle);
+    color: var(--app-text);
+  }
+}
+
+.surface .flatNav button.flatNavMoreToggle[aria-expanded="true"] {
+  color: var(--app-text-tertiary) !important;
+
+  &:hover:not(:disabled):not([aria-disabled="true"]),
+  &:active:not(:disabled):not([aria-disabled="true"]) {
+    background: var(--app-fill-subtle) !important;
+    color: var(--app-text) !important;
+  }
+}
+
+.flatNavMoreChevron {
+  transition: transform var(--app-motion-base) var(--app-easing-emphasized);
+}
+
+.flatNavMoreChevronOpen {
+  transform: rotate(180deg);
+}
+
+.sectionDivider {
+  flex-shrink: 0;
+  height: 1px;
+  margin: 4px 6px 4px;
+  background: var(--app-border-subtle);
+
+  + div {
+    margin-top: 2px !important;
   }
 }

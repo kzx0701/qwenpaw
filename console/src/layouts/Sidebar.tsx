@@ -15,17 +15,15 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Check,
-  Grid2X2,
+  ChevronDown,
   SlidersHorizontal,
   Puzzle,
   History,
   RotateCw,
   Settings,
   ShieldCheck,
-  Zap,
 } from "lucide-react";
 import { useAppMessage } from "../hooks/useAppMessage";
-import AgentSelector from "../components/AgentSelector";
 import {
   Bot as SparkAgentLine,
   SquarePen as SparkNewChatLine,
@@ -33,12 +31,11 @@ import {
   ChevronRight as SparkOperateRightLine,
 } from "lucide-react";
 import SidebarSessionList from "./SidebarSessionList";
+import SidebarAgentAccordion from "./SidebarAgentAccordion";
 import DockableSidebar from "./DockableSidebar";
 import skin from "./sidebarA.module.less";
 import { DEFAULT_AVATAR, useLocalAvatar } from "../stores/localAvatarStore";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { InteractiveCard } from "../components/interaction/InteractiveCard";
-import { RunningGlow } from "../components/interaction/RunningGlow";
 import SidebarSettingsPanel from "./SidebarSettingsPanel";
 import { clearAuthToken, getApiToken } from "../api/config";
 import { authApi } from "../api/modules/auth";
@@ -52,7 +49,6 @@ import {
 } from "../api/modules/enterpriseHub";
 import { creditMicros, isCreditBalance } from "../pages/EnterpriseHub/credits";
 import api from "../api";
-import { agentsApi } from "../api/modules/agents";
 import { useSidebarStore } from "../stores/sidebarStore";
 import { buildChatPath } from "../utils/sessionRoute";
 import { addRouterBasename, getOsRootHref } from "../utils/navigationMode";
@@ -97,25 +93,9 @@ function isMobileSidebarViewport() {
     window.matchMedia(MOBILE_SIDEBAR_QUERY).matches
   );
 }
-const TOOLS_MODE_KEY = "qwenpaw_sidebar_tools_mode";
-const TOOLS_LAST_OPEN_MODE_KEY = "qwenpaw_sidebar_tools_last_open_mode";
-function readToolsMode(): number {
-  try {
-    const value = Number(localStorage.getItem(TOOLS_MODE_KEY));
-    return [0, 1, 2].includes(value) ? value : 0;
-  } catch {
-    return 0;
-  }
-}
-function readLastOpenToolsMode(): number {
-  try {
-    const value = Number(localStorage.getItem(TOOLS_LAST_OPEN_MODE_KEY));
-    return value === 2 ? 2 : 1;
-  } catch {
-    return 1;
-  }
-}
 const INBOX_BADGE_POLLING_MS = 15000;
+// [NEWDEE] Keep the flat shortcut list compact before folding overflow entries.
+const FLAT_NAV_PRIMARY_LIMIT = 6;
 // ── Types ─────────────────────────────────────────────────────────────────
 
 interface SidebarProps {
@@ -178,41 +158,8 @@ export default function Sidebar({
     () => isMobileSidebarViewport() || getSidebarCollapsedPreference(),
   );
   const [isMobile, setIsMobile] = useState(isMobileSidebarViewport);
-  const navScrollRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
-  const [toolsMode, setToolsMode] = useState(readToolsMode);
-  const lastOpenToolsModeRef = useRef(
-    toolsMode === 1 || toolsMode === 2 ? toolsMode : readLastOpenToolsMode(),
-  );
-  const toolsOpen = toolsMode !== 0;
-  const modeLabel = [
-    t("sidebar.toolsCompact", "Compact tools"),
-    t("sidebar.toolsDetailed", "Detailed tools"),
-    t("sidebar.foldTools", "Collapse tools"),
-  ][toolsMode];
-  const setPersistedToolsMode = (next: number) => {
-    if (next === 1 || next === 2) {
-      lastOpenToolsModeRef.current = next;
-    }
-    setToolsMode(next);
-    try {
-      localStorage.setItem(TOOLS_MODE_KEY, String(next));
-      localStorage.setItem(
-        TOOLS_LAST_OPEN_MODE_KEY,
-        String(lastOpenToolsModeRef.current),
-      );
-    } catch {
-      /* Storage can be disabled. */
-    }
-  };
-  const cycleTools = () => setPersistedToolsMode((toolsMode + 1) % 3);
-  const toggleToolsFromHeader = () =>
-    setPersistedToolsMode(toolsOpen ? 0 : lastOpenToolsModeRef.current);
-  const headerToggleLabel = toolsOpen
-    ? t("sidebar.foldTools", "Collapse tools")
-    : lastOpenToolsModeRef.current === 2
-    ? t("sidebar.toolsDetailed", "Detailed tools")
-    : t("sidebar.toolsCompact", "Compact tools");
+  const [moreNavOpen, setMoreNavOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [hasPendingApprovals, setHasPendingApprovals] = useState(false);
   const [shakeInbox, setShakeInbox] = useState(false);
@@ -292,26 +239,22 @@ export default function Sidebar({
     ];
     return orderSidebarEntries(uniqueEntries, focusItemIds);
   }, [agentMenu, focusItemIds, routes, selectedSettingsMenu, language]);
+  const primaryFlatNav = useMemo(
+    () => selectedFlatNav.slice(0, FLAT_NAV_PRIMARY_LIMIT),
+    [selectedFlatNav],
+  );
+  const overflowFlatNav = useMemo(
+    () => selectedFlatNav.slice(FLAT_NAV_PRIMARY_LIMIT),
+    [selectedFlatNav],
+  );
+
   // ── Effects ──────────────────────────────────────────────────────────────
 
   useEffect(() => {
-    const activeEntry = navScrollRef.current?.querySelector<HTMLElement>(
-      '[aria-current="page"]',
-    );
-    if (toolsOpen && activeEntry && navScrollRef.current) {
-      const list = navScrollRef.current;
-      const itemTop =
-        activeEntry.getBoundingClientRect().top -
-        list.getBoundingClientRect().top +
-        list.scrollTop;
-      if (itemTop < list.scrollTop) list.scrollTop = itemTop;
-      else if (
-        itemTop + activeEntry.offsetHeight >
-        list.scrollTop + list.clientHeight
-      )
-        list.scrollTop = itemTop + activeEntry.offsetHeight - list.clientHeight;
+    if (overflowFlatNav.some((entry) => entry.key === selectedKey)) {
+      setMoreNavOpen(true);
     }
-  }, [selectedKey, selectedFlatNav, toolsOpen]);
+  }, [overflowFlatNav, selectedKey]);
 
   useEffect(() => {
     api
@@ -554,53 +497,6 @@ export default function Sidebar({
     }
   }, [location.pathname, navigate]);
 
-  const [lightweightStarting, setLightweightStarting] = useState(false);
-
-  const handleNewSimpleChat = useCallback(async () => {
-    if (lightweightStarting) return;
-    setLightweightStarting(true);
-    try {
-      const lightweight = await agentsApi.ensureLightweightAgent();
-      if (lightweight.enabled === false) {
-        message.error(t("agent.lightweight.disabled"));
-        return;
-      }
-      if (sessionApi.isSessionSwitching) {
-        sessionApi.finishSessionSwitch();
-        window.dispatchEvent(new CustomEvent("qwenpaw:sidebar-switch-done"));
-      }
-      await refreshAgents().catch(() => undefined);
-      const onChatPage = location.pathname.startsWith("/chat");
-      if (selectedAgent !== lightweight.id) {
-        setSelectedAgent(lightweight.id);
-        if (!onChatPage) {
-          navigate("/chat");
-        }
-        return;
-      }
-      if (onChatPage) {
-        window.dispatchEvent(new CustomEvent("qwenpaw:sidebar-new-chat"));
-      } else {
-        sessionStorage.setItem("qwenpaw_pending_new_chat", "1");
-        navigate("/chat");
-      }
-    } catch (error) {
-      console.error("Failed to start simple chat:", error);
-      message.error(t("agent.lightweight.createFailed"));
-    } finally {
-      setLightweightStarting(false);
-    }
-  }, [
-    lightweightStarting,
-    location.pathname,
-    message,
-    navigate,
-    refreshAgents,
-    selectedAgent,
-    setSelectedAgent,
-    t,
-  ]);
-
   const handleOpenSettings = useCallback(() => {
     navigate("/settings/general", {
       state: {
@@ -821,68 +717,57 @@ export default function Sidebar({
     );
   };
 
-  const renderNavItem = (entry: FlatMenuEntry) => {
+  const renderFlatNavItem = (entry: FlatMenuEntry) => {
     const isActive = selectedKey === entry.key;
     const isInbox = entry.key === "core.inbox";
     return (
-      <Tooltip
+      <button
         key={entry.key}
-        title={toolsMode === 2 ? null : entry.label}
-        placement="top"
-        trigger={["hover", "focus"]}
-        styles={{ root: { pointerEvents: "none" } }}
+        aria-label={typeof entry.label === "string" ? entry.label : undefined}
+        type="button"
+        aria-current={isActive ? "page" : undefined}
+        data-press
+        onMouseEnter={isInbox ? handleInboxHover : undefined}
+        className={`${skin.flatNavItem} ${
+          isActive ? skin.flatNavItemActive : ""
+        }`}
+        onClick={() => {
+          if (entry.href) {
+            openExternalLink(entry.href);
+          } else {
+            navigate(
+              isInbox && hasPendingApprovals
+                ? `${entry.path}?tab=approvals`
+                : entry.path,
+            );
+          }
+        }}
       >
-        <button
-          aria-label={typeof entry.label === "string" ? entry.label : undefined}
-          type="button"
-          aria-current={isActive ? "page" : undefined}
-          data-press
-          onMouseEnter={isInbox ? handleInboxHover : undefined}
-          className={`${styles.navigationItem} ${
-            isActive ? styles.navigationItemActive : ""
-          }`}
-          onClick={() => {
-            if (entry.href) {
-              openExternalLink(entry.href);
-            } else {
-              navigate(
-                isInbox && hasPendingApprovals
-                  ? `${entry.path}?tab=approvals`
-                  : entry.path,
-              );
-            }
-          }}
-        >
-          <span className={styles.inboxIcon}>
-            {isInbox ? (
-              <NotificationBell
-                count={unreadCount}
-                attention={hasPendingApprovals}
-                animate={wobbleEnabled}
-                ring={effectiveShake}
-              />
-            ) : (
-              entry.icon ?? <Puzzle size={18} />
-            )}
-          </span>
-          <motion.span
-            className={skin.navLabel}
-            animate={{ opacity: toolsMode === 2 ? 1 : 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.18 }}
-          >
-            {entry.label}
-          </motion.span>
-        </button>
-      </Tooltip>
+        <span className={skin.flatNavIcon}>
+          {isInbox ? (
+            <NotificationBell
+              count={unreadCount}
+              attention={hasPendingApprovals}
+              animate={wobbleEnabled}
+              ring={effectiveShake}
+            />
+          ) : (
+            entry.icon ?? <Puzzle size={16} />
+          )}
+        </span>
+        <span className={skin.flatNavLabel}>{entry.label}</span>
+      </button>
     );
   };
 
   const siderWidth = collapsed ? (isMobile ? 56 : 72) : isMobile ? 240 : 280;
 
   return (
+    // [NEWDEE] Disable floating sidebar drag handle; sidebar stays docked.
     <DockableSidebar
       width={siderWidth}
       mobile={isMobile}
+      dockable={false}
       onMobileDismiss={() => handleSetCollapsed(true)}
     >
       <Sider
@@ -1005,21 +890,6 @@ export default function Sidebar({
                   <SparkNewChatLine size={18} />
                 </button>
               </Tooltip>
-              <Tooltip
-                title={t("chat.newSimpleChat", "New simple chat")}
-                placement="right"
-                mouseEnterDelay={0.5}
-              >
-                <button
-                  type="button"
-                  className={styles.collapsedNavItem}
-                  aria-label={t("chat.newSimpleChat", "New simple chat")}
-                  onClick={() => void handleNewSimpleChat()}
-                  disabled={lightweightStarting}
-                >
-                  <Zap size={18} />
-                </button>
-              </Tooltip>
               <Popover
                 open={historyPopoverOpen}
                 onOpenChange={setHistoryPopoverOpen}
@@ -1064,147 +934,85 @@ export default function Sidebar({
           </nav>
         ) : (
           <>
-            <InteractiveCard
-              as="section"
-              tilt={2}
-              frameClassName={skin.toolFrame}
-              className={`${skin.toolPanel} ${
-                toolsOpen ? skin.toolPanelOpen : ""
-              }`}
-              aria-label={t("sidebar.tools", "Agent and shortcuts")}
-            >
-              <div className={skin.toolHeader}>
-                <button
-                  type="button"
-                  className={skin.toolHeaderHitArea}
-                  data-testid="tool-header-toggle"
-                  aria-hidden="true"
-                  tabIndex={-1}
-                  title={headerToggleLabel}
-                  onClick={toggleToolsFromHeader}
-                />
-                <div className={skin.agent}>
-                  <AgentSelector compact />
-                </div>
-                <button
-                  type="button"
-                  className={skin.toolButton}
-                  data-press
-                  aria-expanded={toolsOpen}
-                  title={modeLabel}
-                  aria-label={modeLabel}
-                  data-mode={toolsMode}
-                  onClick={cycleTools}
-                >
-                  <Grid2X2 size={16} />
-                </button>
-              </div>
-              <RunningGlow active />
-              <AnimatePresence initial={false}>
-                {toolsOpen && (
-                  <motion.div
-                    key="tools"
-                    layout="size"
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: "auto", opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={
-                      reducedMotion
-                        ? { duration: 0 }
-                        : { type: "spring", stiffness: 420, damping: 40 }
-                    }
-                    style={{ overflow: "hidden" }}
-                  >
-                    <motion.div
-                      layout
-                      transition={
-                        reducedMotion
-                          ? { duration: 0 }
-                          : {
-                              type: "spring",
-                              stiffness: 420,
-                              damping: 40,
-                            }
-                      }
-                      ref={navScrollRef}
-                      className={`${skin.navGrid} ${
-                        toolsMode === 2 ? skin.navDetailed : ""
-                      }`}
-                    >
-                      {selectedFlatNav.map((entry, index) => (
-                        <motion.div
-                          key={entry.key}
-                          layout="position"
-                          initial={reducedMotion ? false : { y: 7, opacity: 0 }}
-                          animate={{ y: 0, opacity: 1 }}
-                          transition={{
-                            type: "spring",
-                            stiffness: 420,
-                            damping: 30,
-                            delay: reducedMotion
-                              ? 0
-                              : Math.min(index * 0.025, 0.15),
-                          }}
-                        >
-                          {renderNavItem(entry)}
-                        </motion.div>
-                      ))}
+            {/* [NEWDEE] WorkBuddy-style sidebar: top New Task pill -> flat labeled shortcuts -> agent folder accordion. */}
+            <div className={skin.primaryActions}>
+              <button
+                type="button"
+                data-press
+                className={skin.newTask}
+                onClick={handleNewChat}
+              >
+                <SparkNewChatLine size={16} />
+                <span>{t("chat.newTask", "New task")}</span>
+              </button>
+            </div>
 
-                      <Tooltip
-                        title={
-                          toolsMode === 2
-                            ? null
-                            : t("nav.moreSettings", "More settings")
+            <nav
+              className={skin.flatNav}
+              aria-label={t("sidebar.shortcuts", "快捷导航")}
+            >
+              {primaryFlatNav.map(renderFlatNavItem)}
+
+              {overflowFlatNav.length > 0 && (
+                <>
+                  <AnimatePresence initial={false}>
+                    {moreNavOpen && (
+                      <motion.div
+                        key="overflow-flat-nav"
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={
+                          reducedMotion
+                            ? { duration: 0 }
+                            : { type: "spring", stiffness: 420, damping: 38 }
                         }
-                        placement="top"
-                        trigger={["hover", "focus"]}
+                        className={skin.flatNavOverflow}
                       >
-                        <button
-                          type="button"
-                          className={skin.moreSettings}
-                          data-press
-                          aria-label={t("nav.moreSettings", "More settings")}
-                          onClick={handleOpenSettings}
-                        >
-                          <Settings size={18} />
-                          <span className={skin.navLabel}>
-                            {t("nav.moreSettings", "More settings")}
-                          </span>
-                        </button>
-                      </Tooltip>
-                    </motion.div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </InteractiveCard>
-            <button
-              type="button"
-              data-press
-              className={skin.newTask}
-              onClick={handleNewChat}
-            >
-              <SparkNewChatLine size={18} />
-              <span>{t("chat.newTask", "New task")}</span>
-            </button>
-            <button
-              type="button"
-              data-press
-              className={skin.newSimpleChat}
-              onClick={() => void handleNewSimpleChat()}
-              disabled={lightweightStarting}
-            >
-              <Zap size={18} />
-              <span>{t("chat.newSimpleChat", "New simple chat")}</span>
-            </button>
+                        <div className={skin.flatNavOverflowInner}>
+                          {overflowFlatNav.map(renderFlatNavItem)}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                  <button
+                    type="button"
+                    data-press
+                    className={skin.flatNavMoreToggle}
+                    aria-expanded={moreNavOpen}
+                    onClick={() => setMoreNavOpen((prev) => !prev)}
+                  >
+                    <span className={skin.flatNavIcon}>
+                      <ChevronDown
+                        size={15}
+                        className={`${skin.flatNavMoreChevron} ${
+                          moreNavOpen ? skin.flatNavMoreChevronOpen : ""
+                        }`}
+                      />
+                    </span>
+                    <span className={skin.flatNavLabel}>
+                      {moreNavOpen
+                        ? t("sidebar.collapseMoreEntries", "收起更多入口")
+                        : t(
+                            "sidebar.expandMoreEntries",
+                            `更多入口 (${overflowFlatNav.length})`,
+                            { count: overflowFlatNav.length },
+                          )}
+                    </span>
+                  </button>
+                </>
+              )}
+            </nav>
+
             <div className={skin.pluginSlot}>
               <Slot name="sider.top" kind="fill" />
             </div>
 
-            {/* Session list — fills the primary space. */}
+            <div className={skin.sectionDivider} role="separator" />
+
+            {/* Agent folders + exclusive session list — fills the primary space. */}
             <div className={styles.sessionArea}>
-              <SidebarSessionList
-                defaultSearchOpen
-                hideNewTask
+              <SidebarAgentAccordion
                 onNewChat={handleNewChat}
                 onSessionClick={handleSidebarSessionClick}
               />

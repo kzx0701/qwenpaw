@@ -57,6 +57,72 @@ describe("SessionItem status indicator", () => {
 
     expect(screen.getByRole("img", { name: label })).toBeInTheDocument();
   });
+
+  // [NEWDEE] Compact tree mode omits redundant idle gray dot while preserving running/unseen status dots.
+  it("omits the idle status dot when hideIdleDot is enabled, but preserves running and unseen dots", () => {
+    const { rerender } = render(
+      <SessionItem
+        sessionId="chat-idle"
+        name="Idle chat"
+        chatStatus="idle"
+        unseenResult={false}
+        hideIdleDot
+      />,
+    );
+    expect(
+      screen.queryByRole("img", { name: "chat.statusIdle" }),
+    ).not.toBeInTheDocument();
+
+    rerender(
+      <SessionItem
+        sessionId="chat-running"
+        name="Running chat"
+        chatStatus="running"
+        hideIdleDot
+      />,
+    );
+    expect(
+      screen.getByRole("img", { name: "chat.statusInProgress" }),
+    ).toBeInTheDocument();
+  });
+
+  it("renders compact inline time and keeps more actions accessible when showInlineTime is enabled", () => {
+    const now = new Date();
+    now.setHours(14, 5, 0, 0);
+    render(
+      <SessionItem
+        sessionId="chat-inline-time"
+        name="Inline time chat"
+        updatedAt={now.toISOString()}
+        hideIdleDot
+        showInlineTime
+      />,
+    );
+
+    expect(screen.getByText("14:05")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "More actions" }),
+    ).toBeInTheDocument();
+  });
+
+  it("omits the hover info card popover when hideInfoCard is enabled", () => {
+    render(
+      <SessionItem
+        sessionId="chat-no-info"
+        name="Quiet session"
+        channelKey="console"
+        channelLabel="Console"
+        hideInfoCard
+      />,
+    );
+
+    const row = screen.getByRole("button", { name: "Quiet session" });
+    fireEvent.focus(row);
+    fireEvent.mouseEnter(row);
+
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    expect(screen.queryByText("Console")).not.toBeInTheDocument();
+  });
 });
 
 describe("SessionItem keyboard selection", () => {

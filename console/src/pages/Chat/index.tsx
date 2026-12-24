@@ -1143,9 +1143,12 @@ export default function ChatPage() {
     agentId: string;
     chatId?: string;
   } | null>(null);
+  // [NEWDEE] Only unmount/hide during an agent switch when the URL still holds
+  // the previous agent's routeChatId. On blank /chat, keying AgentScopeRuntimeWebUI
+  // by `${selectedAgent}:${refreshKey}` swaps cleanly in a single frame with no white flash.
+  const isAgentChanged = prevSelectedAgentRef.current !== selectedAgent;
   const isAgentTransition =
-    prevSelectedAgentRef.current !== selectedAgent ||
-    agentTransitionTarget !== null;
+    (isAgentChanged && Boolean(routeChatId)) || agentTransitionTarget !== null;
   const routeResolution = useChatRouteResolution(
     isAgentTransition ? undefined : routeChatId,
     selectedAgent,
@@ -2765,16 +2768,24 @@ export default function ChatPage() {
   // last actively selected session to avoid jumping to the first session on re-mount.
   // Never use a temporary local timestamp id here: it would be passed to the SDK
   // as preferredChatId and could be navigated to as a bogus URL.
-  const safeLastActive = isLocalTimestampId(sessionApi.lastActiveChatId)
-    ? null
-    : sessionApi.lastActiveChatId;
+  const safeLastActive =
+    isAgentChanged || isLocalTimestampId(sessionApi.lastActiveChatId)
+      ? null
+      : sessionApi.lastActiveChatId;
   const safeLastStored = isLocalTimestampId(getLastChatId(selectedAgent))
     ? null
     : getLastChatId(selectedAgent);
-  const effectiveChatId = isSessionTransition
-    ? undefined
-    : chatId || safeLastActive || safeLastStored;
-  if (effectiveChatId && sessionApi.preferredChatId !== effectiveChatId) {
+  const effectiveChatId =
+    isSessionTransition || isAgentChanged
+      ? undefined
+      : chatId || safeLastActive || safeLastStored;
+  if (isAgentChanged && !routeChatId) {
+    sessionApi.preferredChatId = null;
+    sessionApi.lastActiveChatId = null;
+  } else if (
+    effectiveChatId &&
+    sessionApi.preferredChatId !== effectiveChatId
+  ) {
     sessionApi.preferredChatId = effectiveChatId;
   }
 
@@ -3036,8 +3047,6 @@ export default function ChatPage() {
       // so in-flight results owned by the previous agent are stale by now.
 
       useTurnUsageStore.getState().invalidateTurn();
-      // Block the queue sender until the new Agent owns the SDK session.
-      setChatLoading(true);
 
       // Save current chat ID for the agent we're leaving.
       // Skip temporary local timestamp ids — they are not real backend
@@ -3056,28 +3065,33 @@ export default function ChatPage() {
           ? resolvedTarget.chatId
           : undefined;
       agentSwitchTarget.current = null;
+      sessionApi.preferredChatId = targetChatId ?? null;
+      sessionApi.lastActiveChatId = targetChatId ?? null;
+      staleAutoSelectedIdRef.current = lastSessionIdRef.current;
+      lastSessionIdRef.current = null;
+
+      if (!targetChatId && !routeChatId) {
+        // [NEWDEE] Already on blank /chat: AgentScopeRuntimeWebUI already
+        // swapped atomically via key={`${selectedAgent}:${refreshKey}`}.
+        setChatLoading(false);
+        prevSelectedAgentRef.current = selectedAgent;
+        return;
+      }
+
+      // Block the queue sender until the new Agent owns the SDK session.
+      setChatLoading(true);
       setAgentTransitionTarget({
         agentId: selectedAgent,
         chatId: targetChatId,
       });
-      sessionApi.preferredChatId = targetChatId ?? null;
-      sessionApi.lastActiveChatId = targetChatId ?? null;
-      navigateRef.current(
-        targetChatId
-          ? `${buildChatPath(targetChatId)}${
-              approvalRequestId
-                ? `?approval=${encodeURIComponent(approvalRequestId)}`
-                : ""
-            }`
-          : CHAT_BASE_PATH,
-        { replace: true },
-      );
-      // Mark the current session as stale so late-arriving onSessionSelected
-      // callbacks from the OLD library instance are suppressed (Bug: after
-      // agent switch, old library's in-flight getSession may complete and
-      // trigger onSessionSelected for the wrong session).
-      staleAutoSelectedIdRef.current = lastSessionIdRef.current;
-      lastSessionIdRef.current = null;
+      const targetPath = targetChatId
+        ? `${buildChatPath(targetChatId)}${
+            approvalRequestId
+              ? `?approval=${encodeURIComponent(approvalRequestId)}`
+              : ""
+          }`
+        : CHAT_BASE_PATH;
+      navigateRef.current(targetPath, { replace: true });
 
       setRefreshKey((prev) => prev + 1);
     }
@@ -3093,6 +3107,7 @@ export default function ChatPage() {
     getLastChatId,
     agentSwitchTarget,
     approvalRequestId,
+    routeChatId,
   ]);
 
   useEffect(() => {
@@ -4592,7 +4607,7 @@ export default function ChatPage() {
                   {!isAgentTransition && (
                     <AgentScopeRuntimeWebUI
                       ref={chatRef}
-                      key={refreshKey}
+                      key={`${selectedAgent}:${refreshKey}`}
                       options={options}
                     />
                   )}
@@ -4608,7 +4623,11 @@ export default function ChatPage() {
 
           {/* Auto-reconnect / resume subtle status pill */}
           {reconnectStatus && (
-            <div role="status" aria-live="polite" className={styles.reconnectBanner}>
+            <div
+              role="status"
+              aria-live="polite"
+              className={styles.reconnectBanner}
+            >
               <span className={styles.reconnectSpinner} aria-hidden="true" />
               <span>
                 {reconnectStatus.phase === "resuming"

@@ -51,6 +51,10 @@ interface AgentGalleryProps {
 const autoScrollOptions = { interval: 16 };
 const pointerSensorOptions = { activationConstraint: { distance: 6 } };
 const keyboardSensorOptions = { coordinateGetter: sortableKeyboardCoordinates };
+// [NEWDEE] Both "default" and "lightweight" are built-in default-mode agents that cannot be disabled or deleted.
+const PROTECTED_BUILTIN_AGENT_IDS = new Set(["default", "lightweight"]);
+const isProtectedBuiltinAgent = (agentId: string) =>
+  PROTECTED_BUILTIN_AGENT_IDS.has(agentId);
 
 const AgentTile = memo(function AgentTile({
   agent,
@@ -73,6 +77,7 @@ const AgentTile = memo(function AgentTile({
   const locked =
     disabled ||
     agent.id === "default" ||
+    (agent.enabled && isProtectedBuiltinAgent(agent.id)) ||
     (agent.enabled &&
       ["pending", "starting"].includes(agent.startup_status ?? ""));
   const effectiveStatus = resolveAgentStatus(
@@ -244,9 +249,16 @@ export function AgentGallery(props: AgentGalleryProps) {
     useSensor(PointerSensor, pointerSensorOptions),
     useSensor(KeyboardSensor, keyboardSensorOptions),
   );
-  const locked =
+  const disableLocked =
     !agent ||
     agent.id === "default" ||
+    (agent.enabled && isProtectedBuiltinAgent(agent.id)) ||
+    (agent.enabled &&
+      (agent.startup_status === "pending" ||
+        agent.startup_status === "starting"));
+  const deleteLocked =
+    !agent ||
+    isProtectedBuiltinAgent(agent.id) ||
     (agent.enabled &&
       (agent.startup_status === "pending" ||
         agent.startup_status === "starting"));
@@ -342,10 +354,10 @@ export function AgentGallery(props: AgentGalleryProps) {
                     : "agent.enableConfirmDesc",
                 )}
                 onConfirm={() => onToggle(agent.id, agent.enabled)}
-                disabled={locked}
+                disabled={disableLocked}
               >
                 <Button
-                  disabled={locked}
+                  disabled={disableLocked}
                   icon={
                     agent.enabled ? <PowerOff size={16} /> : <Power size={16} />
                   }
@@ -360,9 +372,13 @@ export function AgentGallery(props: AgentGalleryProps) {
                   onDelete(agent.id);
                   setSelected(null);
                 }}
-                disabled={locked}
+                disabled={deleteLocked}
               >
-                <Button danger disabled={locked} icon={<Trash2 size={16} />}>
+                <Button
+                  danger
+                  disabled={deleteLocked}
+                  icon={<Trash2 size={16} />}
+                >
                   {t("common.delete")}
                 </Button>
               </Popconfirm>

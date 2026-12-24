@@ -52,9 +52,7 @@ describe("AgentGallery", () => {
     expect(copy).toHaveBeenCalledWith(
       expect.objectContaining({ id: "default" }),
     );
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "common.edit" })[0],
-    );
+    fireEvent.click(screen.getAllByRole("button", { name: "common.edit" })[0]);
     expect(edit).toHaveBeenCalledWith(
       expect.objectContaining({ id: "default" }),
     );
@@ -85,7 +83,7 @@ describe("AgentGallery", () => {
         onReorder={vi.fn()}
       />,
     );
-    expect(screen.getByText("QwenPaw")).toBeVisible();
+    expect(screen.getByText("新小蝶")).toBeVisible();
     expect(screen.getAllByText("codex").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "agent.pinAgent" }));
     expect(onPin).toHaveBeenLastCalledWith("native", false);
@@ -180,5 +178,51 @@ describe("AgentGallery", () => {
     expect(
       screen.getByRole("button", { name: "common.enable" }),
     ).not.toBeDisabled();
+  });
+
+  // [NEWDEE] Lightweight agent is a built-in default mode agent and cannot be disabled or deleted.
+  it("disables disable and delete actions for the built-in lightweight agent while allowing edit and copy", async () => {
+    renderWithProviders(
+      <AgentGallery
+        agents={[
+          {
+            id: "lightweight",
+            name: "轻量智能体",
+            description: "Simple chat mode",
+            workspace_dir: "/workspace-lightweight",
+            enabled: true,
+            backend: "qwenpaw",
+            template_id: "lightweight",
+            startup_status: "running",
+          } as AgentSummary,
+        ]}
+        loading={false}
+        reordering={false}
+        onEdit={vi.fn()}
+        onCopy={vi.fn()}
+        onDelete={vi.fn()}
+        onToggle={vi.fn()}
+        onPin={vi.fn()}
+        onReorder={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "common.disable" }),
+    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "common.edit" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "common.copy" })).toBeEnabled();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /agent.modelPlaceholder/ }),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(
+      dialog.getByRole("button", { name: "common.disable" }),
+    ).toBeDisabled();
+    expect(
+      dialog.getByRole("button", { name: "common.delete" }),
+    ).toBeDisabled();
+    expect(dialog.getByRole("button", { name: "common.edit" })).toBeEnabled();
   });
 });

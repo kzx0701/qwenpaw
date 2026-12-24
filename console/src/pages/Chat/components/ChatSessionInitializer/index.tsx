@@ -21,10 +21,29 @@ const ChatSessionInitializer: React.FC = () => {
   const createNewSession = useCreateNewSession();
   const { syncFromLibrary } = useSessionListStore();
 
+  const hasHydratedFromLibraryRef = useRef(false);
+
   // Sync library sessions → shared Zustand store whenever they change.
   // This makes the session list available to components outside the context tree
   // (e.g. the shared SidebarSessionList).
+  // [NEWDEE] When a freshly mounted SDK initializes with [] after
+  // SessionListPollingController has already loaded this agent's sessions,
+  // seed the SDK from the store instead of wiping the sidebar back to [].
   useEffect(() => {
+    const storeState = useSessionListStore.getState();
+    const isInitialEmptyMount =
+      !hasHydratedFromLibraryRef.current &&
+      sessions.length === 0 &&
+      !storeState.loading &&
+      storeState.sessions.length > 0;
+    hasHydratedFromLibraryRef.current = true;
+    if (isInitialEmptyMount) {
+      useSessionListStore.setState({
+        _setLibrarySessions: setSessions as (s: ExtendedSession[]) => void,
+      });
+      setSessions(storeState.sessions);
+      return;
+    }
     syncFromLibrary(
       sessions as ExtendedSession[],
       setSessions as (s: ExtendedSession[]) => void,
