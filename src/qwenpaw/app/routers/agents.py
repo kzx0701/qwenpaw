@@ -2171,10 +2171,15 @@ async def delete_agent(
             detail=f"Agent '{agentId}' not found",
         )
 
-    if agentId == "default":
+    # [NEWDEE] Protect both built-in default and lightweight mode agents from deletion.
+    if agentId in ("default", LIGHTWEIGHT_AGENT_ID):
         raise HTTPException(
             status_code=400,
-            detail="Cannot delete the default agent",
+            detail=(
+                "Cannot delete the default agent"
+                if agentId == "default"
+                else "Cannot delete the lightweight agent"
+            ),
         )
 
     manager = _get_multi_agent_manager(request)
@@ -2223,10 +2228,17 @@ async def toggle_agent_enabled(
             detail=f"Agent '{agentId}' not found",
         )
 
-    if agentId == "default":
+    # [NEWDEE] Protect both built-in default and lightweight mode agents from being disabled.
+    if agentId == "default" or (
+        agentId == LIGHTWEIGHT_AGENT_ID and not enabled
+    ):
         raise HTTPException(
             status_code=400,
-            detail="Cannot disable the default agent",
+            detail=(
+                "Cannot disable the default agent"
+                if agentId == "default"
+                else "Cannot disable the lightweight agent"
+            ),
         )
 
     agent_ref = config.agents.profiles[agentId]
