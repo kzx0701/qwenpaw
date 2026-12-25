@@ -65,6 +65,19 @@ function normalizeClientData(key: string, rawData: Record<string, unknown>) {
 // Form-mode state defaults
 // ---------------------------------------------------------------------------
 
+// [NEWDEE] Render the sample MCP JSON configuration as a placeholder rather than pre-filled input text.
+const MCP_JSON_PLACEHOLDER = `{
+  "mcpServers": {
+    "example-client": {
+      "command": "npx",
+      "args": ["-y", "@example/mcp-server"],
+      "env": {
+        "API_KEY": "<YOUR_API_KEY>"
+      }
+    }
+  }
+}`;
+
 const defaultForm = {
   key: "",
   name: "",
@@ -116,17 +129,7 @@ function MCPPage() {
   const [createError, setCreateError] = useState<string | null>(null);
 
   // JSON-import state
-  const [newClientJson, setNewClientJson] = useState(`{
-  "mcpServers": {
-    "example-client": {
-      "command": "npx",
-      "args": ["-y", "@example/mcp-server"],
-      "env": {
-        "API_KEY": "<YOUR_API_KEY>"
-      }
-    }
-  }
-}`);
+  const [newClientJson, setNewClientJson] = useState("");
 
   // Form state
   const [form, setForm] = useState({ ...defaultForm, headers: {} });
@@ -139,17 +142,7 @@ function MCPPage() {
   );
 
   const resetModal = useCallback(() => {
-    setNewClientJson(`{
-  "mcpServers": {
-    "example-client": {
-      "command": "npx",
-      "args": ["-y", "@example/mcp-server"],
-      "env": {
-        "API_KEY": "<YOUR_API_KEY>"
-      }
-    }
-  }
-}`);
+    setNewClientJson("");
     setForm({ ...defaultForm, headers: {} });
     setActiveTab("form");
     setCreateError(null);
@@ -643,6 +636,7 @@ function MCPPage() {
                   </div>
                   <Input.TextArea
                     value={newClientJson}
+                    placeholder={MCP_JSON_PLACEHOLDER}
                     onChange={(e) => setNewClientJson(e.target.value)}
                     autoSize={{ minRows: 15, maxRows: 25 }}
                     className={styles.jsonTextArea}

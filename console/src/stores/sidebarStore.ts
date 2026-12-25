@@ -5,11 +5,29 @@ import { isFixedSidebarItemId } from "@/constants/sidebarItems";
 const FOCUS_ITEMS_STORAGE_KEY = "qwenpaw_sidebar_focus_items_v1";
 const HIDDEN_PLUGIN_ITEMS_STORAGE_KEY =
   "qwenpaw_sidebar_hidden_plugin_items_v1";
+const FOCUS_DEFAULTS_MIGRATED_KEY = "qwenpaw_sidebar_focus_defaults_v2";
 
+const LEGACY_DEFAULT_FOCUS_SETS = [
+  [
+    "core.cron-jobs",
+    "core.files",
+    "core.agent-config",
+    "core.models",
+    "core.marketplace",
+  ],
+  [
+    "core.cron-jobs",
+    "core.files",
+    "core.mcp",
+    "core.models",
+    "core.marketplace",
+  ],
+];
+
+// [NEWDEE] Default sidebar shortcuts: Scheduled Tasks, MCP, Models, Extensions (+ fixed Inbox & More Settings).
 export const DEFAULT_FOCUS_ITEM_IDS = [
   "core.cron-jobs",
-  "core.files",
-  "core.agent-config",
+  "core.mcp",
   "core.models",
   "core.marketplace",
 ];
@@ -31,14 +49,28 @@ interface SidebarVisibilityState {
 
 function loadFocusItemIds(): string[] {
   try {
+    const migrated = localStorage.getItem(FOCUS_DEFAULTS_MIGRATED_KEY) === "1";
+    if (!migrated) {
+      localStorage.setItem(FOCUS_DEFAULTS_MIGRATED_KEY, "1");
+    }
     const stored = localStorage.getItem(FOCUS_ITEMS_STORAGE_KEY);
     if (!stored) return [...DEFAULT_FOCUS_ITEM_IDS];
     const parsed: unknown = JSON.parse(stored);
     if (!Array.isArray(parsed)) return [...DEFAULT_FOCUS_ITEM_IDS];
-    return parsed.filter(
+    const filtered = parsed.filter(
       (itemId): itemId is string =>
         typeof itemId === "string" && !isFixedSidebarItemId(itemId),
     );
+    const matchesLegacyDefault = LEGACY_DEFAULT_FOCUS_SETS.some(
+      (legacy) =>
+        filtered.length === legacy.length &&
+        filtered.every((id, index) => id === legacy[index]),
+    );
+    if (!migrated && matchesLegacyDefault) {
+      persistFocusItemIds(DEFAULT_FOCUS_ITEM_IDS);
+      return [...DEFAULT_FOCUS_ITEM_IDS];
+    }
+    return filtered;
   } catch {
     return [...DEFAULT_FOCUS_ITEM_IDS];
   }

@@ -10,6 +10,7 @@ describe("sidebarStore", () => {
   beforeEach(() => {
     localStorage.removeItem(FOCUS_ITEMS_STORAGE_KEY);
     localStorage.removeItem(HIDDEN_PLUGIN_ITEMS_STORAGE_KEY);
+    localStorage.removeItem("qwenpaw_sidebar_focus_defaults_v2");
     useSidebarStore.setState({
       focusItemIds: DEFAULT_FOCUS_ITEM_IDS,
       hiddenPluginItemIds: [],
@@ -19,8 +20,7 @@ describe("sidebarStore", () => {
   it("uses the requested default sidebar shortcuts in display order", () => {
     expect(DEFAULT_FOCUS_ITEM_IDS).toEqual([
       "core.cron-jobs",
-      "core.files",
-      "core.agent-config",
+      "core.mcp",
       "core.models",
       "core.marketplace",
     ]);

@@ -411,4 +411,18 @@ describe("MCPPage load recovery", () => {
       }),
     );
   });
+
+  // [NEWDEE] JSON import textarea starts empty with the example shown as placeholder text.
+  it("renders the sample JSON config as placeholder instead of pre-filled value in JSON import tab", async () => {
+    mocks.useMCP.mockReturnValue(state({ agentId: "agent-a" }));
+    const user = userEvent.setup();
+    render(<MCPPage />);
+
+    await user.click(screen.getByRole("button", { name: "mcp.create" }));
+    const dialog = screen.getByRole("dialog", { name: "mcp.create" });
+    await user.click(within(dialog).getByRole("tab", { name: "mcp.tab.json" }));
+
+    const textarea = within(dialog).getByPlaceholderText(/"example-client"/);
+    expect(textarea).toHaveValue("");
+  });
 });

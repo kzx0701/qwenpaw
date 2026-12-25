@@ -92,7 +92,8 @@ describe("SidebarSettingsPanel", () => {
     expect(appearance.getByText("Language")).toBeInTheDocument();
     expect(appearance.getByText("Theme")).toBeInTheDocument();
     expect(appearance.queryByText("Message width")).not.toBeInTheDocument();
-    expect(appearance.getByText("Desktop mode")).toBeInTheDocument();
+    // [NEWDEE] Desktop OS mode button is hidden from the appearance quick menu.
+    expect(appearance.queryByText("Desktop mode")).not.toBeInTheDocument();
     expect(document.querySelector(".ant-select")).not.toBeInTheDocument();
     expect(document.querySelector(".ant-segmented")).not.toBeInTheDocument();
 
@@ -126,13 +127,12 @@ describe("SidebarSettingsPanel", () => {
     );
   });
 
-  it("opens desktop mode from appearance", async () => {
-    const onClose = vi.fn();
+  // [NEWDEE] Verify Desktop OS mode button is hidden from the appearance flyout.
+  it("hides desktop mode from appearance", async () => {
     const onOpenDesktopMode = vi.fn();
     renderWithProviders(
       <ThemeProvider>
         <SidebarSettingsPanel
-          onClose={onClose}
           onOpenDesktopMode={onOpenDesktopMode}
           onOpenSettings={vi.fn()}
         />
@@ -140,12 +140,12 @@ describe("SidebarSettingsPanel", () => {
     );
 
     await userEvent.click(screen.getByRole("button", { name: "Appearance" }));
-    await userEvent.click(
-      last(await screen.findAllByRole("button", { name: "Desktop mode" })),
-    );
+    await screen.findAllByRole("button", { name: "Language" });
 
-    expect(onOpenDesktopMode).toHaveBeenCalledOnce();
-    expect(onClose).toHaveBeenCalledOnce();
+    expect(
+      screen.queryByRole("button", { name: "Desktop mode" }),
+    ).not.toBeInTheDocument();
+    expect(onOpenDesktopMode).not.toHaveBeenCalled();
   });
 
   it("exposes the four message display controls", async () => {

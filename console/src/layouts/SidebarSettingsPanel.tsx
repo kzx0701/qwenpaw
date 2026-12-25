@@ -59,7 +59,8 @@ const LANGUAGES = LANGUAGE_LIST.map(({ key, label }) => ({
 interface SidebarSettingsPanelProps {
   version?: string;
   onClose?: () => void;
-  onOpenDesktopMode: () => void;
+  // [NEWDEE] Desktop OS mode entry is hidden from the appearance quick menu; keep prop optional for caller compatibility.
+  onOpenDesktopMode?: () => void;
   onOpenSettings: () => void;
   authEnabled?: boolean;
   onOpenAccount?: () => void;
@@ -182,9 +183,7 @@ function ChoicePanel<T extends string>({
 }
 
 export default function SidebarSettingsPanel({
-  version: _version,
   onClose,
-  onOpenDesktopMode,
   onOpenSettings,
   authEnabled = false,
   onOpenAccount,
@@ -355,6 +354,7 @@ export default function SidebarSettingsPanel({
     />
   );
 
+  // [NEWDEE] Hide Desktop OS mode button from the appearance quick menu.
   const appearanceContent = (
     <div className={styles.flyoutPanel}>
       <FlyoutItem
@@ -367,14 +367,6 @@ export default function SidebarSettingsPanel({
         label={t("sidebar.settings.theme", "Theme")}
         content={themeChoices}
       />
-      <button
-        type="button"
-        className={styles.menuItem}
-        onClick={() => finishAction(onOpenDesktopMode)}
-      >
-        <Monitor size={16} />
-        <span>{t("sidebar.settings.desktopMode", "Desktop mode")}</span>
-      </button>
     </div>
   );
 
