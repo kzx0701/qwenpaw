@@ -227,7 +227,7 @@
 | console/src/layouts/SidebarSessionList.tsx | 为会话项传入 `hideInfoCard` 关闭悬停信息浮层弹窗 | `[NEWDEE]` | 寇子轩 | 2026-12-24 |
 | console/src/components/SessionItem/sessionItem.module.less | 新增紧凑树形会话项样式（`.compactTree` / `.trailingSlot` / `.inlineTime`）与语义字号缩放适配 | `[NEWDEE]` | 寇子轩 | 2026-12-23 |
 | console/src/components/SessionItem/SessionItem.test.tsx | 补充紧凑树形模式下隐藏空闲灰点与内联时间展示的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-23 |
-| console/src/layouts/Sidebar.tsx | 重构展开态侧边栏为类 WorkBuddy 布局：顶部保留单一「新建任务」胶囊按钮（移除「新建简单会话」）、扁平图标+文字快捷导航列表（含超限折叠、隐藏冗余「更多设置」入口）及 `SidebarAgentAccordion` 智能体文件夹手风琴 | `[NEWDEE]` | 寇子轩 | 2026-12-23 |
+| console/src/layouts/Sidebar.tsx | 重构展开态侧边栏为类 WorkBuddy 布局：顶部保留单一「新建任务」胶囊按钮（移除「新建简单会话」）、扁平图标+文字快捷导航列表（含超限折叠与底部「更多设置」入口）及 `SidebarAgentAccordion` 智能体文件夹手风琴 | `[NEWDEE]` | 寇子轩 | 2026-12-25 |
 | console/src/layouts/sidebarA.module.less | 新增顶部紧凑双新建按钮、扁平导航列表（`.flatNav*`）、分隔线与智能体会话区语义 Token 样式 | `[NEWDEE]` | 寇子轩 | 2026-12-23 |
 | console/src/locales/zh.json | 新增侧边栏快捷导航、智能体手风琴及查看更多会话等中文文案 | `[NEWDEE]` | 寇子轩 | 2026-12-23 |
 | console/src/locales/en.json | 新增侧边栏快捷导航、智能体手风琴及查看更多会话等英文文案 | `[NEWDEE]` | 寇子轩 | 2026-12-23 |
@@ -241,3 +241,9 @@
 | console/src/pages/Settings/Agents/components/AgentGallery.test.tsx | 补充 `lightweight` 轻量智能体不可禁用/删除且可编辑复制的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-24 |
 | console/src/components/AgentSelector/index.tsx | 隐藏已启用 `lightweight` 智能体的禁用按钮 | `[NEWDEE]` | 寇子轩 | 2026-12-24 |
 | src/qwenpaw/app/routers/agents.py | 后端 `toggle_agent_enabled` 与 `delete_agent` 拦截对内置 `lightweight` 智能体的禁用和删除请求 | `[NEWDEE]` | 寇子轩 | 2026-12-24 |
+| console/src/pages/Agent/MCP/index.tsx | 将创建 MCP 客户端 JSON 导入框的示例配置由预填文本值改为 `placeholder` 占位文本，初始与重置均保持空值便于直接粘贴 | `[NEWDEE]` | 寇子轩 | 2026-12-25 |
+| console/src/pages/Agent/MCP/index.test.tsx | 补充 MCP 创建弹窗 JSON 导入框为空值并使用示例 `placeholder` 的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-25 |
+| console/src/stores/sidebarStore.ts | 将侧边栏默认快捷导航精简为 `core.cron-jobs`、`core.mcp`、`core.models`、`core.marketplace`（移除默认的「文件」与「运行配置」），并支持旧默认列表一次性平滑迁移 | `[NEWDEE]` | 寇子轩 | 2026-12-25 |
+| console/src/stores/sidebarStore.test.ts | 同步更新侧边栏默认快捷导航 `DEFAULT_FOCUS_ITEM_IDS` 单测断言 | `[NEWDEE]` | 寇子轩 | 2026-12-25 |
+| console/src/layouts/SidebarSettingsPanel.tsx | 隐藏左下角快捷菜单「外观」子菜单中的「桌面模式」按钮 | `[NEWDEE]` | 寇子轩 | 2026-12-25 |
+| console/src/layouts/SidebarSettingsPanel.test.tsx | 同步更新左下角快捷菜单「外观」子菜单隐藏「桌面模式」按钮的单测断言 | `[NEWDEE]` | 寇子轩 | 2026-12-25 |

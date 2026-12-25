@@ -1002,6 +1002,21 @@ export default function Sidebar({
                   </button>
                 </>
               )}
+
+              <button
+                type="button"
+                data-press
+                className={skin.flatNavItem}
+                aria-label={t("nav.moreSettings", "More settings")}
+                onClick={handleOpenSettings}
+              >
+                <span className={skin.flatNavIcon}>
+                  <Settings size={16} />
+                </span>
+                <span className={skin.flatNavLabel}>
+                  {t("nav.moreSettings", "More settings")}
+                </span>
+              </button>
             </nav>
 
             <div className={skin.pluginSlot}>

@@ -780,12 +780,12 @@ describe("Sidebar", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("hides the redundant More settings shortcut while keeping quick settings", async () => {
+  it("distinguishes full settings navigation from quick settings", async () => {
     renderSidebar();
 
     expect(
-      screen.queryByRole("button", { name: "More settings" }),
-    ).not.toBeInTheDocument();
+      await screen.findByRole("button", { name: "More settings" }),
+    ).toBeVisible();
     const quickSettings = screen.getByRole("button", { name: "Settings" });
     expect(quickSettings).toHaveAttribute("aria-haspopup", "dialog");
     expect(quickSettings).toHaveAttribute("aria-expanded", "false");
