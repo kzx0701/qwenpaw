@@ -94,21 +94,34 @@ export default function AgentSelector({
     () => chatAgents.filter((agent) => agent.enabled),
     [chatAgents],
   );
+  // [NEWDEE] Keep both built-in default-mode agents ("default" and "lightweight") in the pinned group.
   const pinnedAgents = useMemo(
-    () => chatAgents.filter((agent) => agent.id === "default" || agent.pinned),
+    () =>
+      chatAgents.filter(
+        (agent) =>
+          agent.id === "default" || agent.id === "lightweight" || agent.pinned,
+      ),
     [chatAgents],
   );
   const regularEnabledAgents = useMemo(
     () =>
       chatAgents.filter(
-        (agent) => agent.enabled && agent.id !== "default" && !agent.pinned,
+        (agent) =>
+          agent.enabled &&
+          agent.id !== "default" &&
+          agent.id !== "lightweight" &&
+          !agent.pinned,
       ),
     [chatAgents],
   );
   const regularDisabledAgents = useMemo(
     () =>
       chatAgents.filter(
-        (agent) => !agent.enabled && agent.id !== "default" && !agent.pinned,
+        (agent) =>
+          !agent.enabled &&
+          agent.id !== "default" &&
+          agent.id !== "lightweight" &&
+          !agent.pinned,
       ),
     [chatAgents],
   );

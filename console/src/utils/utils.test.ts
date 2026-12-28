@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import type { TFunction } from "i18next";
 import { getAgentDisplayName } from "./agentDisplayName";
 import { parseMarkdownFrontmatter, stripFrontmatter } from "./markdown";
 
@@ -28,6 +29,26 @@ describe("getAgentDisplayName", () => {
     expect(
       getAgentDisplayName({ id: "default", name: "My Custom Name" }, t as any),
     ).toBe("My Custom Name");
+  });
+
+  // [NEWDEE] Lightweight agent uses localized "快捷智能体" / "Quick Agent" unless user customizes its name.
+  it('returns i18n key when id is "lightweight" and name is a default/legacy placeholder', () => {
+    const tFn = t as unknown as TFunction;
+    expect(
+      getAgentDisplayName({ id: "lightweight", name: "轻量智能体" }, tFn),
+    ).toBe("agent.lightweight.displayName");
+    expect(
+      getAgentDisplayName(
+        { id: "lightweight", name: "Lightweight Agent" },
+        tFn,
+      ),
+    ).toBe("agent.lightweight.displayName");
+    expect(
+      getAgentDisplayName({ id: "lightweight", name: "Quick Agent" }, tFn),
+    ).toBe("agent.lightweight.displayName");
+    expect(
+      getAgentDisplayName({ id: "lightweight", name: "我的快捷助手" }, tFn),
+    ).toBe("我的快捷助手");
   });
 
   it('returns name when id is not "default"', () => {

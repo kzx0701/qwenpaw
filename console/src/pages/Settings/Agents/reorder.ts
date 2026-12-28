@@ -1,5 +1,8 @@
 import type { AgentSummary } from "@/api/types/agents";
 
+// [NEWDEE] Both "default" and "lightweight" stay fixed at the top and cannot be reordered or displaced.
+const FIXED_TOP_AGENT_IDS = new Set(["default", "lightweight"]);
+
 export function reorderAgents(
   agents: AgentSummary[],
   activeId: string,
@@ -18,11 +21,13 @@ export function reorderAgents(
 
   const activeAgent = agents[oldIndex];
   const overAgent = agents[newIndex];
-  const activePinned = activeAgent.id === "default" || activeAgent.pinned;
-  const overPinned = overAgent.id === "default" || overAgent.pinned;
+  const activeFixed = FIXED_TOP_AGENT_IDS.has(activeAgent.id);
+  const overFixed = FIXED_TOP_AGENT_IDS.has(overAgent.id);
+  const activePinned = activeFixed || activeAgent.pinned;
+  const overPinned = overFixed || overAgent.pinned;
   if (
-    activeAgent.id === "default" ||
-    overAgent.id === "default" ||
+    activeFixed ||
+    overFixed ||
     Boolean(activePinned) !== Boolean(overPinned)
   ) {
     return agents;

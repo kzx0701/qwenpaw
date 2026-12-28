@@ -180,17 +180,18 @@ describe("AgentGallery", () => {
     ).not.toBeDisabled();
   });
 
-  // [NEWDEE] Lightweight agent is a built-in default mode agent and cannot be disabled or deleted.
-  it("disables disable and delete actions for the built-in lightweight agent while allowing edit and copy", async () => {
+  // [NEWDEE] Lightweight agent is a built-in default mode agent and cannot be disabled, deleted, unpinned, or reordered.
+  it("disables pin, drag, disable, and delete actions for the built-in lightweight agent while allowing edit and copy", async () => {
     renderWithProviders(
       <AgentGallery
         agents={[
           {
             id: "lightweight",
-            name: "轻量智能体",
+            name: "快捷智能体",
             description: "Simple chat mode",
             workspace_dir: "/workspace-lightweight",
             enabled: true,
+            pinned: true,
             backend: "qwenpaw",
             template_id: "lightweight",
             startup_status: "running",
@@ -207,6 +208,12 @@ describe("AgentGallery", () => {
       />,
     );
 
+    expect(
+      screen.getByRole("button", { name: "agent.unpinAgent" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "agent.dragHandleTooltip" }),
+    ).toBeDisabled();
     expect(
       screen.getByRole("button", { name: "common.disable" }),
     ).toBeDisabled();

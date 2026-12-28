@@ -237,10 +237,19 @@
 | console/src/pages/Chat/components/ChatSessionInitializer/ChatSessionInitializer.test.tsx | 补充新挂载 SDK 初始空数组反向同步已有会话列表的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-24 |
 | console/src/components/SessionItem/SessionActions.tsx | 彻底移除 Ant Design `Popover` 包装，重构为纯净单层 `createPortal` 紧凑下拉菜单（自动边界翻转、右键跟随光标、GPU 无残影淡入淡出） | `[NEWDEE]` | 寇子轩 | 2026-12-24 |
 | console/src/components/SessionItem/sessionActions.module.less | 重写为单层 `.portalPanel` GPU 合成层过渡与 `188px` 精致单列菜单样式，彻底避免全局 `.qwenpaw-popover-inner` 的 `backdrop-filter` 闪退残影 | `[NEWDEE]` | 寇子轩 | 2026-12-24 |
-| console/src/pages/Settings/Agents/components/AgentGallery.tsx | 将内置 `lightweight`（轻量智能体）纳入不可禁用与不可删除保护，与 `default` 保持一致（保留编辑与复制） | `[NEWDEE]` | 寇子轩 | 2026-12-24 |
-| console/src/pages/Settings/Agents/components/AgentGallery.test.tsx | 补充 `lightweight` 轻量智能体不可禁用/删除且可编辑复制的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-24 |
-| console/src/components/AgentSelector/index.tsx | 隐藏已启用 `lightweight` 智能体的禁用按钮 | `[NEWDEE]` | 寇子轩 | 2026-12-24 |
-| src/qwenpaw/app/routers/agents.py | 后端 `toggle_agent_enabled` 与 `delete_agent` 拦截对内置 `lightweight` 智能体的禁用和删除请求 | `[NEWDEE]` | 寇子轩 | 2026-12-24 |
+| console/src/pages/Settings/Agents/components/AgentGallery.tsx | 将内置 `lightweight`（轻量智能体）纳入不可禁用、不可删除、不可取消固定与不可拖拽排序保护，与 `default` 保持一致（保留编辑与复制） | `[NEWDEE]` | 寇子轩 | 2026-12-28 |
+| console/src/pages/Settings/Agents/components/AgentGallery.test.tsx | 补充 `lightweight` 轻量智能体不可固定切换/拖拽排序/禁用/删除且可编辑复制的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-28 |
+| console/src/pages/Settings/Agents/reorder.ts | 将 `lightweight` 纳入顶部固定保护，禁止拖拽移动 `lightweight` 或将其他智能体拖至其上方 | `[NEWDEE]` | 寇子轩 | 2026-12-28 |
+| console/src/pages/Settings/Agents/reorder.test.ts | 补充 `lightweight` 固定在 `default` 下方且不可被其他已固定/普通智能体挤占排序的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-28 |
+| console/src/layouts/SidebarAgentAccordion.tsx | 侧边栏智能体手风琴固定按 `default` → `lightweight` → 用户置顶 → 普通智能体排序，并隐藏 `lightweight` 的用户置顶角标 | `[NEWDEE]` | 寇子轩 | 2026-12-28 |
+| console/src/components/AgentSelector/index.tsx | 隐藏已启用 `lightweight` 智能体的禁用按钮，并将 `lightweight` 归入固定分组与 `default` 保持一致 | `[NEWDEE]` | 寇子轩 | 2026-12-28 |
+| src/qwenpaw/app/routers/agents.py | 后端拦截对内置 `lightweight` 智能体的禁用、删除与取消固定请求，在列表与排序校验中将其固定于 `default` 正下方，并将其默认初始化名称更名为「快捷智能体」/ `Quick Agent` | `[NEWDEE]` | 寇子轩 | 2026-12-28 |
+| tests/unit/app/routers/test_agents_router.py | 补充 `lightweight` 智能体不可取消置顶且固定位于 `default` 下方的路由单测 | `[NEWDEE]` | 寇子轩 | 2026-12-28 |
+| console/src/utils/agentDisplayName.ts | 将 `lightweight` 智能体的默认/历史占位名（含「轻量智能体」/`Lightweight Agent`）映射为本地化 `agent.lightweight.displayName`（「快捷智能体」/`Quick Agent`），保留用户自定义改名 | `[NEWDEE]` | 寇子轩 | 2026-12-28 |
+| console/src/utils/utils.test.ts | 补充 `lightweight` 智能体默认占位名映射为「快捷智能体」及自定义改名保留的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-28 |
+| console/src/pages/Settings/Agents/index.tsx | 编辑未自定义命名的 `lightweight` 智能体时回显「快捷智能体」并保留多语言占位规范化 | `[NEWDEE]` | 寇子轩 | 2026-12-28 |
+| console/src/locales/zh.json | 将 `agent.lightweight.*` 文案与默认名统一更新为「快捷智能体」/「快捷」 | `[NEWDEE]` | 寇子轩 | 2026-12-28 |
+| console/src/locales/en.json | 将 `agent.lightweight.*` 文案与默认名统一更新为 `Quick Agent` / `Quick` | `[NEWDEE]` | 寇子轩 | 2026-12-28 |
 | console/src/pages/Agent/MCP/index.tsx | 将创建 MCP 客户端 JSON 导入框的示例配置由预填文本值改为 `placeholder` 占位文本，初始与重置均保持空值便于直接粘贴 | `[NEWDEE]` | 寇子轩 | 2026-12-25 |
 | console/src/pages/Agent/MCP/index.test.tsx | 补充 MCP 创建弹窗 JSON 导入框为空值并使用示例 `placeholder` 的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-25 |
 | console/src/stores/sidebarStore.ts | 将侧边栏默认快捷导航精简为 `core.cron-jobs`、`core.mcp`、`core.models`、`core.marketplace`（移除默认的「文件」与「运行配置」），并支持旧默认列表一次性平滑迁移 | `[NEWDEE]` | 寇子轩 | 2026-12-25 |
