@@ -152,18 +152,22 @@ const SidebarAgentAccordion = React.memo(function SidebarAgentAccordion({
       window.removeEventListener("qwenpaw:sidebar-new-chat", onNewChatEvent);
   }, [selectedAgent]);
 
-  // Ordered enabled chat-capable agents: default -> pinned -> others.
+  // [NEWDEE] Ordered enabled chat-capable agents: default -> lightweight -> user-pinned -> others.
   const orderedAgents = useMemo(() => {
     const enabled = agents.filter(
       (agent) => agent.enabled !== false && isAgentAvailableInChat(agent),
     );
+    const fixedIds = new Set(["default", "lightweight"]);
+    const fixed = ["default", "lightweight"]
+      .map((id) => enabled.find((agent) => agent.id === id))
+      .filter((agent): agent is (typeof enabled)[number] => Boolean(agent));
     const pinned = enabled.filter(
-      (agent) => agent.id === "default" || agent.pinned,
+      (agent) => !fixedIds.has(agent.id) && agent.pinned,
     );
     const regular = enabled.filter(
-      (agent) => agent.id !== "default" && !agent.pinned,
+      (agent) => !fixedIds.has(agent.id) && !agent.pinned,
     );
-    return [...pinned, ...regular];
+    return [...fixed, ...pinned, ...regular];
   }, [agents]);
 
   const storeSessionsRaw = useSessionListStore((state) => state.sessions);
@@ -486,13 +490,15 @@ const SidebarAgentAccordion = React.memo(function SidebarAgentAccordion({
                     </span>
                   </span>
                   <span className={styles.agentName}>{agentName}</span>
-                  {agent.pinned && agent.id !== "default" && (
-                    <Pin
-                      size={11}
-                      className={styles.agentPinIcon}
-                      aria-hidden="true"
-                    />
-                  )}
+                  {agent.pinned &&
+                    agent.id !== "default" &&
+                    agent.id !== "lightweight" && (
+                      <Pin
+                        size={11}
+                        className={styles.agentPinIcon}
+                        aria-hidden="true"
+                      />
+                    )}
                 </button>
 
                 <div className={styles.agentTrailing}>

@@ -1418,6 +1418,58 @@ def test_reorder_agents_happy_path_saves(client, fake_config):
     assert calls == [fake_config]
 
 
+# [NEWDEE] Verify built-in lightweight agent stays fixed below default and cannot be unpinned or reordered.
+def test_lightweight_agent_fixed_below_default_and_cannot_unpin_or_reorder(
+    client,
+    fake_config,
+):
+    fake_config.agents.profiles["lightweight"] = SimpleNamespace(
+        workspace_dir="/tmp/lightweight",
+        enabled=True,
+        pinned=False,
+    )
+    fake_config.agents.profiles["pinned_bot"] = SimpleNamespace(
+        workspace_dir="/tmp/pinned_bot",
+        enabled=True,
+        pinned=True,
+    )
+    fake_config.agents.agent_order = [
+        "pinned_bot",
+        "bot",
+        "lightweight",
+        "default",
+    ]
+
+    with patch(
+        "qwenpaw.app.routers.agents.mutate_config",
+        side_effect=_root_transaction(fake_config),
+    ):
+        unpin_resp = client.patch(
+            "/api/agents/lightweight/pin",
+            json={"pinned": False},
+        )
+        assert unpin_resp.status_code == 400
+        assert "lightweight" in unpin_resp.json()["detail"]
+
+        displace_resp = client.put(
+            "/api/agents/order",
+            json={"agent_ids": ["default", "pinned_bot", "lightweight", "bot"]},
+        )
+        assert displace_resp.status_code == 400
+
+        valid_resp = client.put(
+            "/api/agents/order",
+            json={"agent_ids": ["default", "lightweight", "pinned_bot", "bot"]},
+        )
+        assert valid_resp.status_code == 200
+        assert valid_resp.json()["agent_ids"] == [
+            "default",
+            "lightweight",
+            "pinned_bot",
+            "bot",
+        ]
+
+
 @pytest.mark.asyncio
 async def test_reorder_config_io_runs_off_event_loop(
     fake_config,

@@ -75,4 +75,32 @@ describe("reorderAgents", () => {
       "regular",
     ]);
   });
+
+  // [NEWDEE] Built-in lightweight agent is fixed right below default and cannot be moved or displaced.
+  it("keeps the lightweight agent fixed below default and prevents displacing it", () => {
+    const list = agents([
+      "default",
+      "lightweight",
+      "pinned-a",
+      "pinned-b",
+      "regular",
+    ]);
+    list[1].pinned = true;
+    list[2].pinned = true;
+    list[3].pinned = true;
+
+    expect(reorderAgents(list, "lightweight", "default")).toBe(list);
+    expect(reorderAgents(list, "lightweight", "pinned-a")).toBe(list);
+    expect(reorderAgents(list, "pinned-a", "lightweight")).toBe(list);
+    expect(reorderAgents(list, "regular", "lightweight")).toBe(list);
+
+    const reorderedPinned = reorderAgents(list, "pinned-b", "pinned-a");
+    expect(reorderedPinned.map((agent) => agent.id)).toEqual([
+      "default",
+      "lightweight",
+      "pinned-b",
+      "pinned-a",
+      "regular",
+    ]);
+  });
 });

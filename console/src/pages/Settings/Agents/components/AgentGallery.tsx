@@ -51,7 +51,7 @@ interface AgentGalleryProps {
 const autoScrollOptions = { interval: 16 };
 const pointerSensorOptions = { activationConstraint: { distance: 6 } };
 const keyboardSensorOptions = { coordinateGetter: sortableKeyboardCoordinates };
-// [NEWDEE] Both "default" and "lightweight" are built-in default-mode agents that cannot be disabled or deleted.
+// [NEWDEE] Both "default" and "lightweight" are built-in default-mode agents that cannot be disabled, deleted, unpinned, or reordered.
 const PROTECTED_BUILTIN_AGENT_IDS = new Set(["default", "lightweight"]);
 const isProtectedBuiltinAgent = (agentId: string) =>
   PROTECTED_BUILTIN_AGENT_IDS.has(agentId);
@@ -86,7 +86,8 @@ const AgentTile = memo(function AgentTile({
   );
   const sortable = useSortable({
     id: agent.id,
-    disabled: disabled || agent.id === "default",
+    // [NEWDEE] Lock drag sorting for both built-in default-mode agents ("default" and "lightweight").
+    disabled: disabled || isProtectedBuiltinAgent(agent.id),
   });
   const content = useMemo(
     () => (
@@ -113,13 +114,13 @@ const AgentTile = memo(function AgentTile({
           <Button
             type="text"
             aria-label={t(agent.pinned ? "agent.unpinAgent" : "agent.pinAgent")}
-            disabled={agent.id === "default"}
+            disabled={isProtectedBuiltinAgent(agent.id)}
             onClick={() => onPin(agent.id, !!agent.pinned)}
             icon={
               <Pin
                 size={15}
                 fill={
-                  agent.pinned || agent.id === "default"
+                  agent.pinned || isProtectedBuiltinAgent(agent.id)
                     ? "currentColor"
                     : "none"
                 }
@@ -131,7 +132,7 @@ const AgentTile = memo(function AgentTile({
             type="button"
             {...sortable.attributes}
             {...sortable.listeners}
-            disabled={disabled || agent.id === "default"}
+            disabled={disabled || isProtectedBuiltinAgent(agent.id)}
             aria-label={t("agent.dragHandleTooltip")}
           >
             <GripVertical size={18} />

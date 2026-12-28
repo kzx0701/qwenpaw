@@ -486,21 +486,30 @@ def _normalized_agent_order(config) -> list[str]:
     return ordered_ids
 
 
+# [NEWDEE] Built-in default-mode agents stay fixed at the top in order
+# ("default", then "lightweight") and cannot be unpinned or reordered.
+_FIXED_TOP_AGENT_IDS: tuple[str, ...] = ("default", "lightweight")
+
+
 def _group_agent_order(config, ordered_ids: list[str]) -> list[str]:
-    """Group a complete order by default, pinned, then regular."""
+    """Group a complete order by fixed built-in agents, pinned, then regular."""
+    fixed_ids = [
+        agent_id
+        for agent_id in _FIXED_TOP_AGENT_IDS
+        if agent_id in ordered_ids
+    ]
     pinned_ids = [
         agent_id
         for agent_id in ordered_ids
-        if agent_id != "default"
+        if agent_id not in _FIXED_TOP_AGENT_IDS
         and getattr(config.agents.profiles[agent_id], "pinned", False)
     ]
     regular_ids = [
         agent_id
         for agent_id in ordered_ids
-        if agent_id != "default" and agent_id not in pinned_ids
+        if agent_id not in _FIXED_TOP_AGENT_IDS and agent_id not in pinned_ids
     ]
-    default_ids = ["default"] if "default" in ordered_ids else []
-    return [*default_ids, *pinned_ids, *regular_ids]
+    return [*fixed_ids, *pinned_ids, *regular_ids]
 
 
 def _display_agent_order(config) -> list[str]:
@@ -559,7 +568,8 @@ async def list_agents(request: Request = None) -> AgentListResponse:
     for agent_id in ordered_agent_ids:
         agent_ref = config.agents.profiles[agent_id]
         enabled = getattr(agent_ref, "enabled", True)
-        pinned = agent_id == "default" or getattr(
+        # [NEWDEE] Built-in default-mode agents are always reported as pinned.
+        pinned = agent_id in _FIXED_TOP_AGENT_IDS or getattr(
             agent_ref,
             "pinned",
             False,
@@ -700,12 +710,17 @@ async def set_agent_pinned(
                 status_code=404,
                 detail=f"Agent '{agentId}' not found",
             )
-        if agentId == "default" and not pinned:
+        # [NEWDEE] Keep both built-in default-mode agents ("default" and "lightweight") pinned.
+        if agentId in _FIXED_TOP_AGENT_IDS and not pinned:
             raise HTTPException(
                 status_code=400,
-                detail="Cannot unpin the default agent",
+                detail=(
+                    "Cannot unpin the default agent"
+                    if agentId == "default"
+                    else f"Cannot unpin the built-in '{agentId}' agent"
+                ),
             )
-        if agentId != "default":
+        if agentId not in _FIXED_TOP_AGENT_IDS:
             config.agents.profiles[agentId].pinned = pinned
             config.agents.agent_order = _display_agent_order(config)
 
@@ -714,7 +729,7 @@ async def set_agent_pinned(
     return {
         "success": True,
         "agent_id": agentId,
-        "pinned": True if agentId == "default" else pinned,
+        "pinned": True if agentId in _FIXED_TOP_AGENT_IDS else pinned,
     }
 
 
@@ -829,16 +844,17 @@ async def ensure_lightweight_agent(
     return agent_ref
 
 
+# [NEWDEE] Rename built-in lightweight agent default identity to "快捷智能体" / "Quick Agent".
 def _lightweight_agent_identity(language: str) -> tuple[str, str]:
     """Return the localized display name and description."""
     if (language or "").lower().startswith("zh"):
         return (
-            "轻量智能体",
-            "用于独立简单任务的轻量智能体",
+            "快捷智能体",
+            "用于独立简单任务的快捷智能体",
         )
     return (
-        "Lightweight Agent",
-        "Lightweight agent for quick independent tasks",
+        "Quick Agent",
+        "Quick agent for fast independent tasks",
     )
 
 

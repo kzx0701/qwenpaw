@@ -22,7 +22,10 @@ import { PageHeader } from "@/components/PageHeader";
 import {
   DEFAULT_AGENT_DISPLAY_NAME,
   DEFAULT_AGENT_ID,
+  LIGHTWEIGHT_AGENT_DISPLAY_NAME,
+  LIGHTWEIGHT_AGENT_ID,
   isDefaultAgentPlaceholderName,
+  isLightweightAgentPlaceholderName,
 } from "@/utils/agentDisplayName";
 import {
   DEFAULT_AGENT_MEMORY_CONTROLS,
@@ -84,11 +87,17 @@ export default function AgentsPage() {
       const isUnmodifiedDefaultName =
         agent.id === DEFAULT_AGENT_ID &&
         isDefaultAgentPlaceholderName(configRest.name);
+      // [NEWDEE] Display localized "快捷智能体" when editing an uncustomized lightweight agent.
+      const isUnmodifiedLightweightName =
+        agent.id === LIGHTWEIGHT_AGENT_ID &&
+        isLightweightAgentPlaceholderName(configRest.name);
       form.setFieldsValue({
         ...configRest,
         memory_controls: memoryControls,
         name: isUnmodifiedDefaultName
           ? t("agent.defaultDisplayName")
+          : isUnmodifiedLightweightName
+          ? t("agent.lightweight.displayName")
           : configRest.name,
         mail_mode: mail
           ? mail.is_new_account
@@ -280,6 +289,10 @@ export default function AgentsPage() {
         isDefaultAgentPlaceholderName(editingAgent.name) &&
         trimmedName === t("agent.defaultDisplayName")
           ? DEFAULT_AGENT_DISPLAY_NAME
+          : editingAgent?.id === LIGHTWEIGHT_AGENT_ID &&
+            isLightweightAgentPlaceholderName(editingAgent.name) &&
+            trimmedName === t("agent.lightweight.displayName")
+          ? LIGHTWEIGHT_AGENT_DISPLAY_NAME
           : trimmedName;
       const payload = {
         ...rest,
