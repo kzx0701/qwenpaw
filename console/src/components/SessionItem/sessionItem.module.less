@@ -113,11 +113,12 @@
   transform: translateX(0);
 }
 
+/* [NEWDEE] Promote to a compositor layer only while hovered/focused so dozens of
+ * session items do not hold idle GPU layers during accordion expand/collapse. */
 .nameTrackOverflow {
-  will-change: transform;
-
   .sidebar:hover &,
   .primary:focus-visible & {
+    will-change: transform;
     animation: sessionNameMarquee var(--name-marquee-duration) ease-in-out
       infinite alternate;
   }

@@ -104,10 +104,16 @@ const SessionItem: React.FC<SessionItemProps> = ({
   const { t, i18n } = useTranslation();
   const { message } = useAppMessage();
   const inputRef = useRef<InputRef>(null);
+  const nameViewportRef = useRef<HTMLDivElement>(null);
+  const nameTrackRef = useRef<HTMLSpanElement>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [infoTimeReference, setInfoTimeReference] = useState(Date.now);
   const isComposingRef = useRef(false);
+
+  const syncMarquee = useCallback(() => {
+    syncMarqueeElement(nameViewportRef.current, nameTrackRef.current);
+  }, []);
 
   const inProgress = generating === true || chatStatus === "running";
   const isIdle = !inProgress && !!chatStatus;
@@ -126,19 +132,28 @@ const SessionItem: React.FC<SessionItemProps> = ({
     [name, t],
   );
   const infoName = useMemo(() => {
+    if (hideInfoCard) return "";
     const fallbackName = name || t("chat.newChat", "New Chat");
     return fallbackName.length > MAX_INFO_NAME_CHARS
       ? `${fallbackName.slice(0, MAX_INFO_NAME_CHARS)}…`
       : fallbackName;
-  }, [name, t]);
+  }, [hideInfoCard, name, t]);
   const sessionTime = useMemo(
     () =>
-      formatSessionTime(
-        updatedAt,
-        i18n.resolvedLanguage ?? i18n.language ?? "en",
-        infoTimeReference,
-      ),
-    [i18n.language, i18n.resolvedLanguage, infoTimeReference, updatedAt],
+      hideInfoCard
+        ? null
+        : formatSessionTime(
+            updatedAt,
+            i18n.resolvedLanguage ?? i18n.language ?? "en",
+            infoTimeReference,
+          ),
+    [
+      hideInfoCard,
+      i18n.language,
+      i18n.resolvedLanguage,
+      infoTimeReference,
+      updatedAt,
+    ],
   );
   const compactTime = useMemo(
     () =>
@@ -158,27 +173,28 @@ const SessionItem: React.FC<SessionItemProps> = ({
       : source === "subagent"
       ? "subagents"
       : "default";
-  const sessionGroup =
-    groups.find((group) => group.id === groupId) ??
-    groups.find((group) => group.kind === fallbackGroupKind);
+  const sessionGroup = hideInfoCard
+    ? undefined
+    : groups.find((group) => group.id === groupId) ??
+      groups.find((group) => group.kind === fallbackGroupKind);
   const sessionGroupKind = sessionGroup?.kind ?? fallbackGroupKind;
-  const sessionGroupLabel =
-    sessionGroup?.name ??
-    (sessionGroupKind === "cron"
-      ? t("chat.groups.cron", "Scheduled task conversations")
-      : sessionGroupKind === "subagents"
-      ? t("chat.groups.subagents", "Conversations with subagents")
-      : t("chat.groups.uncategorized", "Uncategorized"));
-  const sessionGroupIcon =
-    sessionGroupKind === "cron" ? (
-      <Clock3 size={15} aria-hidden="true" />
-    ) : sessionGroupKind === "subagents" ? (
-      <Bot size={15} aria-hidden="true" />
-    ) : (
-      <Folder size={15} aria-hidden="true" />
-    );
+  const sessionGroupLabel = hideInfoCard
+    ? ""
+    : sessionGroup?.name ??
+      (sessionGroupKind === "cron"
+        ? t("chat.groups.cron", "Scheduled task conversations")
+        : sessionGroupKind === "subagents"
+        ? t("chat.groups.subagents", "Conversations with subagents")
+        : t("chat.groups.uncategorized", "Uncategorized"));
+  const sessionGroupIcon = hideInfoCard ? null : sessionGroupKind === "cron" ? (
+    <Clock3 size={15} aria-hidden="true" />
+  ) : sessionGroupKind === "subagents" ? (
+    <Bot size={15} aria-hidden="true" />
+  ) : (
+    <Folder size={15} aria-hidden="true" />
+  );
 
-  const infoCard = (
+  const infoCard = hideInfoCard ? null : (
     <div className={styles.infoCard}>
       <div className={styles.infoHeader}>
         <div className={styles.infoName}>{infoName}</div>
@@ -335,10 +351,11 @@ const SessionItem: React.FC<SessionItemProps> = ({
     !editing && (!hideIdleDot || inProgress || hasUnseenResult);
 
   const itemContent = (
-    <div className={cls} data-pinned={pinned}>
+    <div className={cls} data-pinned={pinned} onPointerEnter={syncMarquee}>
       <div
         className={styles.primary}
         onClick={handleClick}
+        onFocus={syncMarquee}
         onKeyDown={(event) => {
           if (
             event.target !== event.currentTarget ||
@@ -408,7 +425,11 @@ const SessionItem: React.FC<SessionItemProps> = ({
               onClick={(e) => e.stopPropagation()}
             />
           ) : (
-            <MarqueeName name={displayName} />
+            <MarqueeName
+              name={displayName}
+              viewportRef={nameViewportRef}
+              trackRef={nameTrackRef}
+            />
           )}
         </div>
 
@@ -499,6 +520,39 @@ interface FormattedSessionTime {
   relative: string;
 }
 
+// [NEWDEE] Cache Intl formatters by locale/style so rendering dozens of session rows
+// does not construct fresh DateTimeFormat / RelativeTimeFormat objects per row.
+const dateFormatterCache = new Map<string, Intl.DateTimeFormat>();
+const relativeFormatterCache = new Map<string, Intl.RelativeTimeFormat>();
+
+function getCachedDateFormatter(
+  locale: string,
+  key: string,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  const cacheKey = `${locale}::${key}`;
+  let formatter = dateFormatterCache.get(cacheKey);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, options);
+    dateFormatterCache.set(cacheKey, formatter);
+  }
+  return formatter;
+}
+
+function getCachedRelativeFormatter(
+  locale: string,
+  key: string,
+  options: Intl.RelativeTimeFormatOptions,
+): Intl.RelativeTimeFormat {
+  const cacheKey = `${locale}::${key}`;
+  let formatter = relativeFormatterCache.get(cacheKey);
+  if (!formatter) {
+    formatter = new Intl.RelativeTimeFormat(locale, options);
+    relativeFormatterCache.set(cacheKey, formatter);
+  }
+  return formatter;
+}
+
 // [NEWDEE] Format short trailing session date (HH:mm today, Yesterday, M月D日 this year).
 function formatCompactSessionTime(
   value: string | null | undefined,
@@ -528,21 +582,20 @@ function formatCompactSessionTime(
   }
   if (dayDiff === 1) {
     try {
-      return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(
-        -1,
-        "day",
-      );
+      return getCachedRelativeFormatter(locale, "compact-day", {
+        numeric: "auto",
+      }).format(-1, "day");
     } catch {
       return locale.startsWith("zh") ? "昨天" : "Yesterday";
     }
   }
   if (date.getFullYear() === now.getFullYear()) {
-    return new Intl.DateTimeFormat(locale, {
+    return getCachedDateFormatter(locale, "compact-same-year", {
       month: "short",
       day: "numeric",
     }).format(date);
   }
-  return new Intl.DateTimeFormat(locale, {
+  return getCachedDateFormatter(locale, "compact-other-year", {
     year: "2-digit",
     month: "numeric",
     day: "numeric",
@@ -582,59 +635,56 @@ function formatSessionTime(
   }
 
   return {
-    exact: new Intl.DateTimeFormat(locale, {
+    exact: getCachedDateFormatter(locale, "exact-medium-short", {
       dateStyle: "medium",
       timeStyle: "short",
     }).format(date),
     iso: date.toISOString(),
-    relative: new Intl.RelativeTimeFormat(locale, {
+    relative: getCachedRelativeFormatter(locale, "relative-short", {
       numeric: "auto",
       style: "short",
     }).format(relativeValue, relativeUnit),
   };
 }
 
-interface MarqueeNameProps {
-  name: string;
+// [NEWDEE] Measure overflow lazily on hover/focus instead of attaching a permanent
+// ResizeObserver and synchronous scrollWidth layout read on every mounted row.
+function syncMarqueeElement(
+  viewport: HTMLDivElement | null,
+  track: HTMLSpanElement | null,
+) {
+  if (!viewport || !track) return;
+  const overflow = Math.max(0, track.scrollWidth - viewport.clientWidth);
+  if (overflow > 0) {
+    const duration = `${Math.max(3, Math.min(12, overflow / 24 + 2.5))}s`;
+    track.style.setProperty("--name-marquee-distance", `-${overflow}px`);
+    track.style.setProperty("--name-marquee-duration", duration);
+    track.classList.add(styles.nameTrackOverflow);
+  } else {
+    track.classList.remove(styles.nameTrackOverflow);
+    track.style.removeProperty("--name-marquee-distance");
+    track.style.removeProperty("--name-marquee-duration");
+  }
 }
 
-function MarqueeName({ name }: MarqueeNameProps) {
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<HTMLSpanElement>(null);
-  const [overflow, setOverflow] = useState(0);
+interface MarqueeNameProps {
+  name: string;
+  viewportRef: React.RefObject<HTMLDivElement>;
+  trackRef: React.RefObject<HTMLSpanElement>;
+}
 
+function MarqueeName({ name, viewportRef, trackRef }: MarqueeNameProps) {
   useEffect(() => {
-    const viewport = viewportRef.current;
     const track = trackRef.current;
-    if (!viewport || !track) return;
-
-    const updateOverflow = () => {
-      setOverflow(Math.max(0, track.scrollWidth - viewport.clientWidth));
-    };
-    updateOverflow();
-    const observer = new ResizeObserver(updateOverflow);
-    observer.observe(viewport);
-    observer.observe(track);
-    return () => observer.disconnect();
-  }, [name]);
+    if (!track) return;
+    track.classList.remove(styles.nameTrackOverflow);
+    track.style.removeProperty("--name-marquee-distance");
+    track.style.removeProperty("--name-marquee-duration");
+  }, [name, trackRef]);
 
   return (
     <div ref={viewportRef} className={styles.nameViewport}>
-      <span
-        ref={trackRef}
-        className={`${styles.nameTrack} ${
-          overflow > 0 ? styles.nameTrackOverflow : ""
-        }`}
-        style={
-          {
-            "--name-marquee-distance": `-${overflow}px`,
-            "--name-marquee-duration": `${Math.max(
-              3,
-              Math.min(12, overflow / 24 + 2.5),
-            )}s`,
-          } as React.CSSProperties
-        }
-      >
+      <span ref={trackRef} className={styles.nameTrack}>
         {name}
       </span>
     </div>

@@ -121,6 +121,13 @@ export function useSessionListData(
 
   const currentSessionIdRef = useRef(currentSessionId);
   currentSessionIdRef.current = currentSessionId;
+  // [NEWDEE] Keep latest sessions and rename state in refs so row callbacks remain
+  // referentially stable across active-session switches and background list polls,
+  // preserving React.memo(SessionItem) bailout on unchanged rows.
+  const sessionsRef = useRef(sessions);
+  sessionsRef.current = sessions;
+  const editingStateRef = useRef({ editingSessionId, editValue });
+  editingStateRef.current = { editingSessionId, editValue };
 
   const refreshSessions = useCallback(async () => {
     const owner = sessionApi.getActiveOwner();
@@ -158,11 +165,11 @@ export function useSessionListData(
 
   const handleSessionClick = useCallback(
     (sessionId: string) => {
-      if (sessionId === currentSessionId) return;
+      if (sessionId === currentSessionIdRef.current) return;
       setSwitchingSessionId(sessionId);
       onSessionClick(sessionId);
     },
-    [currentSessionId, onSessionClick],
+    [onSessionClick],
   );
 
   // Clear switchingSessionId once the URL / currentSessionId has settled
@@ -183,7 +190,7 @@ export function useSessionListData(
   const handleDelete = useCallback(
     async (sessionId: string) => {
       const owner = sessionApi.getActiveOwner();
-      const session = sessions.find((s) => s.id === sessionId);
+      const session = sessionsRef.current.find((s) => s.id === sessionId);
       const backendId = session ? getBackendId(session) : null;
       const originalCurrentSessionId = currentSessionIdRef.current;
       const originalCurrentChatId = sessionApi.getSessionIdentity(
@@ -238,11 +245,15 @@ export function useSessionListData(
       setSessions(freshList);
       syncSessionsGlobal(freshList);
     },
-    [sessions, setSessions],
+    [setSessions],
   );
 
   const handleEditStart = useCallback(
     (sessionId: string, currentName: string) => {
+      editingStateRef.current = {
+        editingSessionId: sessionId,
+        editValue: currentName,
+      };
       setEditingSessionId(sessionId);
       setEditValue(currentName);
     },
@@ -250,25 +261,33 @@ export function useSessionListData(
   );
 
   const handleEditChange = useCallback((value: string) => {
+    editingStateRef.current = {
+      ...editingStateRef.current,
+      editValue: value,
+    };
     setEditValue(value);
   }, []);
 
   const handleEditSubmit = useCallback(async () => {
-    if (!editingSessionId) return;
+    const { editingSessionId: activeEditId, editValue: activeEditValue } =
+      editingStateRef.current;
+    if (!activeEditId) return;
     const owner = sessionApi.getActiveOwner();
-    const session = sessions.find((s) => s.id === editingSessionId);
+    const session = sessionsRef.current.find((s) => s.id === activeEditId);
     const backendId = session ? getBackendId(session) : null;
-    const newName = editValue.trim();
+    const newName = activeEditValue.trim();
     if (backendId && newName) {
       await chatApi.updateChat(backendId, { name: newName });
     }
+    editingStateRef.current = { editingSessionId: null, editValue: "" };
     setEditingSessionId(null);
     setEditValue("");
     if (!sessionApi.isActiveOwner(owner)) return;
     await refreshSessions();
-  }, [editingSessionId, editValue, sessions, refreshSessions]);
+  }, [refreshSessions]);
 
   const handleEditCancel = useCallback(() => {
+    editingStateRef.current = { editingSessionId: null, editValue: "" };
     setEditingSessionId(null);
     setEditValue("");
   }, []);
@@ -276,7 +295,7 @@ export function useSessionListData(
   const handleArchiveToggle = useCallback(
     async (sessionId: string) => {
       const owner = sessionApi.getActiveOwner();
-      const session = sessions.find((s) => s.id === sessionId);
+      const session = sessionsRef.current.find((s) => s.id === sessionId);
       const backendId = session ? getBackendId(session) : null;
       if (!backendId) return;
       const wasArchived = !!session?.archived;
@@ -294,9 +313,10 @@ export function useSessionListData(
         );
         await refreshSessions();
 
-        if (!wasArchived && currentSessionId) {
+        const activeCurrentId = currentSessionIdRef.current;
+        if (!wasArchived && activeCurrentId) {
           const isCurrentSession =
-            sessionId === currentSessionId || backendId === currentSessionId;
+            sessionId === activeCurrentId || backendId === activeCurrentId;
           if (isCurrentSession) {
             window.dispatchEvent(new CustomEvent("qwenpaw:sidebar-new-chat"));
           }
@@ -308,13 +328,13 @@ export function useSessionListData(
         );
       }
     },
-    [sessions, currentSessionId, refreshSessions, message, t],
+    [refreshSessions, message, t],
   );
 
   const handlePinToggle = useCallback(
     async (sessionId: string, pinned: boolean) => {
       const owner = sessionApi.getActiveOwner();
-      const session = sessions.find((item) => item.id === sessionId);
+      const session = sessionsRef.current.find((item) => item.id === sessionId);
       const backendId = session ? getBackendId(session) : null;
       if (!backendId) return;
       try {
@@ -328,7 +348,7 @@ export function useSessionListData(
         );
       }
     },
-    [message, refreshSessions, sessions, t],
+    [message, refreshSessions, t],
   );
 
   const handleItemContextMenu = useCallback(

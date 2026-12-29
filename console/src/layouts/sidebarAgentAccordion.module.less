@@ -86,29 +86,69 @@
   border-color: var(--app-border);
 }
 
+/* [NEWDEE] Reserve a fixed 6px scrollbar track inside the sidebar's outer right
+ * gutter (`margin-right: -10px` = 4px gap + 6px scrollbar) so expanding/collapsing
+ * conversations never shifts row widths or misaligns headers/cards. Keep
+ * `scrollbar-width` inside `@supports not selector(::-webkit-scrollbar)` so
+ * WebKit/Chromium do not disable custom `::-webkit-scrollbar` sizing. */
 .scrollArea {
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
+  overflow-x: hidden;
+  overflow-y: scroll;
   overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 0 0 8px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--app-border-strong) transparent;
+  margin-right: -10px;
+  padding: 0 4px 8px 0;
 
   &::-webkit-scrollbar {
-    width: 4px;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: var(--app-border-strong);
-    border-radius: 999px;
+    width: 6px;
+    background: transparent;
   }
 
   &::-webkit-scrollbar-track {
     background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background-clip: content-box;
+  }
+
+  &:hover::-webkit-scrollbar-thumb,
+  &:focus-within::-webkit-scrollbar-thumb,
+  &[data-scrolling="true"]::-webkit-scrollbar-thumb {
+    background-color: var(--app-scrollbar-thumb);
+  }
+
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: var(--app-scrollbar-thumb-hover);
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    margin-right: -12px;
+    padding-right: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+
+    &:hover,
+    &:focus-within,
+    &[data-scrolling="true"] {
+      scrollbar-color: var(--app-scrollbar-thumb) transparent;
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .scrollArea {
+    margin-right: -7px;
+    padding-right: 1px;
   }
 }
 
@@ -360,6 +400,7 @@
 .accordionInner {
   overflow: hidden;
   min-height: 0;
+  contain: layout paint;
 }
 
 @media (prefers-reduced-motion: reduce) {

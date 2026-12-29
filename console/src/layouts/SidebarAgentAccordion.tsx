@@ -106,6 +106,33 @@ const SidebarAgentAccordion = React.memo(function SidebarAgentAccordion({
     Record<string, ExtendedChatSession[]>
   >({});
   const searchInputRef = useRef<InputRef>(null);
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const scrollIdleTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (scrollIdleTimerRef.current !== null) {
+        window.clearTimeout(scrollIdleTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleScrollAreaScroll = useCallback(() => {
+    const el = scrollAreaRef.current;
+    if (!el) return;
+    if (el.dataset.scrolling !== "true") {
+      el.dataset.scrolling = "true";
+    }
+    if (scrollIdleTimerRef.current !== null) {
+      window.clearTimeout(scrollIdleTimerRef.current);
+    }
+    scrollIdleTimerRef.current = window.setTimeout(() => {
+      scrollIdleTimerRef.current = null;
+      if (scrollAreaRef.current) {
+        delete scrollAreaRef.current.dataset.scrolling;
+      }
+    }, 700);
+  }, []);
 
   // Load agent list on mount so agents are populated without top AgentSelector.
   useEffect(() => {
@@ -212,15 +239,24 @@ const SidebarAgentAccordion = React.memo(function SidebarAgentAccordion({
     currentSessionId,
   );
 
+  const storeSessionsRef = useRef(storeSessions);
+  storeSessionsRef.current = storeSessions;
+  const visibleChatGroupsRef = useRef(visibleChatGroups);
+  visibleChatGroupsRef.current = visibleChatGroups;
+
   const handleMove = useCallback(
     async (sessionId: string, groupId: string) => {
-      const session = storeSessions.find((item) => item.id === sessionId);
+      const session = storeSessionsRef.current.find(
+        (item) => item.id === sessionId,
+      );
       const backendId = session ? getBackendId(session) : null;
       if (!backendId) return;
       try {
         await chatApi.updateChat(backendId, { group_id: groupId });
         await refreshSessions();
-        const target = visibleChatGroups.find((group) => group.id === groupId);
+        const target = visibleChatGroupsRef.current.find(
+          (group) => group.id === groupId,
+        );
         message.success(
           t("chat.groups.moveSuccess", "Moved to {{name}}", {
             name: target?.name ?? "",
@@ -233,7 +269,7 @@ const SidebarAgentAccordion = React.memo(function SidebarAgentAccordion({
         );
       }
     },
-    [message, refreshSessions, storeSessions, t, visibleChatGroups],
+    [message, refreshSessions, t],
   );
 
   // Pinned first, then most recently updated.
@@ -434,7 +470,11 @@ const SidebarAgentAccordion = React.memo(function SidebarAgentAccordion({
         )}
       </AnimatePresence>
 
-      <div className={styles.scrollArea}>
+      <div
+        ref={scrollAreaRef}
+        className={styles.scrollArea}
+        onScroll={handleScrollAreaScroll}
+      >
         {orderedAgents.map((agent) => {
           const agentName = getAgentDisplayName(agent, t);
           const isSelected = agent.id === selectedAgent;

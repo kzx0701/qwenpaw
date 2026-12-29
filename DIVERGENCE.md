@@ -279,3 +279,14 @@
 | console/src/pages/Chat/utils.ts | `toStoredName` 在按 `?` 切分查询参数前兜底剥离异常 `?/D:/...` / `//?/D:/...` 前缀 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
 | console/src/api/modules/chat.test.ts | 补充 `filePreviewUrl` 处理 Windows 扩展路径前缀的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
 | console/src/pages/Chat/utils.test.ts | 补充 `toStoredName` 恢复异常 `?/D:/...` 与 `//?/D:/...` 预览 URL 的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/layouts/sidebarA.module.less | 展开态 `.qwenpaw-layout-sider-children` 外扩内边距（`margin-inline: -10px; padding-inline: 10px`），避免裁剪智能体列表外置滚动槽与按钮焦点环 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/layouts/sidebarAgentAccordion.module.less | `.scrollArea` 固定在侧边栏外侧右间隙预留 `6px` 透明滚动轨道、悬停/滚动按需显隐细胶囊滑块，并将 `scrollbar-width` 隔离在 `@supports not selector(::-webkit-scrollbar)` 内，消除展开会话时滚动条挤占宽度导致的左移抖动；`.accordionInner` 增加 `contain: layout paint` | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/layouts/SidebarAgentAccordion.tsx | `.scrollArea` 通过无重渲染 DOM 属性标记 `data-scrolling` 控制惯性滚动滑块显隐，并通过 Ref 稳定 `handleMove` 回调引用 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/layouts/SidebarAgentAccordion.test.tsx | 补充 `.scrollArea` 滚动状态属性生命周期与外置固定滚动槽样式契约单测 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/layouts/useSidebarSessionListData.ts | 通过 Ref 稳定会话点击、删除、重命名、归档与置顶回调引用，避免切换会话或后台轮询破坏 `React.memo(SessionItem)` 触发全列表重渲染 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/components/SessionItem/index.tsx | `MarqueeName` 改为悬停/聚焦按需测量溢出（移除每行常驻 `ResizeObserver` 与挂载同步重排），按语言缓存 `Intl` 时间格式化器，并在 `hideInfoCard` 时跳过悬停卡片计算 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/components/SessionItem/sessionItem.module.less | `.nameTrackOverflow` 仅在 `:hover` / `:focus-visible` 时启用 `will-change: transform`，避免大量常驻合成层拖慢展开动画 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| src/qwenpaw/runtime/protected_prompt.py | 在内置受保护执行契约中补充通用 `Deliverables and scratch files` 规范，约束各类产出物保持单文件完整交付、临时辅助脚本/分片写入系统临时目录并清理、仅通过 `send_file_to_user` 发送最终产物 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| tests/unit/runtime/test_prompt_contributors.py | 补充默认提示词包含通用交付物与临时文件卫生契约的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/features/files-workspace/ResponseArtifactList.tsx | 本轮存在 `send_file_to_user` 最终交付物时仅展示已发送产物、隐藏过程 `write_file`/`edit_file` 中间文件；无发送调用时自动过滤系统临时目录及伴生 `tmp_*` 过程脚本 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/features/files-workspace/ResponseArtifactList.test.tsx | 补充 `send_file_to_user` 优先收敛、系统临时目录与伴生 `tmp_*` 过程文件过滤及发送失败回退单测 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |

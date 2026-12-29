@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useLocation } from "react-router-dom";
 import { renderWithProviders } from "@/test/common_setup";
 import type { ExtendedChatSession } from "./useSidebarSessionListData";
@@ -341,5 +343,55 @@ describe("SidebarAgentAccordion", () => {
     expect(
       screen.getByText("会话 2").closest('[aria-hidden="false"]'),
     ).toBeTruthy();
+  });
+
+  describe("scrollbar stability & scroll state", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("marks scrollArea data-scrolling during active scroll and clears it after settling", () => {
+      vi.useFakeTimers();
+      const { container } = renderWithProviders(
+        <SidebarAgentAccordion onNewChat={vi.fn()} onSessionClick={vi.fn()} />,
+        { initialEntries: ["/chat"] },
+      );
+
+      const scrollArea = container.querySelector<HTMLElement>(
+        '[class*="scrollArea"]',
+      );
+      expect(scrollArea).toBeTruthy();
+      expect(scrollArea?.dataset.scrolling).toBeUndefined();
+
+      fireEvent.scroll(scrollArea!);
+      expect(scrollArea?.dataset.scrolling).toBe("true");
+
+      act(() => {
+        vi.advanceTimersByTime(750);
+      });
+      expect(scrollArea?.dataset.scrolling).toBeUndefined();
+    });
+
+    it("reserves a fixed outer scrollbar gutter without mixing unscoped scrollbar-width with ::-webkit-scrollbar", () => {
+      const accordionStyles = readFileSync(
+        join(process.cwd(), "src/layouts/sidebarAgentAccordion.module.less"),
+        "utf8",
+      );
+      const start = accordionStyles.indexOf(".scrollArea {");
+      const fallbackStart = accordionStyles.indexOf(
+        "@supports not selector(::-webkit-scrollbar)",
+        start,
+      );
+      expect(start).toBeGreaterThanOrEqual(0);
+      expect(fallbackStart).toBeGreaterThan(start);
+
+      const primaryRule = accordionStyles.slice(start, fallbackStart);
+      expect(primaryRule).toContain("overflow-y: scroll;");
+      expect(primaryRule).toContain("margin-right: -10px;");
+      expect(primaryRule).toContain("padding: 0 4px 8px 0;");
+      expect(primaryRule).toContain("&::-webkit-scrollbar");
+      expect(primaryRule).not.toContain("scrollbar-width:");
+      expect(primaryRule).not.toContain("scrollbar-color:");
+    });
   });
 });

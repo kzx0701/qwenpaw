@@ -8,6 +8,16 @@
     outline-offset: var(--app-focus-ring-offset);
   }
 }
+/* [NEWDEE] Let the inner children wrapper extend into the outer sider padding while
+ * restoring content alignment via inline padding, so the agent list's outer scrollbar
+ * gutter and button focus rings are never clipped by .qwenpaw-layout-sider-children. */
+.surface.surface:not(.compactRail) {
+  :global(.qwenpaw-layout-sider-children),
+  :global(.ant-layout-sider-children) {
+    margin-inline: -10px;
+    padding-inline: 10px;
+  }
+}
 .toolPanel {
   flex-shrink: 0;
   border: 1px solid var(--app-border-subtle);
@@ -155,6 +165,13 @@
 @media (max-width: 768px) {
   .surface.surface {
     padding: 0 8px;
+  }
+  .surface.surface:not(.compactRail) {
+    :global(.qwenpaw-layout-sider-children),
+    :global(.ant-layout-sider-children) {
+      margin-inline: -7px;
+      padding-inline: 7px;
+    }
   }
   .surface.compactRail {
     padding: 0 6px;
