@@ -70,6 +70,37 @@ type TokenSummary = {
   totalTokens?: number;
 };
 
+function readResponseItems(data: unknown): Array<{ type?: unknown }> {
+  if (!data || typeof data !== "object") return [];
+  const record = data as { output?: unknown; messages?: unknown };
+  const raw = Array.isArray(record.output)
+    ? record.output
+    : Array.isArray(record.messages)
+      ? record.messages
+      : [];
+  return raw.filter(
+    (item): item is { type?: unknown } =>
+      Boolean(item) && typeof item === "object",
+  );
+}
+
+function isFailedResponse(data: unknown): boolean {
+  if (!data || typeof data !== "object") return false;
+  const record = data as { status?: unknown; error?: unknown };
+  if (String(record.status || "").toLowerCase() === "failed") return true;
+  if (record.error) return true;
+  return readResponseItems(data).some(
+    (item) => String(item.type || "").toLowerCase() === "error",
+  );
+}
+
+function hasNonErrorOutput(data: unknown): boolean {
+  return readResponseItems(data).some((item) => {
+    const type = String(item.type || "").toLowerCase();
+    return type !== "error" && type !== "heartbeat";
+  });
+}
+
 function readUsageSummary(data: unknown): TokenSummary {
   if (!data || typeof data !== "object") return {};
   const usage = (data as { usage?: Record<string, unknown> }).usage;
@@ -226,10 +257,19 @@ export function EnterpriseTurnCredits({
     "cancelled",
     "interrupted",
   ].includes(String(data?.status || "").toLowerCase());
+  const failed = isFailedResponse(data);
+  const usageSummary = readUsageSummary(data);
+  const hasTokenUsage = Boolean(
+    usageSummary.promptTokens ||
+      usageSummary.completionTokens ||
+      usageSummary.totalTokens,
+  );
+  const hasPartialActivity = hasNonErrorOutput(data) || hasTokenUsage;
 
   if (
     !hubMode &&
     !responseAccounting &&
+    !(failed && !hasPartialActivity) &&
     isLast &&
     data?.id &&
     latestSubmission &&
@@ -257,7 +297,14 @@ export function EnterpriseTurnCredits({
   const hasResponseAccounting = Boolean(responseAccounting);
 
   useEffect(() => {
-    if (hubMode || !submission || hasResponseAccounting) return undefined;
+    if (
+      hubMode ||
+      !submission ||
+      hasResponseAccounting ||
+      (failed && !hasPartialActivity)
+    ) {
+      return undefined;
+    }
     const currentResolved = resolvedRef.current;
     if (
       currentResolved &&
@@ -335,7 +382,15 @@ export function EnterpriseTurnCredits({
       active = false;
       if (timer !== undefined) clearTimeout(timer);
     };
-  }, [data?.id, ended, hasResponseAccounting, hubMode, submission]);
+  }, [
+    data?.id,
+    ended,
+    failed,
+    hasPartialActivity,
+    hasResponseAccounting,
+    hubMode,
+    submission,
+  ]);
 
   const scope = hubMode ? null : responseAccounting || resolved;
   const scopeRef = useRef<TurnScope | null>(scope);
@@ -377,7 +432,6 @@ export function EnterpriseTurnCredits({
   const anchorRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const lastIdentityRef = useRef<string>("");
-  const usageSummary = readUsageSummary(data);
 
   useEffect(() => {
     if (!receiptOpen || !usageSummary.modelName) return undefined;
@@ -504,7 +558,8 @@ export function EnterpriseTurnCredits({
       hubMode ||
       !activeScope ||
       !activeBindings.length ||
-      !hasEnterpriseCalls
+      !hasEnterpriseCalls ||
+      (failed && !hasPartialActivity)
     ) {
       return undefined;
     }
@@ -575,6 +630,11 @@ export function EnterpriseTurnCredits({
           return;
         }
 
+        if (failed && !remotePending && !hasRequests) {
+          setState({ status: "settled" });
+          return;
+        }
+
         if (settlementAttempts < MAX_SETTLEMENT_POLLS) {
           settlementAttempts += 1;
           setState((prev) => ({
@@ -611,7 +671,15 @@ export function EnterpriseTurnCredits({
       active = false;
       if (timer !== undefined) clearTimeout(timer);
     };
-  }, [hasEnterpriseCalls, hubMode, identity, retry, turnActive]);
+  }, [
+    failed,
+    hasEnterpriseCalls,
+    hasPartialActivity,
+    hubMode,
+    identity,
+    retry,
+    turnActive,
+  ]);
 
   if (hubMode || !scope || !bindings.length || !hasEnterpriseCalls) {
     return null;
@@ -620,6 +688,9 @@ export function EnterpriseTurnCredits({
   const hasPositiveCharge = Boolean(
     state.charged && creditMicros(state.charged) > 0n,
   );
+  if (failed && !hasPositiveCharge) {
+    return null;
+  }
   const showSettlingPlaceholder =
     state.status === "settling" && !hasPositiveCharge;
   const formattedCharge = state.charged

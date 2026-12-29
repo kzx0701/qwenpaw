@@ -42,7 +42,9 @@ export function ServiceCard({
         tilt={0}
         layoutId={reducedMotion ? undefined : surfaceId}
         style={{ borderRadius: 20 }}
-        className={styles.card}
+        className={`${styles.card} ${
+          onConfigure ? styles.clickable : ""
+        }`.trim()}
         onClick={(event) => {
           if (
             !(event.target instanceof Element) ||

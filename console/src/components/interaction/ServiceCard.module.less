@@ -1,5 +1,5 @@
 .card {
-  cursor: pointer;
+  cursor: default;
   padding: var(--app-space-5);
   height: 100%;
   border: 1px solid var(--app-border-subtle);
@@ -8,6 +8,9 @@
   --reflection-highlight: var(--app-accent-faint);
   --reflection-silver: transparent;
   --reflection-shadow: transparent;
+}
+.clickable {
+  cursor: pointer;
 }
 .heading {
   display: flex;
@@ -65,6 +68,20 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--app-space-2);
+  margin-inline-start: auto;
+
+  &:only-child {
+    width: 100%;
+
+    > button:first-child {
+      margin-inline-start: calc(-1 * var(--app-space-2));
+    }
+
+    :global(.ant-switch),
+    :global(.qwenpaw-switch) {
+      margin-inline-start: auto;
+    }
+  }
 }
 
 @media (max-width: 768px) {

@@ -500,11 +500,12 @@ function MCPPage() {
                 actions={
                   <Button
                     type="text"
-                    title={t("mcp.tools")}
                     aria-label={t("mcp.tools")}
                     icon={<Wrench size={16} />}
                     onClick={() => setPolicyKey(client.key)}
-                  />
+                  >
+                    {t("mcp.tools")}
+                  </Button>
                 }
                 onToggle={() => handleToggleEnabled(client)}
               />
@@ -522,20 +523,24 @@ function MCPPage() {
   return (
     <div className={styles.mcpPage}>
       <PageHeader
+        className={styles.mcpHeader}
         current={t("mcp.title")}
         extra={
-          ready && !enterpriseTab ? (
-            <Button
-              type="primary"
-              icon={<Plus size={14} />}
-              onClick={() => setCreateModalOpen(true)}
-            >
-              {t("mcp.create")}
-            </Button>
-          ) : undefined
+          <div className={styles.headerActions}>
+            {ready && !enterpriseTab ? (
+              <Button
+                type="primary"
+                icon={<Plus size={14} />}
+                onClick={() => setCreateModalOpen(true)}
+              >
+                {t("mcp.create")}
+              </Button>
+            ) : null}
+          </div>
         }
       />
       <Tabs
+        className={styles.pageTabs}
         activeKey={pageTab}
         onChange={(tab) => {
           setPolicyKey(null);
