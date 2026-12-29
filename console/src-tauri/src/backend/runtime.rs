@@ -106,6 +106,32 @@ pub(super) fn client() -> Result<reqwest::Client, String> {
         .map_err(|err| err.to_string())
 }
 
+// [NEWDEE] Strip Windows verbatim extended-length prefixes (`\\?\D:\...`,
+// `\\?\UNC\...`) produced by `Path::canonicalize()` so downstream Python/Web
+// file preview URLs never receive `//?/D:/...` (where `?` truncates the URL).
+fn strip_windows_verbatim_prefix_str(value: &str) -> String {
+    if let Some(rest) = value.strip_prefix(r"\\?\") {
+        if rest.len() >= 4 && rest[..4].eq_ignore_ascii_case(r"UNC\") {
+            return format!(r"\\{}", &rest[4..]);
+        }
+        let bytes = rest.as_bytes();
+        if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+            return rest.to_string();
+        }
+    }
+    value.to_string()
+}
+
+fn strip_windows_verbatim_prefix(path: PathBuf) -> PathBuf {
+    let raw = path.to_string_lossy();
+    let cleaned = strip_windows_verbatim_prefix_str(&raw);
+    if cleaned == raw {
+        path
+    } else {
+        PathBuf::from(cleaned)
+    }
+}
+
 pub(crate) fn directory() -> Result<PathBuf, String> {
     let home = dirs::home_dir().ok_or("Home directory unavailable")?;
     let working = std::env::var("QWENPAW_WORKING_DIR")
@@ -135,14 +161,13 @@ pub(crate) fn directory() -> Result<PathBuf, String> {
             working.display()
         )
     })?;
-    let directory = working
-        .canonicalize()
-        .map_err(|err| {
-            format!(
-                "Cannot resolve working directory {}: {err}",
-                working.display()
-            )
-        })?
+    let canonical = working.canonicalize().map_err(|err| {
+        format!(
+            "Cannot resolve working directory {}: {err}",
+            working.display()
+        )
+    })?;
+    let directory = strip_windows_verbatim_prefix(canonical)
         .join("runtime")
         .join("shared");
     std::fs::create_dir_all(&directory).map_err(|err| {
@@ -519,5 +544,42 @@ impl Runtime {
             installation.to_string_lossy().as_bytes(),
         )
         .map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::strip_windows_verbatim_prefix_str;
+
+    #[test]
+    fn strips_windows_verbatim_drive_and_unc_prefixes() {
+        assert_eq!(
+            strip_windows_verbatim_prefix_str(r"\\?\D:\Users\demo\.qwenpaw"),
+            r"D:\Users\demo\.qwenpaw"
+        );
+        assert_eq!(
+            strip_windows_verbatim_prefix_str(r"\\?\UNC\fileserver\share\qwenpaw"),
+            r"\\fileserver\share\qwenpaw"
+        );
+        assert_eq!(
+            strip_windows_verbatim_prefix_str(r"\\?\unc\fileserver\share\qwenpaw"),
+            r"\\fileserver\share\qwenpaw"
+        );
+    }
+
+    #[test]
+    fn preserves_regular_and_volume_guid_paths() {
+        assert_eq!(
+            strip_windows_verbatim_prefix_str("/Users/demo/.qwenpaw"),
+            "/Users/demo/.qwenpaw"
+        );
+        assert_eq!(
+            strip_windows_verbatim_prefix_str(r"C:\Users\demo\.qwenpaw"),
+            r"C:\Users\demo\.qwenpaw"
+        );
+        assert_eq!(
+            strip_windows_verbatim_prefix_str(r"\\?\Volume{1234-5678}\data"),
+            r"\\?\Volume{1234-5678}\data"
+        );
     }
 }
