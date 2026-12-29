@@ -256,3 +256,9 @@
 | console/src/stores/sidebarStore.test.ts | 同步更新侧边栏默认快捷导航 `DEFAULT_FOCUS_ITEM_IDS` 单测断言 | `[NEWDEE]` | 寇子轩 | 2026-12-25 |
 | console/src/layouts/SidebarSettingsPanel.tsx | 隐藏左下角快捷菜单「外观」子菜单中的「桌面模式」按钮 | `[NEWDEE]` | 寇子轩 | 2026-12-25 |
 | console/src/layouts/SidebarSettingsPanel.test.tsx | 同步更新左下角快捷菜单「外观」子菜单隐藏「桌面模式」按钮的单测断言 | `[NEWDEE]` | 寇子轩 | 2026-12-25 |
+| console/src/pages/Agent/MCP/index.tsx | 统一 MCP 顶栏固定高度操作槽，将企业 MCP 卡片底部工具按钮改为带文案的「工具&权限」并与启用开关左右对称对齐 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/pages/Agent/MCP/index.module.less | 融合 MCP 顶栏与标签栏为单一吸顶头部与贯通分割线，锁定顶栏高度防切换 Tab 跳动，统一 24px/16px 对齐基线，并使搜索框与分段筛选器像素级等高同圆角 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/components/interaction/ServiceCard.tsx | 仅在传入 `onConfigure` 时为卡片容器添加 `.clickable` 指针样式，避免不可点击的企业 MCP 卡片误显示手型光标 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/components/interaction/ServiceCard.module.less | 修复无「配置」按钮时底部 `.trailing` 塌陷至左下角的问题，支持单子项时左侧按钮与右侧开关自动两端对齐 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/pages/EnterpriseHub/TurnCredits.tsx | 识别模型调用失败态，无有效产出/用量时跳过账单轮询并隐藏「核算中 / 待确认」胶囊；多步中途失败仅在确认正向扣费后展示实际积分 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/pages/EnterpriseHub/TurnCredits.test.tsx | 补充模型调用直接失败、运行中转失败及多步中途失败的积分胶囊单测断言 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |

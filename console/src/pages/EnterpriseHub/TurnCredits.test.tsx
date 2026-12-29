@@ -449,4 +449,148 @@ describe("EnterpriseTurnCredits", () => {
     });
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
   });
+
+  it("hides metering pill and skips polling when a model call fails with no output", async () => {
+    attachEnterpriseSubmission({ session_id: "sess-1" }, "default");
+    mocks.getTurnScope.mockResolvedValue({
+      schema_version: 2,
+      conversation_key: "conv-fail",
+      turn_id: "turn-fail",
+      hub_bindings: [{ hub_id: "hub-1", user_id: "user-1" }],
+      running_calls: 0,
+      running_turns: 0,
+      calls: [{ provider_id: "newdee-enterprise-hub" }],
+    });
+
+    const { container } = render(
+      <HubModeContext.Provider value={false}>
+        <EnterpriseTurnCredits
+          isLast
+          data={{
+            id: "resp-fail",
+            status: "failed",
+            error: { code: "UnprocessableEntityError", message: "Error 422" },
+            output: [],
+          }}
+        />
+      </HubModeContext.Provider>,
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(container.textContent).toBe("");
+    expect(screen.queryByText("核算中")).toBeNull();
+    expect(mocks.getTurnScope).not.toHaveBeenCalled();
+    expect(mocks.getConversationUsage).not.toHaveBeenCalled();
+  });
+
+  it("clears metering pill immediately when an in-progress turn transitions to failed", async () => {
+    attachEnterpriseSubmission({ session_id: "sess-1" }, "default");
+    mocks.getTurnScope.mockResolvedValue({
+      schema_version: 2,
+      conversation_key: "conv-fail-live",
+      turn_id: "turn-fail-live",
+      hub_bindings: [{ hub_id: "hub-1", user_id: "user-1" }],
+      running_calls: 1,
+      running_turns: 1,
+      calls: [{ provider_id: "newdee-enterprise-hub" }],
+    });
+    mocks.getConversationUsage.mockResolvedValue({
+      requests: 0,
+      pending_requests: 0,
+      credits: { charged: "0.000000" },
+    });
+
+    const { container, rerender } = render(
+      <HubModeContext.Provider value={false}>
+        <EnterpriseTurnCredits
+          isLast
+          data={{ id: "resp-fail-live", status: "in_progress" }}
+        />
+      </HubModeContext.Provider>,
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getByText("核算中")).toBeTruthy();
+
+    rerender(
+      <HubModeContext.Provider value={false}>
+        <EnterpriseTurnCredits
+          isLast
+          data={{
+            id: "resp-fail-live",
+            status: "failed",
+            error: { code: "UnprocessableEntityError", message: "Error 422" },
+            output: [],
+          }}
+        />
+      </HubModeContext.Provider>,
+    );
+
+    expect(container.textContent).toBe("");
+    expect(screen.queryByText("核算中")).toBeNull();
+
+    mocks.getConversationUsage.mockClear();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(mocks.getConversationUsage).not.toHaveBeenCalled();
+  });
+
+  it("never shows metering on a partially failed turn, displaying credits only if positive charge settled", async () => {
+    let resolveUsage!: (value: {
+      requests: number;
+      pending_requests: number;
+      credits: { charged: string };
+    }) => void;
+    mocks.getConversationUsage.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveUsage = resolve;
+        }),
+    );
+
+    const { container } = render(
+      <HubModeContext.Provider value={false}>
+        <EnterpriseTurnCredits
+          data={{
+            id: "resp-partial-fail",
+            status: "failed",
+            error: { code: "APIConnectionError", message: "dropped" },
+            output: [{ type: "message", role: "assistant" }],
+            usage: {
+              total_tokens: 320,
+              accounting: {
+                schema_version: 2,
+                conversation_key: "conv-partial",
+                turn_id: "turn-partial",
+                hub_bindings: [{ hub_id: "hub-1", user_id: "user-1" }],
+              },
+            },
+          }}
+        />
+      </HubModeContext.Provider>,
+    );
+
+    // While waiting for settlement on a failed turn, never show 核算中.
+    expect(container.textContent).toBe("");
+    expect(screen.queryByText("核算中")).toBeNull();
+
+    await act(async () => {
+      resolveUsage({
+        requests: 1,
+        pending_requests: 0,
+        credits: { charged: "0.170000" },
+      });
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText("0.17")).toBeTruthy();
+    expect(screen.getByText("积分")).toBeTruthy();
+  });
 });

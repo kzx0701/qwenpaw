@@ -6,6 +6,150 @@
   font-size: var(--app-font-body);
   flex-direction: column;
   height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.mcpPage .mcpHeader {
+  padding: 18px 24px 4px;
+  border-bottom: 0;
+
+  @media (max-width: 768px) {
+    padding: 12px 16px 2px;
+  }
+
+  @media (max-width: 520px) {
+    > div:last-child:has(.headerActions:empty) {
+      display: none;
+    }
+  }
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: var(
+    --qwenpaw-control-height,
+    max(36px, calc(36px * var(--app-font-scale)))
+  );
+}
+
+:global([data-core-settings="true"])
+  .mcpPage
+  :global([data-page-header]).mcpHeader {
+  padding: 8px 16px 4px;
+  border-bottom: 0;
+}
+
+.pageTabs {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+
+  > :global(.qwenpaw-tabs-nav),
+  > :global(.ant-tabs-nav) {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0 24px;
+    background: var(--app-glass);
+    backdrop-filter: blur(16px);
+
+    &::before {
+      left: 0;
+      right: 0;
+      border-bottom: 1px solid var(--app-border-subtle);
+    }
+  }
+
+  :global(.qwenpaw-tabs-tab),
+  :global(.ant-tabs-tab) {
+    min-height: max(42px, calc(42px * var(--app-font-scale)));
+    padding: 9px 0 11px;
+    font-size: var(--app-font-body);
+    font-weight: 500;
+    color: var(--app-text-secondary);
+
+    &:hover {
+      color: var(--app-accent-text);
+    }
+  }
+
+  :global(.qwenpaw-tabs-tab + .qwenpaw-tabs-tab),
+  :global(.ant-tabs-tab + .ant-tabs-tab) {
+    margin-inline-start: 28px;
+  }
+
+  :global(.qwenpaw-tabs-tab-active .qwenpaw-tabs-tab-btn),
+  :global(.ant-tabs-tab-active .ant-tabs-tab-btn) {
+    color: var(--app-accent-text);
+    font-weight: 600;
+  }
+
+  :global(.qwenpaw-tabs-ink-bar),
+  :global(.ant-tabs-ink-bar) {
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--app-accent);
+  }
+
+  > :global(.qwenpaw-tabs-content-holder),
+  > :global(.ant-tabs-content-holder) {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 20px 24px 28px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  > :global(.qwenpaw-tabs-content-holder) > :global(.qwenpaw-tabs-content),
+  > :global(.ant-tabs-content-holder) > :global(.ant-tabs-content) {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  :global(.qwenpaw-tabs-tabpane-active),
+  :global(.ant-tabs-tabpane-active) {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  .pageTabs {
+    > :global(.qwenpaw-tabs-nav),
+    > :global(.ant-tabs-nav) {
+      padding: 0 16px;
+    }
+
+    > :global(.qwenpaw-tabs-content-holder),
+    > :global(.ant-tabs-content-holder) {
+      padding: 16px 16px 24px;
+    }
+  }
+}
+
+:global([data-core-settings="true"]) .pageTabs {
+  > :global(.qwenpaw-tabs-nav),
+  > :global(.ant-tabs-nav) {
+    padding: 0 16px;
+    background: transparent;
+    backdrop-filter: none;
+  }
+
+  > :global(.qwenpaw-tabs-content-holder),
+  > :global(.ant-tabs-content-holder) {
+    padding: 16px 16px 24px;
+  }
 }
 
 .mcpSections {
@@ -13,9 +157,9 @@
   min-width: 0;
   flex: 1;
   flex-direction: column;
-  gap: 20px;
-  padding: 20px;
-  overflow: auto;
+  gap: 24px;
+  padding: 0;
+  overflow: visible;
 }
 
 .mcpSection {
@@ -142,6 +286,8 @@
 
 .emptyState {
   flex: 1;
+  min-height: 280px;
+  padding: 32px 0 48px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -425,13 +571,19 @@
 }
 
 .loading {
+  flex: 1;
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   text-align: center;
-  padding: 60px;
+  padding: 48px 0;
   color: var(--app-text-tertiary);
 }
 
 .loadWarning {
-  margin: 0 16px 16px;
+  margin: 0 0 16px;
 }
 
 .modalFooter {
@@ -1023,7 +1175,7 @@
 
   .mcpGrid {
     grid-template-columns: 1fr;
-    padding: 12px 16px;
+    padding: 0;
   }
 
   .cardFooter {
@@ -1041,18 +1193,25 @@
 /* Page-specific settings refinement. */
 
 .mcpSections {
-  padding: 8px 16px 24px;
-  gap: 28px;
+  padding: 0;
+  gap: 24px;
 }
 .mcpSection {
   padding: 0;
-  background: transparent;
   border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.sectionHeader > div:last-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .mcpGrid,
 .providerGrid {
   gap: 16px;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  padding: 0;
 }
 .providerCard {
   padding: 20px;
@@ -1072,59 +1231,56 @@
   font-family: ui-monospace, monospace;
   font-size: var(--app-font-caption);
 }
-@media (max-width: 600px) {
-  .mcpSections {
-    padding-inline: 0;
-  }
-}
-
-.mcpSection {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-.sectionHeader > div:last-child {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.mcpGrid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-  gap: 16px;
-  padding: 0;
-}
-.mcpSections {
-  overflow: visible;
-  padding: 8px 16px 24px;
-}
-@media (max-width: 600px) {
-  .mcpSections {
-    padding-inline: 0;
-  }
-}
 
 .collectionToolbar {
+  --mcp-control-height: var(
+    --qwenpaw-control-height,
+    max(36px, calc(36px * var(--app-font-scale)))
+  );
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  margin: 0 16px 24px;
+  margin: 0 0 20px;
+
   > :first-child {
-    flex: 0 1 360px;
+    flex: 0 1 340px;
     min-width: 0;
     max-width: 100%;
   }
+
   > :last-child {
     margin-inline-start: auto;
+  }
+
+  :global(.qwenpaw-segmented),
+  :global(.ant-segmented) {
+    padding: 3px;
+    border-radius: 10px;
+  }
+
+  :global(.qwenpaw-segmented-item),
+  :global(.ant-segmented-item) {
+    border-radius: 7px;
+  }
+
+  :global(.qwenpaw-segmented-item-label),
+  :global(.ant-segmented-item-label) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(var(--mcp-control-height) - 6px);
+    line-height: calc(var(--mcp-control-height) - 6px);
+    padding-inline: 14px;
   }
 }
 @media (max-width: 600px) {
   .collectionToolbar {
-    margin-inline: 0;
-
     > :first-child {
       flex-basis: 100%;
+    }
+    > :last-child {
+      margin-inline-start: 0;
     }
   }
 }
