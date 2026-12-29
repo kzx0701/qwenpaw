@@ -422,3 +422,247 @@ class TestLegacyQaDisable:
             getattr(cfg.agents.profiles[LEGACY_QA_AGENT_ID], "enabled", True)
             is False
         )
+
+
+# ---------------------------------------------------------------------------
+# ensure_lightweight_agent_exists
+# ---------------------------------------------------------------------------
+
+
+class TestEnsureLightweightAgent:
+    def test_exception_swallowed(self, monkeypatch):
+        monkeypatch.setattr(
+            migration,
+            "_do_ensure_lightweight_agent",
+            lambda: (_ for _ in ()).throw(RuntimeError("boom")),
+        )
+        migration.ensure_lightweight_agent_exists()  # must not raise
+
+    def test_creates_lightweight_agent_when_missing(
+        self,
+        working_dir,
+        monkeypatch,
+    ):
+        from qwenpaw.constant import (
+            LIGHTWEIGHT_AGENT_ID,
+            LIGHTWEIGHT_AGENT_TEMPLATE,
+        )
+
+        cfg = _config(
+            {"default": _ref("default", str(working_dir / "workspaces/default"))},
+        )
+        cfg.agents.active_agent = "default"
+        cfg.agents.language = "zh"
+        monkeypatch.setattr(migration, "load_config", lambda: cfg)
+        saved_configs = []
+        saved_agents = []
+        monkeypatch.setattr(
+            migration,
+            "save_config",
+            lambda c: saved_configs.append(c),
+        )
+        monkeypatch.setattr(
+            migration,
+            "save_agent_config",
+            lambda aid, ac: saved_agents.append((aid, ac)),
+        )
+
+        migration.ensure_lightweight_agent_exists()
+
+        assert LIGHTWEIGHT_AGENT_ID in cfg.agents.profiles
+        ref = cfg.agents.profiles[LIGHTWEIGHT_AGENT_ID]
+        assert ref.enabled is True
+        assert cfg.agents.active_agent == "default"
+        lw_ws = working_dir / "workspaces" / LIGHTWEIGHT_AGENT_ID
+        assert lw_ws.is_dir()
+        assert (lw_ws / "chats.json").is_file()
+        assert (lw_ws / "jobs.json").is_file()
+        assert len(saved_configs) == 1
+        assert len(saved_agents) == 1
+        agent_id, agent_cfg = saved_agents[0]
+        assert agent_id == LIGHTWEIGHT_AGENT_ID
+        assert agent_cfg.name == "快捷智能体"
+        assert agent_cfg.template_id == LIGHTWEIGHT_AGENT_TEMPLATE
+
+    def test_existing_enabled_lightweight_agent_noop(
+        self,
+        working_dir,
+        monkeypatch,
+    ):
+        from qwenpaw.constant import LIGHTWEIGHT_AGENT_ID
+
+        lw_ws = working_dir / "ws" / LIGHTWEIGHT_AGENT_ID
+        cfg = _config(
+            {
+                LIGHTWEIGHT_AGENT_ID: _ref(
+                    LIGHTWEIGHT_AGENT_ID,
+                    str(lw_ws),
+                ),
+            },
+        )
+        monkeypatch.setattr(migration, "load_config", lambda: cfg)
+        saved_configs = []
+        saved_agents = []
+        monkeypatch.setattr(
+            migration,
+            "save_config",
+            lambda c: saved_configs.append(c),
+        )
+        monkeypatch.setattr(
+            migration,
+            "save_agent_config",
+            lambda aid, ac: saved_agents.append((aid, ac)),
+        )
+
+        migration.ensure_lightweight_agent_exists()
+
+        assert saved_configs == []
+        assert saved_agents == []
+        assert (lw_ws / "chats.json").is_file()
+
+    def test_existing_disabled_lightweight_agent_is_reenabled(
+        self,
+        working_dir,
+        monkeypatch,
+    ):
+        from qwenpaw.constant import LIGHTWEIGHT_AGENT_ID
+
+        lw_ws = working_dir / "ws" / LIGHTWEIGHT_AGENT_ID
+        ref = _ref(LIGHTWEIGHT_AGENT_ID, str(lw_ws))
+        ref.enabled = False
+        cfg = _config({LIGHTWEIGHT_AGENT_ID: ref})
+        monkeypatch.setattr(migration, "load_config", lambda: cfg)
+        saved_configs = []
+        saved_agents = []
+        monkeypatch.setattr(
+            migration,
+            "save_config",
+            lambda c: saved_configs.append(c),
+        )
+        monkeypatch.setattr(
+            migration,
+            "save_agent_config",
+            lambda aid, ac: saved_agents.append((aid, ac)),
+        )
+
+        migration.ensure_lightweight_agent_exists()
+
+        assert cfg.agents.profiles[LIGHTWEIGHT_AGENT_ID].enabled is True
+        assert len(saved_configs) == 1
+        assert saved_agents == []
+
+    def test_skips_when_workspace_owned_by_other_agent(
+        self,
+        working_dir,
+        monkeypatch,
+    ):
+        from qwenpaw.constant import LIGHTWEIGHT_AGENT_ID
+
+        lw_ws = working_dir / "workspaces" / LIGHTWEIGHT_AGENT_ID
+        cfg = _config({"custom": _ref("custom", str(lw_ws))})
+        monkeypatch.setattr(migration, "load_config", lambda: cfg)
+        saved_configs = []
+        monkeypatch.setattr(
+            migration,
+            "save_config",
+            lambda c: saved_configs.append(c),
+        )
+
+        migration.ensure_lightweight_agent_exists()
+
+        assert LIGHTWEIGHT_AGENT_ID not in cfg.agents.profiles
+        assert saved_configs == []
+
+
+class TestWindowsVerbatimPathNormalization:
+    def test_strip_windows_extended_prefix_variants(self):
+        from qwenpaw.constant import strip_windows_extended_prefix
+
+        assert (
+            strip_windows_extended_prefix(r"\\?\D:\Users\demo\.qwenpaw")
+            == r"D:\Users\demo\.qwenpaw"
+        )
+        assert (
+            strip_windows_extended_prefix("//?/D:/Users/demo/media/a.png")
+            == "D:/Users/demo/media/a.png"
+        )
+        assert (
+            strip_windows_extended_prefix("/?/D:/Users/demo/media/a.png")
+            == "D:/Users/demo/media/a.png"
+        )
+        assert (
+            strip_windows_extended_prefix(r"\\?\UNC\server\share\qwenpaw")
+            == r"\\server\share\qwenpaw"
+        )
+        assert (
+            strip_windows_extended_prefix(r"\\?\Volume{1234}\data")
+            == r"\\?\Volume{1234}\data"
+        )
+        assert (
+            strip_windows_extended_prefix("/Users/demo/.qwenpaw")
+            == "/Users/demo/.qwenpaw"
+        )
+
+    def test_migrate_windows_verbatim_workspace_dirs_heals_config_and_agent_json(
+        self,
+        working_dir,
+        monkeypatch,
+    ):
+        ws = working_dir / "workspaces" / "default"
+        ws.mkdir(parents=True)
+        agent_json = ws / "agent.json"
+        agent_json.write_text(
+            json.dumps(
+                {
+                    "id": "default",
+                    "workspace_dir": r"\\?\D:\Users\demo\.qwenpaw\workspaces\default",
+                },
+            ),
+            encoding="utf-8",
+        )
+        cfg = _config(
+            {
+                "default": _ref(
+                    "default",
+                    r"\\?\D:\Users\demo\.qwenpaw\workspaces\default",
+                ),
+                "local": _ref("local", str(ws)),
+            },
+        )
+        monkeypatch.setattr(migration, "load_config", lambda: cfg)
+        saved = []
+        monkeypatch.setattr(
+            migration,
+            "save_config",
+            lambda c: saved.append(c),
+        )
+
+        # Also verify agent.json at local ws gets healed when workspace_dir inside it has \\?\
+        migration._migrate_windows_verbatim_workspace_dirs()
+
+        assert (
+            cfg.agents.profiles["default"].workspace_dir
+            == r"D:\Users\demo\.qwenpaw\workspaces\default"
+        )
+        assert len(saved) == 1
+        healed = json.loads(agent_json.read_text(encoding="utf-8"))
+        assert (
+            healed["workspace_dir"]
+            == r"D:\Users\demo\.qwenpaw\workspaces\default"
+        )
+
+    def test_ensure_url_scheme_and_image_freezing_strip_windows_verbatim(self):
+        from qwenpaw._compat.message import _ensure_url_scheme
+        from qwenpaw.agents.utils.image_freezing import _local_path_from_url
+
+        res1 = _ensure_url_scheme("//?/D:/workspace/media/a.png")
+        res2 = _ensure_url_scheme("/?/D:/workspace/media/a.png")
+        assert res1.startswith("file:///")
+        assert res1.endswith("/D:/workspace/media/a.png")
+        assert "?" not in res1
+        assert res2.startswith("file:///")
+        assert res2.endswith("/D:/workspace/media/a.png")
+        assert "?" not in res2
+        local = _local_path_from_url("//?/D:/workspace/media/a.png")
+        assert local is not None
+        assert "?" not in str(local)

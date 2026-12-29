@@ -65,6 +65,7 @@ def init_env(monkeypatch, tmp_path):
     migration_calls = []
     for name in (
         "ensure_default_agent_exists",
+        "ensure_lightweight_agent_exists",
         "ensure_qa_agent_exists",
         "migrate_legacy_skills_to_skill_pool",
     ):
@@ -220,6 +221,7 @@ class TestDefaultsPath:
         assert init_env["migration_calls"] == [
             "ensure_default_agent_exists",
             "migrate_legacy_skills_to_skill_pool",
+            "ensure_lightweight_agent_exists",
             "ensure_qa_agent_exists",
         ]
 

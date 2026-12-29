@@ -713,8 +713,12 @@ async def post_console_upload(
 
     path = (media_dir / stored_name).resolve()
     path.write_bytes(data)
+    # [NEWDEE] Strip Windows verbatim extended-length prefix (e.g. `/?/D:/...`)
+    # so `/api/files/preview/...` URLs are never truncated at `?`.
+    from ...constant import strip_windows_extended_prefix
+
     return {
-        "url": path.as_posix(),
+        "url": strip_windows_extended_prefix(path.as_posix()),
         "file_name": safe_name,
         "size": len(data),
     }

@@ -7,7 +7,7 @@ from urllib.parse import unquote
 from fastapi import APIRouter, HTTPException
 from starlette.responses import FileResponse
 
-from qwenpaw.constant import WORKING_DIR
+from qwenpaw.constant import WORKING_DIR, strip_windows_extended_prefix
 from qwenpaw.security.tool_guard.guardians.file_guardian import (
     FilePathToolGuardian,
     _normalize_path,
@@ -15,7 +15,9 @@ from qwenpaw.security.tool_guard.guardians.file_guardian import (
 
 router = APIRouter(prefix="/files", tags=["files"])
 
-_ALLOWED_ROOT: Path = WORKING_DIR.resolve()
+_ALLOWED_ROOT: Path = Path(
+    strip_windows_extended_prefix(str(WORKING_DIR.resolve())),
+)
 
 # Reuse the FileGuard sensitive path detection for the preview endpoint.
 _file_guardian = FilePathToolGuardian()
@@ -41,7 +43,8 @@ def _check_path(path: Path) -> str | None:
     (e.g. media produced by tools) stored outside the workspace.
     The sensitive-file guard is **always** enforced.
     """
-    resolved = path.resolve()
+    resolved = Path(strip_windows_extended_prefix(str(path.resolve())))
+    allowed_root = Path(strip_windows_extended_prefix(str(_ALLOWED_ROOT)))
     # 1. Must not be a FileGuard-sensitive path.
     normalized = _normalize_path(str(resolved))
     # pylint: disable-next=protected-access
@@ -50,7 +53,7 @@ def _check_path(path: Path) -> str | None:
     # 2. Workspace scope check (skippable via config).
     if not _is_preview_outside_workspace_allowed():
         if not (
-            resolved == _ALLOWED_ROOT or resolved.is_relative_to(_ALLOWED_ROOT)
+            resolved == allowed_root or resolved.is_relative_to(allowed_root)
         ):
             return "OUTSIDE_WORKSPACE"
     return None
@@ -65,7 +68,7 @@ def preview_file(
     filepath: str,
 ):
     """Preview file."""
-    normalized = unquote(filepath)
+    normalized = strip_windows_extended_prefix(unquote(filepath))
 
     # Normalize /C:/... to C:/... on Windows.
     if (

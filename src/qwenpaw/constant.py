@@ -79,19 +79,62 @@ CUSTOM_AGENT_STARTUP_CONCURRENCY = EnvVarLoader.get_int(
 )
 
 
+# [NEWDEE] Strip Windows verbatim extended-length prefixes (`\\?\`, `//?/`, `/?/`)
+# so resolved working dirs and preview URLs never contain `?` before drive letters.
+def strip_windows_extended_prefix(value: str) -> str:
+    """Strip Windows verbatim extended-length prefixes from a path string."""
+    if not value:
+        return value
+    if value[:8].casefold() == "\\\\?\\unc\\":
+        return "\\\\" + value[8:]
+    if value[:8].casefold() == "//?/unc/":
+        return "//" + value[8:]
+    if value[:7].casefold() == "/?/unc/":
+        return "//" + value[7:]
+    if (
+        len(value) >= 6
+        and value.startswith("\\\\?\\")
+        and value[4].isalpha()
+        and value[5] == ":"
+    ):
+        return value[4:]
+    if (
+        len(value) >= 6
+        and value.startswith("//?/")
+        and value[4].isalpha()
+        and value[5] == ":"
+    ):
+        return value[4:]
+    if (
+        len(value) >= 5
+        and value.startswith("/?/")
+        and value[3].isalpha()
+        and value[4] == ":"
+    ):
+        return value[3:]
+    return value
+
+
+def _normalize_dir_path(raw: str) -> Path:
+    cleaned = strip_windows_extended_prefix(raw)
+    resolved = Path(cleaned).expanduser().resolve()
+    stripped = strip_windows_extended_prefix(str(resolved))
+    return Path(stripped) if stripped != str(resolved) else resolved
+
+
 # WORKING_DIR priority:
 # 1. QWENPAW_WORKING_DIR env var is set → use it
 # 2. ~/.copaw exists (legacy installation) → use it as-is
 # 3. Default → ~/.qwenpaw
 _explicit_working_dir = EnvVarLoader.get_str("QWENPAW_WORKING_DIR")
 if _explicit_working_dir:
-    WORKING_DIR = Path(_explicit_working_dir).expanduser().resolve()
+    WORKING_DIR = _normalize_dir_path(_explicit_working_dir)
 else:
     _legacy_copaw_dir = Path("~/.copaw").expanduser()
     if _legacy_copaw_dir.exists():
-        WORKING_DIR = _legacy_copaw_dir.resolve()
+        WORKING_DIR = _normalize_dir_path(str(_legacy_copaw_dir))
     else:
-        WORKING_DIR = Path("~/.qwenpaw").expanduser().resolve()
+        WORKING_DIR = _normalize_dir_path("~/.qwenpaw")
 # Load user-level .env (e.g. ~/.qwenpaw/.env) after WORKING_DIR is resolved.
 # Repo root .env was loaded at the top of this module; it takes precedence
 # over the user-level file because load_dotenv(..., override=False) keeps
@@ -100,15 +143,11 @@ _user_env_path = WORKING_DIR / ".env"
 if not os.environ.get("QWENPAW_RUNTIME_ID") and _user_env_path.exists():
     load_dotenv(_user_env_path)
 
-SECRET_DIR = (
-    Path(
-        EnvVarLoader.get_str(
-            "QWENPAW_SECRET_DIR",
-            f"{WORKING_DIR}.secret",
-        ),
-    )
-    .expanduser()
-    .resolve()
+SECRET_DIR = _normalize_dir_path(
+    EnvVarLoader.get_str(
+        "QWENPAW_SECRET_DIR",
+        f"{WORKING_DIR}.secret",
+    ),
 )
 
 # Env key for overriding the OS keychain account used for the master key.
