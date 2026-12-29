@@ -62,7 +62,13 @@ export const chatApi = {
     if (!filename) return "";
     if (filename.startsWith("http://") || filename.startsWith("https://"))
       return filename;
-    const cleaned = filename.replace(/\\/g, "/").replace(/^\/+/, "");
+    // [NEWDEE] Strip Windows verbatim extended-length prefixes (`\\?\D:\...`,
+    // `//?/D:/...`, `/?/D:/...`, `?/D:/...`) so `?` never splits the preview URL.
+    const cleaned = filename
+      .replace(/\\/g, "/")
+      .replace(/^\/{0,2}\?\/UNC\//i, "//")
+      .replace(/^\/{0,2}\?\/([a-zA-Z]:\/)/, "$1")
+      .replace(/^\/+/, "");
     const path = `${FILES_PREVIEW}/${cleaned}`;
     const url = getApiUrl(path);
 

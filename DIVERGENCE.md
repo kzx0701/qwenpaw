@@ -262,3 +262,20 @@
 | console/src/components/interaction/ServiceCard.module.less | 修复无「配置」按钮时底部 `.trailing` 塌陷至左下角的问题，支持单子项时左侧按钮与右侧开关自动两端对齐 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
 | console/src/pages/EnterpriseHub/TurnCredits.tsx | 识别模型调用失败态，无有效产出/用量时跳过账单轮询并隐藏「核算中 / 待确认」胶囊；多步中途失败仅在确认正向扣费后展示实际积分 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
 | console/src/pages/EnterpriseHub/TurnCredits.test.tsx | 补充模型调用直接失败、运行中转失败及多步中途失败的积分胶囊单测断言 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| src/qwenpaw/app/migration.py | 新增 `ensure_lightweight_agent_exists()`，在启动及初始化阶段为全新安装与老版本升级工作区自动补建并启用内置 `lightweight`（快捷智能体）档案，保留已有自定义配置与路径冲突保护 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| src/qwenpaw/app/_app.py | 在应用启动迁移链（`migrate_legacy_skills_to_skill_pool` 之后）调用 `ensure_lightweight_agent_exists()` | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| src/qwenpaw/cli/init_cmd.py | 在 `qwenpaw init` 初始化流程中同步调用 `ensure_lightweight_agent_exists()` | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| tests/unit/app/test_migration.py | 新增 `TestEnsureLightweightAgent` 5 项单测，覆盖缺失补建、已启用幂等、历史禁用自动恢复、路径冲突跳过及异常兜底 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| tests/unit/app/test_provider_startup_offload.py | 启动 offload 单测中同步 patch `ensure_lightweight_agent_exists` | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| tests/unit/cli/test_init_cmd.py | 更新 `init_cmd` 启动迁移步骤顺序单测以包含 `ensure_lightweight_agent_exists` | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src-tauri/src/backend/runtime.rs | Windows 下对 `working.canonicalize()` 剥离 `\\?\` / `\\?\UNC\` 扩展路径前缀再传入 `QWENPAW_WORKING_DIR`，并补充单元测试 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| src/qwenpaw/constant.py | 新增 `strip_windows_extended_prefix` 并在解析 `WORKING_DIR` / `SECRET_DIR` 时剥离 Windows `\\?\` / `//?/` / `/?/` 前缀 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| src/qwenpaw/app/migration.py | 新增 `_migrate_windows_verbatim_workspace_dirs()`，启动时自动清理存量 `config.json` 与 `agent.json` 中已持久化的 `\\?\` 路径前缀 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| src/qwenpaw/app/routers/console.py | `/console/upload` 返回路径前剥离 Windows `\\?\` / `/?/` 前缀，避免预览地址出现 `?/D:/...` 被 `?` 截断 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| src/qwenpaw/app/routers/files.py | 文件预览接口及 `_ALLOWED_ROOT` 范围校验统一剥离 Windows 扩展路径前缀，避免 `is_relative_to` 误报 `OUTSIDE_WORKSPACE` | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| src/qwenpaw/_compat/message.py | `_ensure_url_scheme` 解析本地路径前剥离 Windows 扩展路径前缀 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| src/qwenpaw/agents/utils/image_freezing.py | `_local_path_from_url` 解析本地图片前剥离 Windows 扩展路径前缀 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/api/modules/chat.ts | `filePreviewUrl` 兜底剥离 Windows `\\?\` / `//?/` / `/?/` / `?/` 扩展路径前缀 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/pages/Chat/utils.ts | `toStoredName` 在按 `?` 切分查询参数前兜底剥离异常 `?/D:/...` / `//?/D:/...` 前缀 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/api/modules/chat.test.ts | 补充 `filePreviewUrl` 处理 Windows 扩展路径前缀的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/pages/Chat/utils.test.ts | 补充 `toStoredName` 恢复异常 `?/D:/...` 与 `//?/D:/...` 预览 URL 的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
