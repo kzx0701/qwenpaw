@@ -164,3 +164,85 @@ it("delegates failed hydration retry without bypassing the SDK loader", async ()
   expect(surface).not.toBeVisible();
   expect(screen.getByRole("alert")).toHaveTextContent("chat.historyLoadFailed");
 });
+
+// [NEWDEE] Warm/cached session switches must not flash the header/composer blank
+// while still keeping ReadyChatWelcome hidden and surface inert until hydration finishes.
+it("keeps the surface visible without a loading pill when switching to a cached warm session", async () => {
+  const session = { id: "warm", name: "warm", messages: [] };
+  const adapter = createSdkSessionAdapter({
+    getSession: async () => session,
+    getSessionList: async () => [],
+    updateSession: async () => [],
+    removeSession: async () => [],
+    createSession: async () => ({ session, sessions: [session] }),
+    hasCachedSession: (id) => id === "warm",
+  });
+  render(
+    <ChatSessionTransition adapter={adapter} sessionId="warm" onRetry={vi.fn()}>
+      <div>Active header and composer</div>
+      <ReadyChatWelcome adapter={adapter} sessionId="warm">
+        <div>Welcome</div>
+      </ReadyChatWelcome>
+    </ChatSessionTransition>,
+  );
+
+  const surface = screen.getByText("Active header and composer").parentElement!;
+  expect(surface).toBeVisible();
+  expect(surface).toHaveAttribute("data-message-hydrating", "true");
+  expect(surface.inert).toBe(true);
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByText("Welcome")).toBeNull();
+
+  await act(async () => {
+    await adapter.api.getSession("warm");
+  });
+  expect(surface.inert).toBe(false);
+  expect(surface).not.toHaveAttribute("data-message-hydrating");
+  expect(screen.getByText("Welcome")).toBeVisible();
+});
+
+it("suppresses Welcome for non-empty sessions and re-enters hydrating on revisit via markReloading", async () => {
+  const nonEmptySession = {
+    id: "history-chat",
+    name: "history-chat",
+    messages: [{ id: "m1" } as never],
+  };
+  const adapter = createSdkSessionAdapter({
+    getSession: async () => nonEmptySession,
+    getSessionList: async () => [],
+    updateSession: async () => [],
+    removeSession: async () => [],
+    createSession: async () => ({
+      session: nonEmptySession,
+      sessions: [nonEmptySession],
+    }),
+    hasCachedSession: (id) => id === "history-chat",
+  });
+
+  render(
+    <ChatSessionTransition
+      adapter={adapter}
+      sessionId="history-chat"
+      onRetry={vi.fn()}
+    >
+      <div>History surface</div>
+      <ReadyChatWelcome adapter={adapter} sessionId="history-chat">
+        <div>Welcome</div>
+      </ReadyChatWelcome>
+    </ChatSessionTransition>,
+  );
+
+  const surface = screen.getByText("History surface").parentElement!;
+  await act(async () => {
+    await adapter.api.getSession("history-chat");
+  });
+  expect(surface).not.toHaveAttribute("data-message-hydrating");
+  expect(screen.queryByText("Welcome")).toBeNull();
+
+  act(() => {
+    adapter.markReloading("history-chat");
+  });
+  expect(surface).toBeVisible();
+  expect(surface).toHaveAttribute("data-message-hydrating", "true");
+  expect(screen.queryByText("Welcome")).toBeNull();
+});

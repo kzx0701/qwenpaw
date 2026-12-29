@@ -100,4 +100,43 @@ describe("SDK session hydration boundary", () => {
     await adapter.api.removeSession({ id: "created" });
     expect(adapter.isReady("created")).toBe(false);
   });
+
+  // [NEWDEE] Cached sessions remain visually warm during sub-millisecond SDK
+  // re-hydration while isReady() still strictly gates submission/queue execution.
+  it("reports cached sessions as warm while keeping isReady gated until hydration completes", async () => {
+    const history = deferred<ReturnType<typeof session>>();
+    const adapter = createSdkSessionAdapter({
+      ...source(vi.fn(() => history.promise)),
+      hasCachedSession: (id) => id === "cached-chat",
+    });
+
+    expect(adapter.isReady("cached-chat")).toBe(false);
+    expect(adapter.isWarm("cached-chat")).toBe(true);
+    expect(adapter.isWarm("cold-chat")).toBe(false);
+
+    const load = adapter.api.getSession("cached-chat");
+    expect(adapter.isReady("cached-chat")).toBe(false);
+    expect(adapter.isWarm("cached-chat")).toBe(true);
+
+    history.resolve(session("cached-chat"));
+    await load;
+    expect(adapter.isReady("cached-chat")).toBe(true);
+    expect(adapter.isWarm("cached-chat")).toBe(true);
+  });
+
+  it("clears non-empty tracking via markEmpty when a conversation is cleared", async () => {
+    const adapter = createSdkSessionAdapter(
+      source(
+        vi.fn(async () => ({
+          ...session("chat-clear"),
+          messages: [{ id: "m1" } as never],
+        })),
+      ),
+    );
+    await adapter.api.getSession("chat-clear");
+    expect(adapter.hasMessages("chat-clear")).toBe(true);
+
+    adapter.markEmpty("chat-clear");
+    expect(adapter.hasMessages("chat-clear")).toBe(false);
+  });
 });

@@ -601,7 +601,8 @@ class SessionApi implements IAgentScopeRuntimeWebUISessionAPI {
   // LRU cache for fully-converted sessions (avoids re-fetching on switch-back)
   // ---------------------------------------------------------------------------
 
-  private static readonly CONVERTED_CACHE_MAX = 10;
+  // [NEWDEE] Keep up to 24 recent converted sessions warm in memory for instant switching.
+  private static readonly CONVERTED_CACHE_MAX = 24;
   private static readonly CONVERTED_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
   /** LRU cache: backendId → { session, timestamp, updatedAt } */
@@ -660,6 +661,65 @@ class SessionApi implements IAgentScopeRuntimeWebUISessionAPI {
   /** Invalidate the converted cache for a session (call after sending a message). */
   invalidateConvertedCache(backendId: string): void {
     this.convertedSessionCache.delete(backendId);
+  }
+
+  /**
+   * [NEWDEE] Synchronously check whether ``sessionId`` is already warm in
+   * memory within the active owner epoch (either via ``preloadSession`` or
+   * ``convertedSessionCache``), so UI transitions can avoid hiding the entire
+   * chat surface during sub-millisecond cached hydrations.
+   */
+  hasCachedSession(
+    sessionId?: string | null,
+    owner: SessionOwnerToken = this.getActiveOwner(),
+  ): boolean {
+    if (!sessionId || sessionId === "new" || !this.isActiveOwner(owner)) {
+      return false;
+    }
+    const cachedResult = this.sessionResultCache.get(sessionId);
+    if (
+      cachedResult &&
+      this.isActiveOwner(cachedResult.owner) &&
+      this.getEffectiveSessionId(sessionId) ===
+        ((cachedResult.session as ExtendedSession).realId ??
+          cachedResult.session.id)
+    ) {
+      return true;
+    }
+    const existing = this.findSession(sessionId);
+    if (existing?.generating) return false;
+    const backendId =
+      existing?.realId ?? (isLocalTimestamp(sessionId) ? null : sessionId);
+    if (!backendId) return false;
+    if ([sessionId, backendId].some((id) => id && loadPendingUserMessage(id))) {
+      return false;
+    }
+    const entry = this.convertedSessionCache.get(backendId);
+    if (!entry) return false;
+    if (Date.now() - entry.timestamp > SessionApi.CONVERTED_CACHE_TTL) {
+      return false;
+    }
+    const currentUpdatedAt = existing?.updatedAt;
+    if (
+      currentUpdatedAt &&
+      (!entry.updatedAt || currentUpdatedAt > entry.updatedAt)
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * [NEWDEE] Optional host callback invoked synchronously in the same React
+   * batch right before navigating to another session, letting ChatPage clear
+   * the active message list so SDK's `<Bubble.List key={currentSessionId}>`
+   * never wastefully re-mounts the previous session's messages under the new key.
+   */
+  onBeforeSessionNavigate: ((targetSessionId: string) => void) | null = null;
+
+  prepareSessionNavigation(targetSessionId?: string | null): void {
+    if (!targetSessionId) return;
+    this.onBeforeSessionNavigate?.(targetSessionId);
   }
 
   /**
@@ -891,9 +951,12 @@ class SessionApi implements IAgentScopeRuntimeWebUISessionAPI {
   }
 
   /** Bind SDK callbacks to their mounted Agent, including late effect calls. */
-  bindToOwner(): IAgentScopeRuntimeWebUISessionAPI {
+  bindToOwner(): IAgentScopeRuntimeWebUISessionAPI & {
+    hasCachedSession: (id: string) => boolean;
+  } {
     const owner = this.getActiveOwner();
     return {
+      hasCachedSession: (id) => this.hasCachedSession(id, owner),
       getSessionList: async () =>
         this.isActiveOwner(owner) ? this.getSessionList() : [],
       getSession: async (id) => {

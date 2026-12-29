@@ -96,17 +96,17 @@ const ChatSessionInitializer: React.FC = () => {
             const targetUrl = buildChatPath(effectiveId);
             sessionApi.trackNavigatedSession(effectiveId);
             sessionApi.preferredChatId = effectiveId;
+            sessionApi.prepareSessionNavigation?.(effectiveId);
             navigate(targetUrl, { replace: true });
           })
           .catch((err) => {
             if (err?.name === "AbortError") return;
             if (controller.signal.aborted) return;
-            navigate(
-              buildChatPath(sessionApi.getEffectiveSessionId(sessionId)),
-              {
-                replace: true,
-              },
-            );
+            const fallbackId = sessionApi.getEffectiveSessionId(sessionId);
+            sessionApi.prepareSessionNavigation?.(fallbackId);
+            navigate(buildChatPath(fallbackId), {
+              replace: true,
+            });
           })
           .finally(() => {
             if (!controller.signal.aborted) {
