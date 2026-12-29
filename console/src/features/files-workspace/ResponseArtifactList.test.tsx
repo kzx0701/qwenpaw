@@ -398,4 +398,58 @@ describe("ResponseArtifactList", () => {
 
     expect(container).toBeEmptyDOMElement();
   });
+
+  // [NEWDEE] Keep final delivered artifacts clean by hiding intermediate file IO
+  // when send_file_to_user succeeded, and hiding OS temp / companion tmp_* scratch files.
+  it("shows only sent deliverables when send_file_to_user succeeded alongside intermediate file writes", () => {
+    render(
+      <ResponseArtifactList
+        messages={[
+          ...successfulFileIo("build_report.py"),
+          ...successfulFileIo("part1.html"),
+          ...successfulFileIo("reports/final_report.html"),
+          ...successfulSendFile("reports/final_report.html"),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("final_report.html")).toBeInTheDocument();
+    expect(screen.getByText("已发送")).toBeInTheDocument();
+    expect(screen.queryByText("build_report.py")).not.toBeInTheDocument();
+    expect(screen.queryByText("part1.html")).not.toBeInTheDocument();
+  });
+
+  it("hides OS temporary scratch scripts and companion tmp_* files when no send_file_to_user ran", () => {
+    render(
+      <ResponseArtifactList
+        messages={[
+          ...successfulFileIo("/tmp/gen_chart.py"),
+          ...successfulFileIo("/var/folders/ab/cd/T/helper.py"),
+          ...successfulFileIo("C:\\Users\\demo\\AppData\\Local\\Temp\\run.py"),
+          ...successfulFileIo("tmp_verify.py"),
+          ...successfulFileIo("reports/quarterly.xlsx"),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("quarterly.xlsx")).toBeInTheDocument();
+    expect(screen.queryByText("gen_chart.py")).not.toBeInTheDocument();
+    expect(screen.queryByText("helper.py")).not.toBeInTheDocument();
+    expect(screen.queryByText("run.py")).not.toBeInTheDocument();
+    expect(screen.queryByText("tmp_verify.py")).not.toBeInTheDocument();
+  });
+
+  it("falls back to workspace file writes when send_file_to_user failed", () => {
+    render(
+      <ResponseArtifactList
+        messages={[
+          ...successfulFileIo("reports/draft.docx"),
+          ...failedSendFile("reports/missing.docx"),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("draft.docx")).toBeInTheDocument();
+    expect(screen.getByText("已新增")).toBeInTheDocument();
+  });
 });

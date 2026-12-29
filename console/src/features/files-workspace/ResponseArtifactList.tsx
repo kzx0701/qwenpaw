@@ -46,6 +46,31 @@ const FAILED_STATES = new Set([
   "interrupted",
   "rejected",
 ]);
+// [NEWDEE] Detect OS temp directories and transient scratch filenames so
+// intermediate scripts/chunks do not pollute the delivered artifact cards.
+const OS_TEMP_DIR_PATTERNS = [
+  /\/appdata\/local\/temp\//i,
+  /^\/(?:private\/)?var\/folders\/[^/]+\/[^/]+\/t\//i,
+];
+const TMP_PREFIX_BASENAME_RE = /^(?:tmp|temp|_tmp|_temp)[_.-]/i;
+
+function isOsTempScratchPath(path: string): boolean {
+  const normalized = path.trim().replace(/\\/g, "/");
+  if (OS_TEMP_DIR_PATTERNS.some((pattern) => pattern.test(normalized))) {
+    return true;
+  }
+  if (
+    /^\/(?:private\/)?tmp\//i.test(normalized) &&
+    !/\/workspaces\//i.test(normalized)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isCompanionScratchFile(name: string): boolean {
+  return TMP_PREFIX_BASENAME_RE.test(name);
+}
 
 function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object"
@@ -197,7 +222,8 @@ function hasDeliveredFile(output: unknown): boolean {
 }
 
 function extractResponseArtifacts(messages: unknown): ResponseArtifact[] {
-  const artifacts = new Map<string, ResponseArtifact>();
+  const sentArtifacts = new Map<string, ResponseArtifact>();
+  const fileIoArtifacts = new Map<string, ResponseArtifact>();
   for (const value of mergeArtifactToolMessages(messages)) {
     const item = record(value);
     if (!item) continue;
@@ -223,8 +249,9 @@ function extractResponseArtifacts(messages: unknown): ResponseArtifact[] {
     const toolName =
       firstString(callData, ["name"]) || firstString(item, ["name"]);
     const normalized = normalizedToolName(toolName);
+    const isSendFile = normalized === SEND_FILE_TOOL;
 
-    if (normalized === SEND_FILE_TOOL) {
+    if (isSendFile) {
       if (!hasDeliveredFile(resultData.output)) continue;
     } else if (!FILE_IO_TOOLS.has(normalized)) {
       continue;
@@ -240,16 +267,35 @@ function extractResponseArtifacts(messages: unknown): ResponseArtifact[] {
     if (!target) continue;
     const name = path.replace(/\\/g, "/").split("/").pop() || "file";
     const id = `${target.source}:${target.path}`;
-    artifacts.delete(id);
-    artifacts.set(id, {
+    const entry: ResponseArtifact = {
       id,
       name,
       path,
       target,
       toolName,
-    });
+    };
+
+    if (isSendFile) {
+      sentArtifacts.delete(id);
+      sentArtifacts.set(id, entry);
+    } else if (!isOsTempScratchPath(path)) {
+      fileIoArtifacts.delete(id);
+      fileIoArtifacts.set(id, entry);
+    }
   }
-  return Array.from(artifacts.values()).reverse();
+
+  // [NEWDEE] When the turn explicitly delivered final artifact(s) via
+  // send_file_to_user, surface only those deliverables instead of mixing in
+  // intermediate write_file/edit_file helper scripts or split drafts.
+  if (sentArtifacts.size > 0) {
+    return Array.from(sentArtifacts.values()).reverse();
+  }
+
+  const fallback = Array.from(fileIoArtifacts.values()).reverse();
+  const nonScratch = fallback.filter(
+    (artifact) => !isCompanionScratchFile(artifact.name),
+  );
+  return nonScratch.length > 0 ? nonScratch : fallback;
 }
 
 const CHANGE_LABEL_KEY: Record<ArtifactChange, string> = {
