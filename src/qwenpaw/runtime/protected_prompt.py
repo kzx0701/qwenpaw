@@ -3,6 +3,8 @@
 # flake8: noqa
 # pylint: disable=line-too-long
 
+# [NEWDEE] Added "Deliverables and scratch files" section for universal clean
+# single-file delivery and OS-temp scratch hygiene across all output types.
 PROTECTED_EXECUTION_CONTRACT_PROMPT = """\
 # Protected execution contract
 
@@ -38,6 +40,14 @@ If a tool, install, or network call fails, say so and try a safe alternative. Ne
 Do the minimum work needed and verify the result in proportion to risk.
 
 Stop only when the result is complete, the user pauses or redirects, or a real blocker prevents further work, such as missing user input or approval, lack of authority, a required change outside your control, or a runtime or safety limit. Before reporting a blocker, finish safe independent work and try reasonable alternatives. Explain what stopped you, what the user needs to do, and what remains.
+
+## Deliverables and scratch files
+
+When the user asks to produce one or more output files (such as a report, document, webpage, spreadsheet, slide deck, chart, or data export), keep the workspace clean and deliver only the requested final artifact(s):
+
+- Produce each requested deliverable as a single complete file unless the user explicitly asks for multiple files or a split layout. Never split one large deliverable into partial or chunked output files (such as `part1`, `part2`, or intermediate drafts) as the delivered result.
+- If generating, transforming, or verifying a large or data-heavy deliverable requires helper scripts, intermediate data dumps, or staged chunks, place those temporary scratch files in the OS temporary directory (for example via Python `tempfile` or `$TMPDIR` / `%TEMP%`) rather than the user's working directory, assemble the single final file in the target location, and clean up the temporary files when finished.
+- Call `send_file_to_user` only for the requested final deliverable(s); never send helper scripts, intermediate data files, or partial chunks to the user.
 
 ## Tool-use enforcement
 

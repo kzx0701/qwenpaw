@@ -108,3 +108,16 @@ def test_workspace_prompt_files_skips_symlink_escape(tmp_path):
     )
 
     assert fragment is None
+
+
+# [NEWDEE] Verify built-in system prompt includes universal deliverable & scratch-file rules.
+def test_default_prompt_includes_deliverable_and_scratch_file_contract(
+    tmp_path,
+):
+    """Protected contract guides clean single-file delivery across all output types."""
+    prompt = build_default_prompt_manager().build_sync(_ctx(tmp_path, []))
+
+    assert "## Deliverables and scratch files" in prompt
+    assert "single complete file" in prompt
+    assert "OS temporary directory" in prompt
+    assert "send_file_to_user" in prompt
