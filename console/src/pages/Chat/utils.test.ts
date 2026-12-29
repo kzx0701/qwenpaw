@@ -297,6 +297,16 @@ describe("toStoredName", () => {
       "http://host/files/preview//D:/workspace/qpaw/media/p01.jpg?token=abc",
       "D:/workspace/qpaw/media/p01.jpg",
     ],
+    [
+      "recovers Windows drive path when malformed ?/ prefix precedes drive letter",
+      "http://127.0.0.1:63991/api/files/preview/?/D:/workspace/qpaw/media/p01.jpg?token=abc",
+      "D:/workspace/qpaw/media/p01.jpg",
+    ],
+    [
+      "recovers Windows drive path when //?/ prefix precedes drive letter",
+      "http://127.0.0.1:63991/api/files/preview//?/D:/workspace/qpaw/media/p01.jpg",
+      "D:/workspace/qpaw/media/p01.jpg",
+    ],
   ])("%s", (_: string, input: string, expected: string) => {
     expect(toStoredName(input)).toBe(expected);
   });

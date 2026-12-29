@@ -28,6 +28,7 @@ from agentscope.message import (
     URLSource,
 )
 
+from ..constant import strip_windows_extended_prefix
 from ..utils.media_paths import media_basename
 
 _MODALITY_DEFAULT_MIME = {
@@ -49,6 +50,7 @@ def _ensure_url_scheme(url: str) -> str:
     filename on disk.  Then uses ``file://`` + raw path (not
     ``Path.as_uri()``) to avoid re-encoding.
     """
+    url = strip_windows_extended_prefix(url)
     if url.startswith(("/", "~")):
         resolved = str(Path(unquote(url)).expanduser().resolve())
     elif len(url) >= 3 and url[1] == ":" and url[2] in ("/", "\\"):
@@ -58,7 +60,7 @@ def _ensure_url_scheme(url: str) -> str:
     else:
         return url
 
-    resolved = resolved.replace("\\", "/")
+    resolved = strip_windows_extended_prefix(resolved).replace("\\", "/")
     if resolved.startswith("//"):
         # UNC path: \\server\share\... -> file://server/share/...
         return "file://" + resolved.lstrip("/")

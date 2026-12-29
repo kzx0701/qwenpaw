@@ -65,6 +65,11 @@ async def test_lifespan_initializes_provider_manager_in_worker_thread(
         "migrate_legacy_skills_to_skill_pool",
         lambda: None,
     )
+    monkeypatch.setattr(
+        app_module,
+        "ensure_lightweight_agent_exists",
+        lambda: None,
+    )
     monkeypatch.setattr(app_module, "ensure_qa_agent_exists", lambda: None)
 
     try:
@@ -140,6 +145,11 @@ async def test_lifespan_initializes_local_model_manager_in_worker_thread(
     monkeypatch.setattr(
         app_module,
         "migrate_legacy_skills_to_skill_pool",
+        lambda: None,
+    )
+    monkeypatch.setattr(
+        app_module,
+        "ensure_lightweight_agent_exists",
         lambda: None,
     )
     monkeypatch.setattr(app_module, "ensure_qa_agent_exists", lambda: None)

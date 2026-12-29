@@ -17,6 +17,7 @@ from agentscope.message import (
 )
 from PIL import Image, UnidentifiedImageError
 
+from ...constant import strip_windows_extended_prefix
 from ...providers.capping_formatter import MAX_INLINE_MEDIA_BYTES
 from ...utils.io_utils import run_sync_io
 
@@ -66,6 +67,7 @@ def validate_image_bytes(
 
 def _local_path_from_url(url: str) -> Path | None:
     """Resolve a local URL or path without treating remote URLs as local."""
+    url = strip_windows_extended_prefix(url)
     parsed = urlparse(url)
     if parsed.scheme == "file":
         if (
@@ -78,9 +80,11 @@ def _local_path_from_url(url: str) -> Path | None:
             raw_path = f"//{parsed.netloc}{parsed.path}"
         else:
             raw_path = parsed.path
-        return Path(url2pathname(unquote(raw_path)))
+        return Path(
+            strip_windows_extended_prefix(url2pathname(unquote(raw_path))),
+        )
     if parsed.scheme == "":
-        raw = unquote(url)
+        raw = strip_windows_extended_prefix(unquote(url))
         if (
             len(raw) >= 4
             and raw[0] == "/"
@@ -91,7 +95,7 @@ def _local_path_from_url(url: str) -> Path | None:
             raw = raw[1:]
         return Path(raw).expanduser()
     if len(parsed.scheme) == 1 and parsed.scheme.isalpha():
-        return Path(unquote(url))
+        return Path(strip_windows_extended_prefix(unquote(url)))
     return None
 
 

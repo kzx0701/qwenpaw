@@ -153,6 +153,9 @@ export function toStoredName(v: string): string {
   const idx = v.indexOf(marker);
   if (idx !== -1) {
     let rest = v.slice(idx + marker.length);
+    // [NEWDEE] Strip malformed Windows verbatim extended-length prefix
+    // (`?/D:/...`, `/?/D:/...`, `//?/D:/...`) before splitting query params on `?`.
+    rest = rest.replace(/^\/{0,2}\?\/([a-zA-Z]:[\\/])/, "$1");
     const q = rest.indexOf("?");
     if (q !== -1) rest = rest.slice(0, q);
     const h = rest.indexOf("#");

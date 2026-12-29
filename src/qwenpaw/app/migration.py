@@ -19,12 +19,15 @@ from ..config.config import (
     AgentsConfig,
     AgentsLLMRoutingConfig,
     AgentsRunningConfig,
+    LightweightAgentConfig,
     save_agent_config,
 )
 from ..constant import (
     BUILTIN_QA_AGENT_ID,
     LEGACY_QA_AGENT_ID,
+    LIGHTWEIGHT_AGENT_ID,
     WORKING_DIR,
+    strip_windows_extended_prefix,
 )
 from ..config.utils import load_config, save_config
 
@@ -686,6 +689,61 @@ def _migrate_workspace_profile_brand_typo() -> None:
                 tmp_path.unlink(missing_ok=True)
 
 
+def _migrate_windows_verbatim_workspace_dirs() -> None:
+    """Strip legacy Windows ``\\\\?\\`` prefixes persisted in agent workspace_dir."""
+    config = load_config()
+    changed = False
+    for agent_id, agent_ref in config.agents.profiles.items():
+        raw_dir = getattr(agent_ref, "workspace_dir", "") or ""
+        cleaned_dir = strip_windows_extended_prefix(raw_dir)
+        if cleaned_dir != raw_dir:
+            agent_ref.workspace_dir = cleaned_dir
+            changed = True
+            logger.info(
+                "Normalized Windows verbatim workspace_dir for agent %r",
+                agent_id,
+            )
+
+        agent_json = Path(cleaned_dir).expanduser() / "agent.json"
+        if not agent_json.is_file():
+            continue
+        try:
+            payload = json.loads(agent_json.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        raw_agent_ws = payload.get("workspace_dir")
+        if not isinstance(raw_agent_ws, str):
+            continue
+        cleaned_agent_ws = strip_windows_extended_prefix(raw_agent_ws)
+        if cleaned_agent_ws == raw_agent_ws:
+            continue
+        payload["workspace_dir"] = cleaned_agent_ws
+        tmp_path = agent_json.with_suffix(".json.tmp")
+        try:
+            tmp_path.write_text(
+                json.dumps(payload, indent=2, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            tmp_path.replace(agent_json)
+            logger.info(
+                "Normalized Windows verbatim workspace_dir in %s",
+                agent_json,
+            )
+        except OSError as exc:
+            logger.debug(
+                "Skipped normalizing workspace_dir in %s: %s",
+                agent_json,
+                exc,
+            )
+            if tmp_path.exists():
+                tmp_path.unlink(missing_ok=True)
+
+    if changed:
+        save_config(config)
+
+
 def ensure_default_agent_exists() -> None:
     """Ensure that the default agent exists in config.
 
@@ -696,6 +754,7 @@ def ensure_default_agent_exists() -> None:
     try:
         _do_ensure_default_agent()
         _migrate_workspace_profile_brand_typo()
+        _migrate_windows_verbatim_workspace_dirs()
     except Exception as e:
         logger.error(
             f"Failed to ensure default agent exists: {e}. "
@@ -931,4 +990,112 @@ def _do_ensure_qa_agent() -> None:
     logger.info(
         "Created builtin QA agent with workspace: %s",
         qa_workspace,
+    )
+
+
+# [NEWDEE] Ensure the built-in lightweight ("快捷智能体") agent exists for both
+# fresh installs and existing upgraded workspaces on startup.
+def ensure_lightweight_agent_exists() -> None:
+    """Ensure the builtin lightweight agent profile and workspace exist.
+
+    Called on startup and during ``qwenpaw init`` so both new installs and
+    upgraded workspaces have the permanent builtin quick agent ready without
+    relying on a manual lazy-create trigger. Existing user customizations to
+    the lightweight agent are preserved; if an upgraded profile was previously
+    disabled, it is re-enabled.
+
+    Note:
+        This function catches all exceptions internally and never raises.
+        Errors are logged for graceful degradation.
+    """
+    try:
+        _do_ensure_lightweight_agent()
+    except Exception as e:
+        logger.error(
+            f"Failed to ensure lightweight agent exists: {e}. "
+            "Lightweight agent may not be available.",
+            exc_info=True,
+        )
+
+
+def _do_ensure_lightweight_agent() -> None:
+    """Internal implementation of lightweight agent initialization."""
+    from ..agents.utils import normalize_agent_language
+    from .routers.agents import (
+        _build_lightweight_agent_profile,
+        _initialize_agent_workspace,
+    )
+
+    config = load_config()
+    lw_id = LIGHTWEIGHT_AGENT_ID
+
+    if lw_id in config.agents.profiles:
+        agent_ref = config.agents.profiles[lw_id]
+        lw_workspace = Path(agent_ref.workspace_dir).expanduser()
+        lw_workspace.mkdir(parents=True, exist_ok=True)
+        _ensure_workspace_json_files(lw_workspace, "lightweight agent")
+        if getattr(agent_ref, "enabled", True) is False:
+            agent_ref.enabled = True
+            save_config(config)
+            logger.info(
+                "Re-enabled builtin lightweight agent profile %r",
+                lw_id,
+            )
+        return
+
+    lw_workspace = Path(
+        f"{WORKING_DIR}/workspaces/{lw_id}",
+    ).expanduser()
+
+    other_id = _other_agent_owns_workspace(
+        config.agents.profiles,
+        lw_workspace,
+        lw_id,
+    )
+    if other_id is not None:
+        logger.warning(
+            "Skipping builtin lightweight profile %r: workspace %s is "
+            "already used by agent %r. Point that agent to another directory "
+            "or remove it from config before the builtin lightweight slot "
+            "can be created.",
+            lw_id,
+            lw_workspace,
+            other_id,
+        )
+        return
+
+    lw_workspace.mkdir(parents=True, exist_ok=True)
+    _ensure_workspace_json_files(lw_workspace, "lightweight agent")
+
+    defaults = (
+        getattr(config.agents, "lightweight_agent", None)
+        or LightweightAgentConfig()
+    )
+    language = normalize_agent_language(
+        getattr(config.agents, "language", None) or "zh",
+    )
+    agent_config = _build_lightweight_agent_profile(
+        defaults=defaults,
+        workspace_dir=lw_workspace,
+        language=language,
+    )
+    _initialize_agent_workspace(
+        lw_workspace,
+        skill_names=list(defaults.skill_names),
+        language=language,
+        apply_md_templates=False,
+        create_skills_dir=bool(defaults.skill_names),
+        create_memory_dir=defaults.memory.memory_enabled,
+    )
+
+    config.agents.profiles[lw_id] = AgentProfileRef(
+        id=lw_id,
+        workspace_dir=str(lw_workspace),
+        enabled=True,
+    )
+    save_config(config)
+    save_agent_config(lw_id, agent_config)
+    logger.info(
+        "Created builtin lightweight agent with workspace: %s",
+        lw_workspace,
     )
