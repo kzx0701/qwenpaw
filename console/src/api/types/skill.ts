@@ -19,6 +19,8 @@ export interface SkillSpec {
   tags?: string[];
   last_updated?: string;
   emoji?: string;
+  // [NEWDEE] Protected built-in skills cannot be deleted from workspaces.
+  protected?: boolean;
 }
 
 export interface SkillDetail extends SkillSpec {
@@ -48,6 +50,8 @@ export interface PoolSkillSpec {
   emoji?: string;
   auto_sync?: boolean;
   auto_update?: boolean;
+  // [NEWDEE] Protected built-in skills cannot be deleted from the skill pool.
+  protected?: boolean;
 }
 
 export interface PoolSkillDetail extends PoolSkillSpec {

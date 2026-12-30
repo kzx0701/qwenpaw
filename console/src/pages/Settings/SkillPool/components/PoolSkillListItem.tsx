@@ -125,17 +125,19 @@ export function PoolSkillListItem({
         >
           {t("skillPool.broadcast")}
         </Button>
-        <Button
-          danger
-          className={styles.deleteButton}
-          disabled={batchModeEnabled}
-          onClick={(e) => {
-            e.stopPropagation();
-            void onDelete(skill);
-          }}
-        >
-          {t("skillPool.delete")}
-        </Button>
+        {!skill.protected && (
+          <Button
+            danger
+            className={styles.deleteButton}
+            disabled={batchModeEnabled}
+            onClick={(e) => {
+              e.stopPropagation();
+              void onDelete(skill);
+            }}
+          >
+            {t("skillPool.delete")}
+          </Button>
+        )}
       </div>
     </div>
   );

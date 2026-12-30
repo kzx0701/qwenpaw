@@ -89,4 +89,14 @@ describe("PoolSkillCard click handling", () => {
       screen.queryByRole("button", { name: "common.actions" }),
     ).not.toBeInTheDocument();
   });
+
+  it("hides the delete actions menu for protected built-in skills", () => {
+    renderCard({
+      skill: { name: "newdee-creator", source: "builtin", protected: true },
+    });
+
+    expect(
+      screen.queryByRole("button", { name: "common.actions" }),
+    ).not.toBeInTheDocument();
+  });
 });

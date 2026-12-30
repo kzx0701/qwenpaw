@@ -15,7 +15,7 @@ interface SkillListItemProps {
   onSelect: () => void;
   onClick: () => void;
   onToggleEnabled: () => Promise<void>;
-  onDelete: () => void;
+  onDelete?: () => void;
 }
 
 export function SkillListItem({
@@ -133,16 +133,18 @@ export function SkillListItem({
             onChange={onToggleEnabled}
           />
         </span>
-        <Button
-          danger
-          disabled={batchModeEnabled}
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete();
-          }}
-        >
-          {t("common.delete")}
-        </Button>
+        {onDelete && (
+          <Button
+            danger
+            disabled={batchModeEnabled}
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete();
+            }}
+          >
+            {t("common.delete")}
+          </Button>
+        )}
       </div>
     </motion.div>
   );
