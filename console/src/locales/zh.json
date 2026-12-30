@@ -2974,6 +2974,7 @@
       "output": "最大输出",
       "manualHint": "没有找到需要的模型？可以手动添加。",
       "discovered": "发现 {{count}} 个新候选模型，尚未加入选择器。",
+      "refreshed": "已从企业中心刷新 {{count}} 个模型。",
       "probeFinished": "探测已完成，能力信息已刷新。",
       "autoValue": "自动：{{value}}",
       "autoUnknown": "自动：待确认",

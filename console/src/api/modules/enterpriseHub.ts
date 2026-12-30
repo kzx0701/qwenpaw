@@ -146,6 +146,12 @@ export const enterpriseHubApi = {
     return res;
   },
 
+  refreshCatalog: () =>
+    request<{ ok: boolean; count: number; changed: boolean }>(
+      "/newdee-enterprise-hub/refresh-catalog",
+      { method: "POST" },
+    ),
+
   connect: (body: HubConnectPayload) =>
     request<HubConnectResult>("/newdee-enterprise-hub/connect", {
       method: "POST",

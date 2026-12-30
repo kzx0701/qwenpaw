@@ -22,6 +22,7 @@ from ...services.enterprise_hub import (
     is_valid_submission_id,
     is_valid_usage_ref,
     load_connection,
+    refresh_catalog,
     turn_scopes,
 )
 
@@ -56,6 +57,18 @@ class PersonalConnectBody(BaseModel):
 @router.get("/status")
 async def enterprise_hub_status(request: Request):
     return await get_status(request)
+
+
+@router.post("/refresh-catalog")
+async def enterprise_hub_refresh_catalog():
+    """Pull the latest model catalog from the connected Enterprise Hub."""
+    if load_connection() is None:
+        raise HTTPException(status_code=409, detail="hub_not_connected")
+    try:
+        models, changed = await refresh_catalog()
+    except HubError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return {"ok": True, "count": len(models), "changed": changed}
 
 
 @router.get("/conversation-usage")

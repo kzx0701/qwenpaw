@@ -28,7 +28,9 @@ import httpx
 from ..constant import WORKING_DIR
 from ..drivers.constants import ENTERPRISE_HUB_MCP_OWNER
 from ..hooks.base import LifecycleHook
+from ..providers.model_info import ModelInfo
 from ..providers.provider_manager import ProviderManager
+from ..providers.thinking import ThinkingControl
 from ..runtime.hooks import HookContext, HookResult
 from ..runtime.phases import Phase
 from ..security.secret_store import decrypt, encrypt
@@ -172,6 +174,14 @@ def models_from_catalog(catalog: Any) -> list[dict[str, Any]]:
         if multiplier is not None:
             item["effective_credit_multiplier"] = str(multiplier)
             item["name"] = f"{item['name']} · ×{multiplier}"
+        control = row.get("thinking_control")
+        if isinstance(control, dict):
+            try:
+                item["thinking_control"] = ThinkingControl.model_validate(
+                    control,
+                ).model_dump()
+            except ValueError:
+                pass
         result.append(item)
     if not result:
         raise HubError("server_error_empty_catalog")
@@ -705,44 +715,102 @@ def is_valid_usage_ref(value: str) -> bool:
     return bool(_REF_RE.fullmatch(value))
 
 
-async def refresh_catalog() -> None:
-    """Refresh enterprise provider model list and usage identity from Hub."""
+async def refresh_catalog() -> tuple[list[dict[str, Any]], bool]:
+    """Refresh enterprise provider model list and usage identity from Hub.
+
+    Returns the remote catalog models and whether local provider state changed.
+    Models the user explicitly disabled stay disabled across refreshes.
+    """
     global catalog_identity
     async with catalog_lock:
         manager = ProviderManager.get_instance()
         provider = manager.get_provider(PROVIDER_ID)
         if not provider or not provider.api_key or not load_connection():
-            return
+            return [], False
         base_url = provider.base_url.rstrip("/")
         if not base_url.endswith(_RUNTIME_SUFFIX):
-            return
+            return [], False
         origin = base_url[: -len(_RUNTIME_SUFFIX)]
-        async with httpx.AsyncClient(timeout=15) as transport:
-            response = await transport.get(
-                origin + "/api/hub/model-runtime/catalog",
-                headers={"Authorization": f"Bearer {provider.api_key}"},
-            )
-            if response.status_code in (401, 403):
-                raise HubError("unauthorized")
-            response.raise_for_status()
-            payload = response.json()
-            models = models_from_catalog(payload)
-            extracted = _extract_usage_identity(payload)
-            if extracted.get("hub_id") and extracted.get("user_id"):
-                catalog_identity = extracted
-        current = [
-            (m.id, m.name, getattr(m, "effective_credit_multiplier", None))
-            for m in provider.extra_models
-        ]
-        desired = [
-            (m["id"], m["name"], m.get("effective_credit_multiplier"))
+        try:
+            async with httpx.AsyncClient(timeout=15) as transport:
+                response = await transport.get(
+                    origin + "/api/hub/model-runtime/catalog",
+                    headers={"Authorization": f"Bearer {provider.api_key}"},
+                )
+                if response.status_code in (401, 403):
+                    raise HubError("unauthorized")
+                if response.status_code != 200:
+                    raise HubError(f"server_error_{response.status_code}")
+                payload = response.json()
+                models = models_from_catalog(payload)
+        except HubError:
+            raise
+        except (httpx.HTTPError, OSError) as exc:
+            raise HubError("unreachable") from exc
+        except (ValueError, json.JSONDecodeError) as exc:
+            raise HubError("server_error_invalid_catalog") from exc
+        extracted = _extract_usage_identity(payload)
+        if extracted.get("hub_id") and extracted.get("user_id"):
+            catalog_identity = extracted
+
+        local_controls = {
+            m.id: (m.thinking_control.model_dump() if m.thinking_control else None)
+            for m in provider.extra_models + provider.discovered_models
+        }
+        merged_models = [
+            {
+                **m,
+                "thinking_control": m.get("thinking_control")
+                or local_controls.get(m["id"]),
+            }
             for m in models
         ]
-        if current != desired:
-            await manager.update_provider_async(
-                PROVIDER_ID,
-                {"extra_models": models},
+        enabled_ids = {m.id for m in provider.extra_models}
+        disabled_ids = {m.id for m in provider.discovered_models}
+        desired_ids = {m["id"] for m in merged_models}
+        desired_enabled = [
+            m
+            for m in merged_models
+            if m["id"] in enabled_ids or m["id"] not in disabled_ids
+        ]
+        desired_disabled = [
+            m
+            for m in merged_models
+            if m["id"] not in {row["id"] for row in desired_enabled}
+        ]
+        current = [
+            (
+                m.id,
+                m.name,
+                getattr(m, "effective_credit_multiplier", None),
+                m.thinking_control.model_dump() if m.thinking_control else None,
             )
+            for m in provider.extra_models
+        ]
+        current_disabled = {m.id for m in provider.discovered_models}
+        enabled_rows = [
+            (
+                m["id"],
+                m["name"],
+                m.get("effective_credit_multiplier"),
+                m.get("thinking_control"),
+            )
+            for m in desired_enabled
+        ]
+        desired_disabled_ids = (
+            {m["id"] for m in desired_disabled}
+            | (current_disabled - desired_ids)
+        )
+        if current == enabled_rows and current_disabled == desired_disabled_ids:
+            return merged_models, False
+        provider.discovered_models = [
+            ModelInfo.model_validate(m) for m in desired_disabled
+        ]
+        await manager.update_provider_async(
+            PROVIDER_ID,
+            {"extra_models": desired_enabled},
+        )
+        return merged_models, True
 
 
 async def sync_catalog_on_startup(registry: Any = None) -> None:

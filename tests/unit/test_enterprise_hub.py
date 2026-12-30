@@ -19,6 +19,7 @@ from qwenpaw.plugins.loader import PluginLoader
 from qwenpaw.providers.enterprise_hub_provider import EnterpriseHubProvider
 from qwenpaw.providers.provider_catalog import BUILTIN_PROVIDERS
 from qwenpaw.providers.provider_manager import ProviderManager
+from qwenpaw.providers.thinking import ThinkingControl
 from qwenpaw.runtime.hooks import HookContext
 from qwenpaw.services import enterprise_hub
 
@@ -61,17 +62,33 @@ def test_models_from_catalog_maps_capabilities_and_deduplicates() -> None:
                     "input_token_limit": 32768,
                     "output_token_limit": 4096,
                     "effective_credit_multiplier": "1.5",
+                    "thinking_control": {
+                        "kind": "effort",
+                        "efforts": ["low", "medium", "high"],
+                        "supports_off": False,
+                    },
                 },
                 {"id": "enterprise-chat", "name": "duplicate"},
+                {
+                    "id": "invalid-thinking",
+                    "name": "Invalid Thinking",
+                    "thinking_control": {"kind": "budget"},
+                },
             ],
         },
     )
-    assert len(models) == 1
+    assert len(models) == 2
     assert models[0]["id"] == "enterprise-chat"
     assert models[0]["supports_multimodal"] is True
     assert models[0]["max_input_length"] == 32768
     assert models[0]["max_output_length"] == 4096
     assert models[0]["effective_credit_multiplier"] == "1.5"
+    assert models[0]["thinking_control"]["efforts"] == [
+        "low",
+        "medium",
+        "high",
+    ]
+    assert "thinking_control" not in models[1]
 
 
 async def test_connect_uses_control_and_model_credentials_separately() -> None:
@@ -175,6 +192,31 @@ def test_builtin_provider_and_discovery_policy() -> None:
     assert provider.discovery_strategy == "unsupported"
     assert provider.model_sync_mode == "disabled"
     assert provider.get_default_models() == []
+
+
+def test_enterprise_hub_provider_keeps_upstream_thinking_control() -> None:
+    from qwenpaw.providers.model_info import ModelInfo
+
+    provider = EnterpriseHubProvider(
+        id=enterprise_hub.PROVIDER_ID,
+        name="Newdee Enterprise Hub",
+        extra_models=[
+            ModelInfo(
+                id="m1",
+                name="M1",
+                thinking_control=ThinkingControl(
+                    kind="budget",
+                    budget_min=1024,
+                    budget_max=8192,
+                    wire="anthropic_budget",
+                ),
+            ),
+        ],
+    )
+    control = provider.thinking_control("m1")
+    assert control.kind == "budget"
+    assert control.wire == "anthropic_budget"
+    assert provider.supports_agent_thinking("m1") is True
 
 
 async def test_turn_hooks_attach_headers_and_reset_scope(
@@ -1366,3 +1408,135 @@ def test_enterprise_hub_connect_falls_back_when_agent_header_missing(
     assert res.json()["username"] == "alice"
     assert calls == [None, "default"]
     assert received["workspace"] is fallback_workspace
+
+
+@pytest.mark.asyncio
+async def test_refresh_catalog_syncs_remote_models_and_keeps_disabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from qwenpaw.providers.model_info import ModelInfo
+
+    catalog = {
+        "models": [
+            {
+                "id": "m1",
+                "name": "M1",
+                "effective_credit_multiplier": 2,
+                "thinking_control": {
+                    "kind": "effort",
+                    "efforts": ["low", "high"],
+                    "supports_off": False,
+                },
+            },
+            {"id": "m2", "name": "M2"},
+            {"id": "m3", "name": "M3"},
+        ],
+    }
+    seen_tokens: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/hub/model-runtime/catalog"
+        seen_tokens.append(request.headers["Authorization"])
+        return httpx.Response(200, json=catalog)
+
+    real_async_client = httpx.AsyncClient
+
+    def async_client(*_args, **_kwargs):
+        return real_async_client(transport=httpx.MockTransport(handler))
+
+    provider = EnterpriseHubProvider(
+        id=enterprise_hub.PROVIDER_ID,
+        name="Newdee Enterprise Hub",
+        api_key="model-secret",
+        base_url="https://gateway.example.com/api/hub/model-runtime/v1",
+        extra_models=[ModelInfo(id="m1", name="Old M1")],
+    )
+
+    async def update_provider(_provider_id: str, config: dict) -> bool:
+        if "extra_models" in config:
+            provider.extra_models = [
+                ModelInfo.model_validate(model) for model in config["extra_models"]
+            ]
+        return True
+
+    monkeypatch.setattr(enterprise_hub.httpx, "AsyncClient", async_client)
+    monkeypatch.setattr(
+        enterprise_hub,
+        "load_connection",
+        lambda: enterprise_hub.HubConnection(
+            "https://hub.example.com",
+            "alice",
+            "session-secret",
+        ),
+    )
+    monkeypatch.setattr(
+        ProviderManager,
+        "get_instance",
+        lambda: SimpleNamespace(
+            get_provider=lambda _id: provider,
+            update_provider_async=update_provider,
+        ),
+    )
+
+    models, changed = await enterprise_hub.refresh_catalog()
+    assert [model["id"] for model in models] == ["m1", "m2", "m3"]
+    assert seen_tokens == ["Bearer model-secret"]
+    assert changed is True
+    assert {m.id for m in provider.extra_models} == {"m1", "m2", "m3"}
+    assert provider.extra_models[0].name == "M1 · ×2"
+    assert provider.extra_models[0].thinking_control.efforts == ["low", "high"]
+
+    models, changed = await enterprise_hub.refresh_catalog()
+    assert changed is False
+
+    # A locally disabled model must not be re-enabled by a catalog refresh.
+    disabled = next(m for m in provider.extra_models if m.id == "m2")
+    disabled.source = "discovered"
+    disabled.thinking_control = ThinkingControl(
+        kind="effort",
+        efforts=["medium"],
+    )
+    provider.extra_models = [m for m in provider.extra_models if m.id != "m2"]
+    provider.discovered_models = [disabled]
+    models, changed = await enterprise_hub.refresh_catalog()
+    assert changed is False
+    assert provider.discovered_models[0].thinking_control.efforts == ["medium"]
+
+    catalog["models"][0]["thinking_control"]["efforts"] = ["minimal", "max"]
+    models, changed = await enterprise_hub.refresh_catalog()
+    assert changed is True
+    assert {m.id for m in provider.extra_models} == {"m1", "m3"}
+    assert {m.id for m in provider.discovered_models} == {"m2"}
+    assert provider.extra_models[0].thinking_control.efforts == [
+        "minimal",
+        "max",
+    ]
+    assert provider.discovered_models[0].thinking_control.efforts == ["medium"]
+
+
+def test_refresh_catalog_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:
+    from qwenpaw.app.routers import enterprise_hub as router_module
+
+    monkeypatch.setattr(
+        router_module,
+        "load_connection",
+        lambda: enterprise_hub.HubConnection(
+            "https://hub.example.com",
+            "alice",
+            "session-secret",
+        ),
+    )
+
+    async def fake_refresh():
+        return [{"id": "m1"}, {"id": "m2"}], True
+
+    monkeypatch.setattr(router_module, "refresh_catalog", fake_refresh)
+    app = FastAPI()
+    app.include_router(router_module.router, prefix="/api")
+    res = TestClient(app).post("/api/newdee-enterprise-hub/refresh-catalog")
+    assert res.status_code == 200
+    assert res.json() == {"ok": True, "count": 2, "changed": True}
+
+    monkeypatch.setattr(router_module, "load_connection", lambda: None)
+    res = TestClient(app).post("/api/newdee-enterprise-hub/refresh-catalog")
+    assert res.status_code == 409

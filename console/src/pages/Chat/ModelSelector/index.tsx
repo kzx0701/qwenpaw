@@ -29,6 +29,7 @@ import {
   LoaderCircle,
   Search,
   Plug,
+  RefreshCw,
   Settings,
   Plus,
   Minus,
@@ -46,6 +47,8 @@ import { OAuthConfirmModal } from "./OAuthConfirmModal";
 import { AgentModelSettings } from "./AgentModelSettings";
 import { CandidateModelSection } from "./CandidateModelSection";
 import { providerApi } from "../../../api/modules/provider";
+import { enterpriseHubApi } from "../../../api/modules/enterpriseHub";
+import { ApiError } from "../../../api/request";
 import { modelSelectorApi } from "./modelSelectorApi";
 import {
   buildDiscoveryCandidates,
@@ -123,6 +126,7 @@ export default function ModelSelector({
   const [managingModels, setManagingModels] = useState(false);
   const [addingProvider, setAddingProvider] = useState<string | null>(null);
   const [removingModel, setRemovingModel] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<"pro" | "free">("pro");
   const [collapsedProviders, setCollapsedProviders] = useState<Set<string>>(
@@ -218,6 +222,32 @@ export default function ModelSelector({
       void refreshActiveModels().catch(() => {});
     }
   }, [location.pathname, refreshActiveModels]);
+
+  const refreshModels = useCallback(async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      const hubResult = providers.some(
+        (provider) => provider.id === "newdee-enterprise-hub",
+      )
+        ? await enterpriseHubApi.refreshCatalog()
+        : null;
+      await fetchData();
+      if (hubResult) {
+        message.success(t("models.pool.refreshed", { count: hubResult.count }));
+      }
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 409)) {
+        message.error(
+          error instanceof Error
+            ? error.message
+            : t("models.autoDiscoverModelsFailed"),
+        );
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  }, [fetchData, message, providers, refreshing, t]);
 
   // Eligible providers: configured + has models, OR is_free_tier
   const eligibleProviders = useMemo(
@@ -1234,6 +1264,21 @@ export default function ModelSelector({
               }
             >
               <Gift size={17} />
+            </button>
+          </Tooltip>
+          <Tooltip title={t("models.autoDiscoverModels")}>
+            <button
+              type="button"
+              className={styles.manageButton}
+              aria-label={t("models.autoDiscoverModels")}
+              aria-busy={refreshing}
+              disabled={refreshing}
+              onClick={() => void refreshModels()}
+            >
+              <RefreshCw
+                size={17}
+                className={refreshing ? styles.spinning : undefined}
+              />
             </button>
           </Tooltip>
           <Tooltip

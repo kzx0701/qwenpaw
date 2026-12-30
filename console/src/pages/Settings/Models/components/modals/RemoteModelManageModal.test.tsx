@@ -16,6 +16,9 @@ const api = vi.hoisted(() => ({
   listModelTemplates: vi.fn(),
   previewModelInfo: vi.fn(),
 }));
+const hubApi = vi.hoisted(() => ({
+  refreshCatalog: vi.fn(),
+}));
 const message = vi.hoisted(() => ({
   success: vi.fn(),
   error: vi.fn(),
@@ -23,6 +26,9 @@ const message = vi.hoisted(() => ({
   warning: vi.fn(),
 }));
 vi.mock("../../../../../api", () => ({ default: api }));
+vi.mock("../../../../../api/modules/enterpriseHub", () => ({
+  enterpriseHubApi: hubApi,
+}));
 vi.mock("../../../../../hooks/useAppMessage", () => ({
   useAppMessage: () => ({ message }),
 }));
@@ -148,6 +154,11 @@ beforeEach(() => {
     success: true,
     models: [candidate],
     discovered_count: 1,
+  });
+  hubApi.refreshCatalog.mockResolvedValue({
+    ok: true,
+    count: 2,
+    changed: false,
   });
 });
 describe("model pool switches", () => {
@@ -490,5 +501,22 @@ describe("model pool switches", () => {
     await render();
     fireEvent.click(screen.getByText("models.addModel"));
     expect(screen.getAllByRole("dialog")).toHaveLength(2);
+  });
+  it("auto-refreshes and manually refreshes the Enterprise Hub catalog", async () => {
+    await render({
+      id: "newdee-enterprise-hub",
+      support_model_discovery: false,
+      discovery_support_reason:
+        "Model catalog is managed by the Newdee Enterprise Hub connection.",
+    });
+    await waitFor(() => expect(hubApi.refreshCatalog).toHaveBeenCalled());
+    expect(api.discoverModels).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "models.autoDiscoverModels" }),
+    );
+    await waitFor(() =>
+      expect(message.success).toHaveBeenCalledWith("models.pool.refreshed"),
+    );
+    expect(hubApi.refreshCatalog).toHaveBeenCalledTimes(2);
   });
 });

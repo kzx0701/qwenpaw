@@ -14,6 +14,9 @@ vi.mock("./ProviderCandidatePicker", () => ({
 
 const agentStoreState = vi.hoisted(() => ({ selectedAgent: "default" }));
 const navigateMock = vi.hoisted(() => vi.fn());
+const hubApi = vi.hoisted(() => ({
+  refreshCatalog: vi.fn(),
+}));
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -36,6 +39,10 @@ vi.mock("@/api/modules/agents", () => ({
     updateAgent: vi.fn(),
     updateModelSettings: vi.fn(),
   },
+}));
+
+vi.mock("@/api/modules/enterpriseHub", () => ({
+  enterpriseHubApi: hubApi,
 }));
 
 vi.mock("@/utils/freeModelSwitchWarning", () => ({
@@ -160,6 +167,11 @@ function setupDefaultMocks() {
   vi.mocked(providerApi.addModel).mockResolvedValue(mockProvider);
   vi.mocked(providerApi.setModelVisibility).mockResolvedValue(mockProvider);
   vi.mocked(confirmFreeModelSwitch).mockResolvedValue(true);
+  hubApi.refreshCatalog.mockResolvedValue({
+    ok: true,
+    count: 2,
+    changed: true,
+  });
   vi.mocked(agentsApi.getAgent).mockResolvedValue({
     id: "default",
     name: "Default",
@@ -2245,5 +2257,32 @@ describe("ModelSelector", () => {
         screen.getByRole("button", { name: "chat.modelSelectTooltip" }),
       ).toHaveTextContent("GPT-3.5 Turbo");
     });
+  });
+
+  it("refreshes the Enterprise Hub catalog and reloads selector models", async () => {
+    vi.mocked(providerApi.listProviders).mockResolvedValue([
+      mockProvider,
+      {
+        ...mockProvider,
+        id: "newdee-enterprise-hub",
+        name: "Newdee Enterprise Hub",
+      },
+    ]);
+    renderWithProviders(<ModelSelector />);
+    await screen.findAllByText("GPT-4");
+    fireEvent.click(
+      screen.getByRole("button", { name: "chat.modelSelectTooltip" }),
+    );
+    const refresh = await screen.findByRole("button", {
+      name: "models.autoDiscoverModels",
+    });
+    const before = vi.mocked(providerApi.listProviders).mock.calls.length;
+    fireEvent.click(refresh);
+    await waitFor(() => expect(hubApi.refreshCatalog).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(
+        vi.mocked(providerApi.listProviders).mock.calls.length,
+      ).toBeGreaterThan(before),
+    );
   });
 });

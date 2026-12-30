@@ -22,6 +22,7 @@ import type {
   ModelPoolPage,
 } from "../../../../../api/types";
 import api from "../../../../../api";
+import { enterpriseHubApi } from "../../../../../api/modules/enterpriseHub";
 import { useAppMessage } from "../../../../../hooks/useAppMessage";
 import { ModelIdentityFields } from "./ModelIdentityFields";
 import { ModelInfoPreview } from "./ModelInfoPreview";
@@ -70,6 +71,7 @@ export function RemoteModelManageModal({
   const [seenIds, setSeenIds] = useState(seen.current);
   const hoverTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const managed = provider.id === "hub-managed";
+  const hubCatalog = provider.id === "newdee-enterprise-hub";
   const subscription = provider.id === "openai-chatgpt";
 
   useEffect(() => {
@@ -194,7 +196,39 @@ export function RemoteModelManageModal({
       setBusy(null);
     }
   };
-  const discover = async () => {
+  const discover = async (silent = false) => {
+    if (hubCatalog) {
+      if (!silent) setSyncing(true);
+      try {
+        const result = await enterpriseHubApi.refreshCatalog();
+        setCurrent((value) => ({
+          ...value,
+          models_last_sync_error: null,
+        }));
+        if (!silent || result.changed) {
+          setOffset(0);
+          refresh();
+          await onSaved();
+        }
+        if (!silent) {
+          setTab("all");
+          message.success(t("models.pool.refreshed", { count: result.count }));
+        }
+      } catch (error) {
+        if (silent) {
+          setCurrent((value) => ({
+            ...value,
+            models_last_sync_error:
+              error instanceof Error ? error.message : null,
+          }));
+        } else {
+          failure(error);
+        }
+      } finally {
+        if (!silent) setSyncing(false);
+      }
+      return;
+    }
     setSyncing(true);
     try {
       const result = await api.discoverModels(provider.id, undefined, true);
@@ -223,6 +257,16 @@ export function RemoteModelManageModal({
       setSyncing(false);
     }
   };
+  const discoverRef = useRef(discover);
+  discoverRef.current = discover;
+  useEffect(() => {
+    if (!open || !hubCatalog) return;
+    void discoverRef.current(true);
+    const timer = window.setInterval(() => {
+      void discoverRef.current(true);
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [open, hubCatalog]);
   const test = async (model: ModelInfo, probe = false) => {
     setBusy(model.id);
     try {
@@ -370,24 +414,25 @@ export function RemoteModelManageModal({
                     </Tooltip>
                   ))}
                 </div>
-                {!managed && current.support_model_discovery && (
-                  <Tooltip
-                    title={`${t("models.autoDiscoverModels")}${
-                      current.models_last_synced_at
-                        ? ` · ${new Date(
-                            current.models_last_synced_at,
-                          ).toLocaleString()}`
-                        : ""
-                    }`}
-                  >
-                    <Button
-                      aria-label={t("models.autoDiscoverModels")}
-                      icon={<RefreshCw size={16} />}
-                      loading={syncing || current.models_syncing}
-                      onClick={discover}
-                    />
-                  </Tooltip>
-                )}
+                {!managed &&
+                  (hubCatalog || current.support_model_discovery) && (
+                    <Tooltip
+                      title={`${t("models.autoDiscoverModels")}${
+                        current.models_last_synced_at
+                          ? ` · ${new Date(
+                              current.models_last_synced_at,
+                            ).toLocaleString()}`
+                          : ""
+                      }`}
+                    >
+                      <Button
+                        aria-label={t("models.autoDiscoverModels")}
+                        icon={<RefreshCw size={16} />}
+                        loading={syncing || current.models_syncing}
+                        onClick={() => discover()}
+                      />
+                    </Tooltip>
+                  )}
               </div>
             </>
           }

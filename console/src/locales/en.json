@@ -3119,6 +3119,7 @@
       "output": "Max output",
       "manualHint": "Missing a model? Add it manually.",
       "discovered": "Found {{count}} new candidates. They have not been added to selectors.",
+      "refreshed": "Refreshed {{count}} models from Enterprise Hub.",
       "probeFinished": "Probe completed. Capabilities refreshed.",
       "autoValue": "Auto: {{value}}",
       "autoUnknown": "Auto: unknown",
