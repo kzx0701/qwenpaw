@@ -52,6 +52,7 @@ from .exception_handlers import register_exception_handlers
 from .response_compression import ResponseCompressionMiddleware
 from .migration import (
     ensure_default_agent_exists,
+    ensure_default_builtin_skills_seeded,
     ensure_lightweight_agent_exists,
     ensure_qa_agent_exists,
     migrate_legacy_skills_to_skill_pool,
@@ -293,6 +294,8 @@ async def lifespan(  # pylint: disable=too-many-statements,too-many-branches
     # [NEWDEE] Ensure the built-in quick agent ("lightweight") exists on startup.
     ensure_lightweight_agent_exists()
     ensure_qa_agent_exists()
+    # [NEWDEE] Seed default-enabled Newdee built-in skills once on the default workspace.
+    ensure_default_builtin_skills_seeded()
 
     from ..config.utils import get_agent_dirs
     from ..portability.transaction_journal import recover_import_transactions

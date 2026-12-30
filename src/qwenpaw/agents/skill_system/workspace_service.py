@@ -927,6 +927,11 @@ class SkillService:
             skill_name = normalize_skill_dir_name(name)
         except SkillsError:
             return False
+        # [NEWDEE] Prevent deleting protected built-in skills from workspaces.
+        from ...constant import NEWDEE_PROTECTED_BUILTIN_SKILLS
+
+        if skill_name in NEWDEE_PROTECTED_BUILTIN_SKILLS:
+            return False
         manifest = self._read_manifest()
         entry = manifest.get("skills", {}).get(skill_name)
         if entry is None or entry.get("enabled", False):

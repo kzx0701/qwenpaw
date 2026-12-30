@@ -65,6 +65,7 @@ def init_env(monkeypatch, tmp_path):
     migration_calls = []
     for name in (
         "ensure_default_agent_exists",
+        "ensure_default_builtin_skills_seeded",
         "ensure_lightweight_agent_exists",
         "ensure_qa_agent_exists",
         "migrate_legacy_skills_to_skill_pool",
@@ -223,6 +224,7 @@ class TestDefaultsPath:
             "migrate_legacy_skills_to_skill_pool",
             "ensure_lightweight_agent_exists",
             "ensure_qa_agent_exists",
+            "ensure_default_builtin_skills_seeded",
         ]
 
     def test_defaults_uploads_telemetry_without_prompting(self, init_env):

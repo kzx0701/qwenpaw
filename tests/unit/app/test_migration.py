@@ -666,3 +666,214 @@ class TestWindowsVerbatimPathNormalization:
         local = _local_path_from_url("//?/D:/workspace/media/a.png")
         assert local is not None
         assert "?" not in str(local)
+
+
+class TestEnsureDefaultBuiltinSkillsSeeded:
+    def _setup_env(self, working_dir, monkeypatch, *, language="zh"):
+        from qwenpaw.agents.skill_system import registry as skill_reg
+
+        ws = working_dir / "workspaces" / "default"
+        ws.mkdir(parents=True, exist_ok=True)
+        cfg = _config({"default": _ref("default", str(ws))})
+        cfg.agents.language = language
+        monkeypatch.setattr(migration, "load_config", lambda: cfg)
+        monkeypatch.setattr("qwenpaw.constant.WORKING_DIR", working_dir)
+        skill_reg._builtin_cache.clear()
+        return ws
+
+    def test_fresh_install_seeds_and_enables_newdee_creator_in_zh(
+        self,
+        working_dir,
+        monkeypatch,
+    ):
+        from qwenpaw.agents.skill_system import SkillService
+        from qwenpaw.agents.skill_system.store import read_skill_pool_manifest
+
+        ws = self._setup_env(working_dir, monkeypatch, language="zh")
+
+        assert migration.ensure_default_builtin_skills_seeded() is True
+
+        pool_entry = read_skill_pool_manifest()["skills"]["newdee-creator"]
+        assert pool_entry["source"] == "builtin"
+        assert pool_entry["builtin_language"] == "zh"
+
+        svc = SkillService(ws)
+        skills = {s.name: s for s in svc.list_all_skills()}
+        assert "newdee-creator" in skills
+        assert "newdee-creator" in {
+            s.name for s in svc.list_available_skills()
+        }
+        assert "新小蝶" in skills["newdee-creator"].description
+        assert set(skills["newdee-creator"].references.keys()) == {
+            "plugin-api.txt",
+            "plugin-migration.txt",
+        }
+
+        marker = json.loads(
+            (ws / ".newdee_seeded_skills.json").read_text(encoding="utf-8"),
+        )
+        assert "newdee-creator" in marker
+
+    def test_upgrade_with_existing_pool_imports_and_enables_newdee_creator(
+        self,
+        working_dir,
+        monkeypatch,
+    ):
+        from qwenpaw.agents.skill_system import SkillService
+        from qwenpaw.agents.skill_system.store import (
+            default_pool_manifest,
+            get_pool_skill_manifest_path,
+            write_json_atomic,
+        )
+
+        ws = self._setup_env(working_dir, monkeypatch, language="zh")
+        # Simulate an upgraded workspace whose skill pool was initialized by
+        # an older release before newdee-creator existed.
+        pool_manifest_path = get_pool_skill_manifest_path()
+        pool_manifest_path.parent.mkdir(parents=True, exist_ok=True)
+        write_json_atomic(pool_manifest_path, default_pool_manifest())
+
+        assert migration.ensure_default_builtin_skills_seeded() is True
+
+        svc = SkillService(ws)
+        assert "newdee-creator" in {
+            s.name for s in svc.list_available_skills()
+        }
+
+    def test_respects_user_disable_and_blocks_protected_delete(
+        self,
+        working_dir,
+        monkeypatch,
+    ):
+        from qwenpaw.agents.skill_system import SkillPoolService, SkillService
+
+        ws = self._setup_env(working_dir, monkeypatch, language="zh")
+        assert migration.ensure_default_builtin_skills_seeded() is True
+
+        svc = SkillService(ws)
+        svc.disable_skill("newdee-creator")
+        assert "newdee-creator" not in {
+            s.name for s in svc.list_available_skills()
+        }
+
+        # Second startup must not re-enable.
+        assert migration.ensure_default_builtin_skills_seeded() is False
+        assert "newdee-creator" not in {
+            s.name for s in svc.list_available_skills()
+        }
+
+        # Protected built-in skill cannot be deleted from workspace or pool.
+        assert svc.delete_skill("newdee-creator") is False
+        assert "newdee-creator" in {s.name for s in svc.list_all_skills()}
+        assert SkillPoolService().delete_skill("newdee-creator") is False
+        assert "newdee-creator" in {
+            s.name for s in SkillPoolService().list_all_skills()
+        }
+
+    def test_preserves_existing_custom_skill_without_overwriting(
+        self,
+        working_dir,
+        monkeypatch,
+    ):
+        from qwenpaw.agents.skill_system import SkillService
+        from qwenpaw.agents.skill_system.registry import (
+            reconcile_workspace_manifest,
+        )
+
+        ws = self._setup_env(working_dir, monkeypatch, language="zh")
+        custom_dir = ws / "skills" / "newdee-creator"
+        custom_dir.mkdir(parents=True, exist_ok=True)
+        (custom_dir / "SKILL.md").write_text(
+            "---\nname: newdee-creator\ndescription: custom user copy\n---\nbody\n",
+            encoding="utf-8",
+        )
+
+        assert migration.ensure_default_builtin_skills_seeded() is False
+        reconcile_workspace_manifest(ws)
+        svc = SkillService(ws)
+        skills = {s.name: s for s in svc.list_all_skills()}
+        assert skills["newdee-creator"].description == "custom user copy"
+        assert "newdee-creator" not in {
+            s.name for s in svc.list_available_skills()
+        }
+
+    def test_respects_explicit_english_setting(
+        self,
+        working_dir,
+        monkeypatch,
+    ):
+        from qwenpaw.agents.skill_system import SkillService
+        from qwenpaw.agents.skill_system.store import read_skill_pool_manifest
+
+        ws = self._setup_env(working_dir, monkeypatch, language="zh")
+        (working_dir / "settings.json").write_text(
+            json.dumps({"language": "en"}),
+            encoding="utf-8",
+        )
+
+        assert migration.ensure_default_builtin_skills_seeded() is True
+        pool_entry = read_skill_pool_manifest()["skills"]["newdee-creator"]
+        assert pool_entry["builtin_language"] == "en"
+        svc = SkillService(ws)
+        skills = {s.name: s for s in svc.list_all_skills()}
+        assert "Newdee" in skills["newdee-creator"].description
+
+    def test_seeds_existing_custom_native_agents_but_excludes_lightweight_qa_and_external(
+        self,
+        working_dir,
+        monkeypatch,
+    ):
+        from qwenpaw.agents.skill_system import SkillService
+        from qwenpaw.agents.skill_system import registry as skill_reg
+        from qwenpaw.constant import BUILTIN_QA_AGENT_ID, LIGHTWEIGHT_AGENT_ID
+
+        default_ws = working_dir / "workspaces" / "default"
+        custom_ws = working_dir / "workspaces" / "custom-native"
+        lw_ws = working_dir / "workspaces" / LIGHTWEIGHT_AGENT_ID
+        qa_ws = working_dir / "workspaces" / BUILTIN_QA_AGENT_ID
+        ext_ws = working_dir / "workspaces" / "external-codex"
+        for p in (default_ws, custom_ws, lw_ws, qa_ws, ext_ws):
+            p.mkdir(parents=True, exist_ok=True)
+        (custom_ws / "agent.json").write_text(
+            json.dumps({"id": "custom-native", "backend": "qwenpaw"}),
+            encoding="utf-8",
+        )
+        (ext_ws / "agent.json").write_text(
+            json.dumps({"id": "external-codex", "backend": "codex"}),
+            encoding="utf-8",
+        )
+
+        cfg = _config(
+            {
+                "default": _ref("default", str(default_ws)),
+                "custom-native": _ref("custom-native", str(custom_ws)),
+                LIGHTWEIGHT_AGENT_ID: _ref(LIGHTWEIGHT_AGENT_ID, str(lw_ws)),
+                BUILTIN_QA_AGENT_ID: _ref(BUILTIN_QA_AGENT_ID, str(qa_ws)),
+                "external-codex": _ref("external-codex", str(ext_ws)),
+            },
+        )
+        cfg.agents.language = "zh"
+        monkeypatch.setattr(migration, "load_config", lambda: cfg)
+        monkeypatch.setattr("qwenpaw.constant.WORKING_DIR", working_dir)
+        skill_reg._builtin_cache.clear()
+
+        assert migration.ensure_default_builtin_skills_seeded() is True
+
+        assert "newdee-creator" in {
+            s.name for s in SkillService(default_ws).list_available_skills()
+        }
+        assert "newdee-creator" in {
+            s.name for s in SkillService(custom_ws).list_available_skills()
+        }
+        assert "newdee-creator" not in {
+            s.name for s in SkillService(lw_ws).list_all_skills()
+        }
+        assert "newdee-creator" not in {
+            s.name for s in SkillService(qa_ws).list_all_skills()
+        }
+        assert "newdee-creator" not in {
+            s.name for s in SkillService(ext_ws).list_all_skills()
+        }
+        assert not (lw_ws / ".newdee_seeded_skills.json").exists()
+        assert not (qa_ws / ".newdee_seeded_skills.json").exists()
+        assert not (ext_ws / ".newdee_seeded_skills.json").exists()

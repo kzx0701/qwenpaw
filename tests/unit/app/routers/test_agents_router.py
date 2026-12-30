@@ -2232,3 +2232,61 @@ def test_copy_agent_optional_assets_match_request_flags(
         assert not (new_ws / "jobs.json").exists()
 
     manager_mock.schedule_agent_startup.assert_called_once_with(agent_id)
+
+
+@pytest.mark.asyncio
+async def test_create_agent_defaults_to_newdee_creator_and_marks_seeded(
+    tmp_path,
+    fake_config,
+    monkeypatch,
+):
+    import json
+
+    captured_skills: list[list[str] | None] = []
+    ws_omitted = tmp_path / "ws-omitted"
+    ws_explicit_empty = tmp_path / "ws-empty"
+
+    monkeypatch.setattr(
+        "qwenpaw.app.routers.agents.load_config",
+        lambda: fake_config,
+    )
+    monkeypatch.setattr(
+        "qwenpaw.app.routers.agents._initialize_agent_workspace",
+        lambda _ws, skill_names=None, **_kw: captured_skills.append(
+            skill_names,
+        ),
+    )
+    monkeypatch.setattr(
+        "qwenpaw.app.routers.agents._persist_created_agent",
+        lambda *_args: None,
+    )
+
+    await create_agent(
+        request=CreateAgentRequest(
+            id="agent-omitted",
+            name="Omitted Skills",
+            workspace_dir=str(ws_omitted),
+        ),
+        http_request=None,
+    )
+    await create_agent(
+        request=CreateAgentRequest(
+            id="agent-empty",
+            name="Explicit Empty",
+            workspace_dir=str(ws_explicit_empty),
+            skill_names=[],
+        ),
+        http_request=None,
+    )
+
+    assert captured_skills == [["newdee-creator"], []]
+    assert json.loads(
+        (ws_omitted / ".newdee_seeded_skills.json").read_text(
+            encoding="utf-8",
+        ),
+    ) == ["newdee-creator"]
+    assert json.loads(
+        (ws_explicit_empty / ".newdee_seeded_skills.json").read_text(
+            encoding="utf-8",
+        ),
+    ) == ["newdee-creator"]
