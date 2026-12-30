@@ -376,6 +376,11 @@ class SkillPoolService:
             skill_name = normalize_skill_dir_name(name)
         except SkillsError:
             return False
+        # [NEWDEE] Prevent deleting protected built-in skills from the pool.
+        from ...constant import NEWDEE_PROTECTED_BUILTIN_SKILLS
+
+        if skill_name in NEWDEE_PROTECTED_BUILTIN_SKILLS:
+            return False
         manifest = read_skill_pool_manifest()
         entry = manifest.get("skills", {}).get(skill_name)
         if entry is None:

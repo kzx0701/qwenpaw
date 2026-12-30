@@ -471,6 +471,8 @@ export function useSkillsPage() {
 
   const handleDelete = async (skill: SkillSpec, e?: React.MouseEvent) => {
     e?.stopPropagation();
+    // [NEWDEE] Protected built-in skills cannot be deleted.
+    if (skill.protected) return;
     await deleteSkill(skill);
   };
 
@@ -838,7 +840,13 @@ export function useSkillsPage() {
     ) {
       return;
     }
-    const names = Array.from(selectedSkills);
+    // [NEWDEE] Exclude protected built-in skills from batch deletion.
+    const protectedNames = new Set(
+      skills.filter((s) => s.protected).map((s) => s.name),
+    );
+    const names = Array.from(selectedSkills).filter(
+      (n) => !protectedNames.has(n),
+    );
     if (names.length === 0) return;
     const confirmed = await new Promise<boolean>((resolve) => {
       Modal.confirm({

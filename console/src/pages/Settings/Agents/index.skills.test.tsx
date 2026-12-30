@@ -200,4 +200,36 @@ describe("agent skill creation workflow", () => {
       );
     });
   });
+
+  it("pre-selects newdee-creator by default when available in the skill pool", async () => {
+    mocks.listSkillPoolSkills.mockResolvedValue([
+      { name: "browser", source: "builtin" },
+      { name: "newdee-creator", source: "builtin" },
+    ]);
+    const user = userEvent.setup();
+    renderWithProviders(<AgentsPage />);
+    await user.click(screen.getByRole("button", { name: "agent.create" }));
+
+    const creator = await screen.findByText("newdee-creator");
+    const browser = screen.getByText("browser");
+    await waitFor(() => {
+      expect(creator.parentElement?.className).toContain("pickerCardSelected");
+    });
+    expect(browser.parentElement?.className).not.toContain(
+      "pickerCardSelected",
+    );
+
+    await user.type(screen.getByLabelText("agent.name"), "Creator Agent");
+    await user.click(screen.getByRole("button", { name: "common.save" }));
+
+    await waitFor(() => {
+      expect(mocks.createAgent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "Creator Agent",
+          backend: "qwenpaw",
+          skill_names: ["newdee-creator"],
+        }),
+      );
+    });
+  });
 });

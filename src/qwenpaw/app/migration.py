@@ -26,6 +26,7 @@ from ..constant import (
     BUILTIN_QA_AGENT_ID,
     LEGACY_QA_AGENT_ID,
     LIGHTWEIGHT_AGENT_ID,
+    NEWDEE_DEFAULT_ENABLED_BUILTIN_SKILLS,
     WORKING_DIR,
     strip_windows_extended_prefix,
 )
@@ -1099,3 +1100,268 @@ def _do_ensure_lightweight_agent() -> None:
         "Created builtin lightweight agent with workspace: %s",
         lw_workspace,
     )
+
+
+# [NEWDEE] Seed Newdee default-enabled built-in skills into the skill pool and
+# eligible agent workspaces once (default + existing/new custom native agents;
+# excluding lightweight and QA agents), while respecting manual disable/delete.
+_SEEDED_BUILTIN_SKILLS_MARKER = ".newdee_seeded_skills.json"
+_SEEDED_BUILTIN_SKILLS_EXCLUDED_AGENTS: frozenset[str] = frozenset(
+    {
+        LIGHTWEIGHT_AGENT_ID,
+        BUILTIN_QA_AGENT_ID,
+        LEGACY_QA_AGENT_ID,
+    },
+)
+
+
+def _is_qwenpaw_agent_workspace(workspace_dir: Path) -> bool:
+    """Return True if the workspace uses the native qwenpaw backend."""
+    agent_json = workspace_dir / "agent.json"
+    if not agent_json.is_file():
+        return True
+    try:
+        raw = json.loads(agent_json.read_text(encoding="utf-8"))
+        if isinstance(raw, dict):
+            backend = str(raw.get("backend", "") or "").strip()
+            return not backend or backend == "qwenpaw"
+    except (OSError, json.JSONDecodeError):
+        pass
+    return True
+
+
+def mark_default_builtin_skills_seeded(workspace_dir: Path) -> None:
+    """Record current default built-in skills as seeded for a workspace.
+
+    Called when creating or copying a custom agent so explicit creation-time
+    skill choices (including deselecting a default skill in the UI) are
+    preserved across future restarts.
+    """
+    if not NEWDEE_DEFAULT_ENABLED_BUILTIN_SKILLS:
+        return
+    workspace_dir = Path(workspace_dir).expanduser()
+    if not workspace_dir.is_dir():
+        return
+    marker_path = workspace_dir / _SEEDED_BUILTIN_SKILLS_MARKER
+    seeded_names = _read_seeded_builtin_skills(marker_path)
+    updated = seeded_names | set(NEWDEE_DEFAULT_ENABLED_BUILTIN_SKILLS)
+    if updated != seeded_names or not marker_path.is_file():
+        _write_seeded_builtin_skills(marker_path, updated)
+
+
+def _resolve_default_builtin_skill_language(config) -> str:
+    """Resolve preferred language (``zh`` or ``en``) for seeded skills."""
+    settings_path = Path(WORKING_DIR) / "settings.json"
+    payload: dict = {}
+    try:
+        if settings_path.is_file():
+            raw = json.loads(settings_path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                payload = raw
+    except (OSError, json.JSONDecodeError):
+        payload = {}
+
+    for key in ("builtin_skill_language", "language"):
+        value = str(payload.get(key, "") or "").strip().lower()
+        if value:
+            return "zh" if value.startswith("zh") else "en"
+
+    agent_lang = (
+        str(getattr(config.agents, "language", "") or "zh").strip().lower()
+    )
+    return "zh" if agent_lang.startswith("zh") else "en"
+
+
+def _read_seeded_builtin_skills(marker_path: Path) -> set[str]:
+    if not marker_path.is_file():
+        return set()
+    try:
+        raw = json.loads(marker_path.read_text(encoding="utf-8"))
+        if isinstance(raw, list):
+            return {str(item).strip() for item in raw if str(item).strip()}
+    except (OSError, json.JSONDecodeError):
+        pass
+    return set()
+
+
+def _write_seeded_builtin_skills(
+    marker_path: Path,
+    seeded_names: set[str],
+) -> None:
+    tmp_path = marker_path.with_suffix(".json.tmp")
+    tmp_path.write_text(
+        json.dumps(sorted(seeded_names), ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    tmp_path.replace(marker_path)
+
+
+def ensure_default_builtin_skills_seeded() -> bool:
+    """Ensure Newdee default-enabled built-in skills are installed once.
+
+    Applies to the ``default`` agent and all custom native-backend agents
+    (excluding ``lightweight`` and built-in ``qa`` agents).
+
+    For each eligible workspace and each skill in
+    ``NEWDEE_DEFAULT_ENABLED_BUILTIN_SKILLS`` not yet recorded in
+    ``<workspace>/.newdee_seeded_skills.json``:
+    1. Ensures the local skill pool exists and imports the packaged built-in
+       skill if missing (or switches an uncopied pool builtin to the resolved
+       language on fresh installs).
+    2. Downloads the skill into the workspace (without overwriting an existing
+       user skill of the same name) and enables it.
+    3. Records the skill name in that workspace's marker so manual
+       disable/delete by the user is respected on subsequent startups.
+
+    Returns:
+        bool: True if at least one skill was newly downloaded/enabled.
+    """
+    try:
+        return _do_ensure_default_builtin_skills_seeded()
+    except Exception as e:
+        logger.error(
+            "Failed to seed default builtin skills: %s",
+            e,
+            exc_info=True,
+        )
+        return False
+
+
+def _do_ensure_default_builtin_skills_seeded() -> bool:
+    """Internal implementation of default built-in skill seeding."""
+    if not NEWDEE_DEFAULT_ENABLED_BUILTIN_SKILLS:
+        return False
+
+    from ..agents.skill_system import (
+        SkillPoolService,
+        SkillService,
+        ensure_skill_pool_initialized,
+    )
+    from ..agents.skill_system.registry import import_builtin_skills
+    from ..agents.skill_system.store import (
+        get_workspace_skills_dir,
+        read_skill_pool_manifest,
+    )
+
+    config = load_config()
+    target_workspaces: list[Path] = []
+    seen_workspaces: set[str] = set()
+
+    def _add_workspace(path: Path) -> None:
+        expanded = path.expanduser()
+        key = str(expanded)
+        if key in seen_workspaces:
+            return
+        seen_workspaces.add(key)
+        target_workspaces.append(expanded)
+
+    profiles = getattr(config.agents, "profiles", None) or {}
+    if "default" not in profiles:
+        _add_workspace(Path(f"{WORKING_DIR}/workspaces/default"))
+
+    for agent_id, profile in profiles.items():
+        if agent_id in _SEEDED_BUILTIN_SKILLS_EXCLUDED_AGENTS:
+            continue
+        raw_dir = getattr(profile, "workspace_dir", None)
+        if not raw_dir:
+            if agent_id == "default":
+                raw_dir = f"{WORKING_DIR}/workspaces/default"
+            else:
+                continue
+        ws_path = Path(raw_dir).expanduser()
+        if agent_id != "default" and not _is_qwenpaw_agent_workspace(ws_path):
+            continue
+        _add_workspace(ws_path)
+
+    workspace_pending: list[tuple[Path, Path, set[str], list[str]]] = []
+    for ws_path in target_workspaces:
+        ws_path.mkdir(parents=True, exist_ok=True)
+        marker_path = ws_path / _SEEDED_BUILTIN_SKILLS_MARKER
+        seeded_names = _read_seeded_builtin_skills(marker_path)
+        pending = [
+            name
+            for name in NEWDEE_DEFAULT_ENABLED_BUILTIN_SKILLS
+            if name not in seeded_names
+        ]
+        if pending:
+            workspace_pending.append(
+                (ws_path, marker_path, seeded_names, pending),
+            )
+
+    if not workspace_pending:
+        return False
+
+    ensure_skill_pool_initialized()
+    target_language = _resolve_default_builtin_skill_language(config)
+
+    pool_service = SkillPoolService()
+    seeded_any = False
+
+    for ws_path, marker_path, seeded_names, pending in workspace_pending:
+        pool_manifest = read_skill_pool_manifest()
+        pool_skills = pool_manifest.get("skills", {})
+        workspace_service = SkillService(ws_path)
+        workspace_skills_dir = get_workspace_skills_dir(ws_path)
+        existing_workspace_skills = {
+            skill.name for skill in workspace_service.list_all_skills()
+        }
+        if workspace_skills_dir.is_dir():
+            for child in workspace_skills_dir.iterdir():
+                if child.is_dir() and (child / "SKILL.md").exists():
+                    existing_workspace_skills.add(child.name)
+
+        for skill_name in pending:
+            pool_entry = pool_skills.get(skill_name)
+            if pool_entry is None:
+                import_builtin_skills(
+                    [{"skill_name": skill_name, "language": target_language}],
+                    overwrite_conflicts=False,
+                )
+                pool_skills = read_skill_pool_manifest().get("skills", {})
+            elif (
+                pool_entry.get("source") == "builtin"
+                and pool_entry.get("builtin_language") != target_language
+                and skill_name not in existing_workspace_skills
+            ):
+                import_builtin_skills(
+                    [{"skill_name": skill_name, "language": target_language}],
+                    overwrite_conflicts=True,
+                )
+                pool_skills = read_skill_pool_manifest().get("skills", {})
+
+            if skill_name not in existing_workspace_skills:
+                download_result = pool_service.download_to_workspace(
+                    skill_name,
+                    ws_path,
+                    overwrite=False,
+                )
+                if not download_result.get("success"):
+                    logger.warning(
+                        "Failed to download default builtin skill %r to %s: %s",
+                        skill_name,
+                        ws_path,
+                        download_result.get("message", ""),
+                    )
+                    continue
+                enable_result = workspace_service.enable_skill(skill_name)
+                if not enable_result.get("success"):
+                    logger.warning(
+                        "Failed to enable default builtin skill %r in %s: %s",
+                        skill_name,
+                        ws_path,
+                        enable_result.get("message", ""),
+                    )
+                    continue
+                seeded_any = True
+                logger.info(
+                    "Seeded and enabled default builtin skill %r (%s) in %s",
+                    skill_name,
+                    target_language,
+                    ws_path,
+                )
+
+            seeded_names.add(skill_name)
+
+        _write_seeded_builtin_skills(marker_path, seeded_names)
+
+    return seeded_any

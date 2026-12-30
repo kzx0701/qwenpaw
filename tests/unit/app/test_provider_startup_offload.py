@@ -71,6 +71,11 @@ async def test_lifespan_initializes_provider_manager_in_worker_thread(
         lambda: None,
     )
     monkeypatch.setattr(app_module, "ensure_qa_agent_exists", lambda: None)
+    monkeypatch.setattr(
+        app_module,
+        "ensure_default_builtin_skills_seeded",
+        lambda: False,
+    )
 
     try:
         with pytest.raises(RuntimeError, match="provider initialized"):
@@ -153,6 +158,11 @@ async def test_lifespan_initializes_local_model_manager_in_worker_thread(
         lambda: None,
     )
     monkeypatch.setattr(app_module, "ensure_qa_agent_exists", lambda: None)
+    monkeypatch.setattr(
+        app_module,
+        "ensure_default_builtin_skills_seeded",
+        lambda: False,
+    )
 
     try:
         with pytest.raises(RuntimeError, match="local model initialized"):

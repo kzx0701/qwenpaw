@@ -33,6 +33,9 @@ import {
 
 const { Text } = Typography;
 
+// [NEWDEE] Built-in skills pre-selected by default when creating a new native agent.
+const DEFAULT_NEW_AGENT_SKILLS = new Set(["newdee-creator"]);
+
 const MAIL_DOMAIN_OPTIONS = MAIL_DOMAIN_PICKER_DOMAINS.map((domain) => ({
   value: domain,
   label: domain,
@@ -139,7 +142,11 @@ export function AgentModal({
       .then((pool) => {
         if (!active) return;
         setPoolSkills(pool);
-        onSelectedSkillsChange([]);
+        // [NEWDEE] Pre-select default Newdee built-in skills when available in the pool.
+        const defaultSelected = pool
+          .map((skill) => skill.name)
+          .filter((name) => DEFAULT_NEW_AGENT_SKILLS.has(name));
+        onSelectedSkillsChange(defaultSelected);
       })
       .finally(() => {
         if (active) setLoadingSkills(false);

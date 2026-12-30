@@ -10,11 +10,9 @@
     rgba(15, 23, 42, 0.14)
   );
   --composer-card-divider: rgba(15, 23, 42, 0.06);
-  --composer-shadow:
-    0 2px 10px rgba(15, 23, 42, 0.04),
+  --composer-shadow: 0 2px 10px rgba(15, 23, 42, 0.04),
     0 1px 2px rgba(15, 23, 42, 0.025);
-  --composer-shadow-focus:
-    0 4px 18px rgba(15, 23, 42, 0.08),
+  --composer-shadow-focus: 0 4px 18px rgba(15, 23, 42, 0.08),
     0 1px 3px rgba(15, 23, 42, 0.04);
   --composer-card-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
 
@@ -917,8 +915,10 @@
 }
 
 .suggestionCommand {
-  flex: 0 0 88px;
-  min-width: 0;
+  /* [NEWDEE] Keep short commands aligned at 88px while showing longer skill commands in full beside their description. */
+  flex: 0 0 auto;
+  min-width: 88px;
+  max-width: 180px;
   color: var(--app-accent);
   font-weight: 600;
   white-space: nowrap;
@@ -935,6 +935,9 @@
   flex: 1;
   min-width: 0;
   color: var(--app-text-secondary);
+  /* [NEWDEE] Override cascader item nowrap so longer skill descriptions wrap cleanly up to 2 lines instead of clipping. */
+  white-space: normal;
+  word-break: break-word;
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;

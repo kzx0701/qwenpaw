@@ -124,7 +124,8 @@ function SkillsPage() {
         onToggleEnabled={async () => {
           await toggleEnabled(skill);
         }}
-        onDelete={() => handleDelete(skill)}
+        // [NEWDEE] Hide delete action for protected built-in skills.
+        onDelete={skill.protected ? undefined : () => handleDelete(skill)}
       />
     ),
     [
@@ -295,7 +296,11 @@ function SkillsPage() {
                       onMouseEnter={() => {}}
                       onMouseLeave={() => {}}
                       onToggleEnabled={(e) => handleToggleEnabled(skill, e)}
-                      onDelete={(e) => handleDelete(skill, e)}
+                      onDelete={
+                        skill.protected
+                          ? undefined
+                          : (e) => handleDelete(skill, e)
+                      }
                     />
                   ))}
                 </div>
@@ -331,7 +336,11 @@ function SkillsPage() {
                       onToggleEnabled={(event) =>
                         handleToggleEnabled(skill, event)
                       }
-                      onDelete={(event) => handleDelete(skill, event)}
+                      onDelete={
+                        skill.protected
+                          ? undefined
+                          : (event) => handleDelete(skill, event)
+                      }
                     />
                   ))}
                 </div>

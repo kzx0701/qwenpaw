@@ -115,7 +115,7 @@ export function PoolSkillCard({
               checked={isSelected}
               onChange={() => onToggleSelect(skill.name)}
             />
-          ) : (
+          ) : !skill.protected ? (
             <Dropdown
               trigger={["click"]}
               menu={{
@@ -139,7 +139,7 @@ export function PoolSkillCard({
                 icon={<MoreHorizontal size={18} />}
               />
             </Dropdown>
-          )}
+          ) : null}
         </div>
         <div className={cardStyles.title}>
           <button

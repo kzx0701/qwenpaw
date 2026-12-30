@@ -1128,6 +1128,8 @@ export function useSkillPool() {
   };
 
   const handleDelete = async (skill: PoolSkillSpec) => {
+    // [NEWDEE] Protected built-in skills cannot be deleted from the pool.
+    if (skill.protected) return;
     Modal.confirm({
       title: t("skillPool.deleteTitle", { name: skill.name }),
       content: skill.external
@@ -1272,7 +1274,13 @@ export function useSkillPool() {
   };
 
   const handleBatchDeletePool = async () => {
-    const names = Array.from(selectedPoolSkills);
+    // [NEWDEE] Exclude protected built-in skills from pool batch deletion.
+    const protectedNames = new Set(
+      skills.filter((s) => s.protected).map((s) => s.name),
+    );
+    const names = Array.from(selectedPoolSkills).filter(
+      (n) => !protectedNames.has(n),
+    );
     if (names.length === 0) return;
     const hasExternal = skills.some(
       (s) => selectedPoolSkills.has(s.name) && s.external,

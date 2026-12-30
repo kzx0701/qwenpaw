@@ -26,7 +26,13 @@ from qwenpaw.exceptions import (
     AppBaseException,
 )
 
+from ...constant import NEWDEE_PROTECTED_BUILTIN_SKILLS
 from ...installation_origin import InstallationOrigin, validated_origin
+
+
+# [NEWDEE] Helper to guard protected built-in skills consistently across routes.
+def _is_protected_builtin_skill(skill_name: str) -> bool:
+    return skill_name.strip() in NEWDEE_PROTECTED_BUILTIN_SKILLS
 from ...agents.skill_system.hub import (
     SkillImportCancelled,
     search_hub_skills,
@@ -265,6 +271,8 @@ class SkillSpec(BaseModel):
     preload: bool = False
     tags: list[str] = Field(default_factory=list)
     last_updated: str = ""
+    # [NEWDEE] Protected built-in skills cannot be deleted from workspaces.
+    protected: bool = False
 
 
 class SkillDetail(SkillSpec):
@@ -292,6 +300,8 @@ class PoolSkillSpec(BaseModel):
     last_updated: str = ""
     auto_sync: bool = False
     auto_update: bool = False
+    # [NEWDEE] Protected built-in skills cannot be deleted from the skill pool.
+    protected: bool = False
 
 
 class PoolSkillDetail(PoolSkillSpec):
@@ -997,6 +1007,7 @@ def _build_workspace_skill_specs(workspace_dir: Path) -> list[SkillSpec]:
                     preload=entry.get("preload") is True,
                     tags=entry.get("tags") or [],
                     last_updated=str(metadata.get("updated_at", "") or ""),
+                    protected=skill_name in NEWDEE_PROTECTED_BUILTIN_SKILLS,
                 ),
             )
         except Exception:
@@ -1052,6 +1063,7 @@ def _build_pool_skill_specs() -> list[PoolSkillSpec]:
                     auto_update=(
                         source == "builtin" and automation.auto_update
                     ),
+                    protected=skill_name in NEWDEE_PROTECTED_BUILTIN_SKILLS,
                 ),
             )
         except Exception:
@@ -1101,6 +1113,7 @@ def _build_workspace_skill_detail(
         preload=entry.get("preload") is True,
         tags=entry.get("tags") or [],
         last_updated=str(metadata.get("updated_at", "") or ""),
+        protected=skill_name in NEWDEE_PROTECTED_BUILTIN_SKILLS,
         content=content,
         config=entry.get("config") or {},
         installed_from=str(entry.get("installed_from", "") or ""),
@@ -1147,6 +1160,7 @@ def _build_pool_skill_detail(skill_name: str) -> PoolSkillDetail | None:
         last_updated=str(metadata.get("updated_at", "") or ""),
         auto_sync=automation.auto_sync,
         auto_update=(source == "builtin" and automation.auto_update),
+        protected=skill_name in NEWDEE_PROTECTED_BUILTIN_SKILLS,
         content=content,
         config=entry.get("config") or {},
         installed_from=str(entry.get("installed_from", "") or ""),
@@ -2056,6 +2070,12 @@ async def get_pool_skill(skill_name: str) -> PoolSkillDetail:
 
 @router.delete("/pool/{skill_name}")
 async def delete_pool_skill(skill_name: str) -> dict[str, Any]:
+    # [NEWDEE] Block deletion of protected built-in skills from the pool.
+    if _is_protected_builtin_skill(skill_name):
+        raise HTTPException(
+            status_code=409,
+            detail="Protected built-in skill cannot be deleted",
+        )
     deleted = SkillPoolService().delete_skill(skill_name)
     if not deleted:
         raise HTTPException(
@@ -2192,6 +2212,13 @@ async def batch_delete_skills(
     service = SkillService(workspace_dir)
     results: dict[str, Any] = {}
     for skill_name in skills:
+        # [NEWDEE] Reject protected built-in skills before disabling them.
+        if _is_protected_builtin_skill(skill_name):
+            results[skill_name] = {
+                "success": False,
+                "reason": "protected_skill",
+            }
+            continue
         try:
             service.disable_skill(skill_name)
             deleted = service.delete_skill(skill_name)
@@ -2215,6 +2242,13 @@ async def batch_delete_pool_skills(
     service = SkillPoolService()
     results: dict[str, Any] = {}
     for skill_name in skills:
+        # [NEWDEE] Reject protected built-in skills from pool batch delete.
+        if _is_protected_builtin_skill(skill_name):
+            results[skill_name] = {
+                "success": False,
+                "reason": "protected_skill",
+            }
+            continue
         try:
             deleted = service.delete_skill(skill_name)
             results[skill_name] = {
@@ -2333,6 +2367,12 @@ async def delete_skill(
     request: Request,
     skill_name: str,
 ) -> dict[str, Any]:
+    # [NEWDEE] Reject protected built-in skills before disabling them.
+    if _is_protected_builtin_skill(skill_name):
+        raise HTTPException(
+            status_code=409,
+            detail="Protected built-in skill cannot be deleted",
+        )
     workspace_dir = await _request_workspace_dir(request)
     service = SkillService(workspace_dir)
     service.disable_skill(skill_name)

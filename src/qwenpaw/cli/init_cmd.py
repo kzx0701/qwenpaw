@@ -221,6 +221,7 @@ def init_cmd(
     """Create working dir with config.json and HEARTBEAT.md (interactive)."""
     from ..app.migration import (
         ensure_default_agent_exists,
+        ensure_default_builtin_skills_seeded,
         ensure_lightweight_agent_exists,
         ensure_qa_agent_exists,
         migrate_legacy_skills_to_skill_pool,
@@ -282,6 +283,8 @@ def init_cmd(
     ensure_lightweight_agent_exists()
     ensure_qa_agent_exists()
     click.echo("✓ Builtin QA agent workspace ensured")
+    # [NEWDEE] Seed default-enabled Newdee built-in skills once on the default workspace.
+    ensure_default_builtin_skills_seeded()
 
     # --- Ensure local skill hub exists ---
     if ensure_skill_pool_initialized():

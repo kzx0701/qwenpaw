@@ -507,3 +507,17 @@ TRUNCATION_NOTICE_MARKER = "<<<TRUNCATED>>>"
 MEDIA_UNSUPPORTED_PLACEHOLDER = (
     "[Media content removed - model does not support this media type]"
 )
+
+# [NEWDEE] Built-in skills automatically imported into the local skill pool
+# and enabled once on the default agent workspace (fresh installs & upgrades).
+NEWDEE_DEFAULT_ENABLED_BUILTIN_SKILLS: tuple[str, ...] = (
+    "newdee-creator",
+)
+
+# [NEWDEE] Built-in skills that cannot be deleted from workspaces or the skill
+# pool (users can still enable/disable them per agent).
+NEWDEE_PROTECTED_BUILTIN_SKILLS: frozenset[str] = frozenset(
+    {
+        "newdee-creator",
+    },
+)

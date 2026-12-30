@@ -66,10 +66,14 @@ from ...agents.skill_system import SkillPoolService, get_workspace_skills_dir
 from ...plugins._harness_http import backend_catalog
 from ...plugins.registry import PluginRegistry
 from ..agent_startup import AgentStartupStatus
+from ..migration import mark_default_builtin_skills_seeded
 from ..multi_agent_manager import MultiAgentManager
 from ...constant import (
+    BUILTIN_QA_AGENT_ID,
+    LEGACY_QA_AGENT_ID,
     LIGHTWEIGHT_AGENT_ID,
     LIGHTWEIGHT_AGENT_TEMPLATE,
+    NEWDEE_DEFAULT_ENABLED_BUILTIN_SKILLS,
     WORKING_DIR,
 )
 from ...utils.io_utils import read_json_async, run_sync_io, write_json_atomic
@@ -1212,14 +1216,32 @@ async def create_agent(
         mail=request.mail,
     )
 
+    # [NEWDEE] Default new native agents to Newdee's default built-in skills
+    # when skill_names is omitted (excluding lightweight and QA agents), and
+    # record the seeding marker so explicit creation choices persist on restart.
+    is_eligible_default_skill_agent = request.backend == "qwenpaw" and (
+        new_id
+        not in {
+            LIGHTWEIGHT_AGENT_ID,
+            BUILTIN_QA_AGENT_ID,
+            LEGACY_QA_AGENT_ID,
+        }
+    )
+    if request.skill_names is not None:
+        initial_skill_names = request.skill_names
+    elif is_eligible_default_skill_agent:
+        initial_skill_names = list(NEWDEE_DEFAULT_ENABLED_BUILTIN_SKILLS)
+    else:
+        initial_skill_names = []
+
     await run_sync_io(
         _initialize_agent_workspace,
         workspace_dir,
-        skill_names=(
-            request.skill_names if request.skill_names is not None else []
-        ),
+        skill_names=initial_skill_names,
         language=language,
     )
+    if is_eligible_default_skill_agent:
+        await run_sync_io(mark_default_builtin_skills_seeded, workspace_dir)
 
     if request.memory_controls is not None:
         apply_agent_memory_controls(agent_config, request.memory_controls)
@@ -1333,6 +1355,8 @@ def _prepare_copied_workspace(
         source_workspace=source_workspace,
         workspace_dir=workspace_dir,
     )
+    # [NEWDEE] Preserve the copied agent's skill selection across restarts.
+    mark_default_builtin_skills_seeded(workspace_dir)
 
 
 def _persist_created_agent(

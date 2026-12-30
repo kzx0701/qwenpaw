@@ -3613,7 +3613,8 @@ export default function ChatPage() {
       .map((skill) => ({
         command: `/${skill.name}`,
         value: skill.name,
-        description: "",
+        // [NEWDEE] Surface each skill's description in the slash-command menu.
+        description: skill.description?.trim() ?? "",
       }));
     const handleBeforeSubmit = async (
       data: IAgentScopeRuntimeWebUIInputData,

@@ -301,3 +301,27 @@
 | console/src/pages/Chat/components/ChatHeaderTitle/index.tsx | 顶栏切换下拉菜单项改为仅展开时按需构建，并在切换前调用 `sessionApi.prepareSessionNavigation` | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
 | console/src/layouts/SidebarAgentAccordion.tsx | 点击切换会话瞬间用 `switchingSessionId` 立即高亮目标会话项 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
 | console/src/pages/Chat/index.tsx | 将 `mergedToolRenderers` 与 `pluginCards` 包装抽离为独立 `useMemo`，并注册 `sessionApi.onBeforeSessionNavigate` 在导航同批次内清空活动列表避免旧会话重挂载 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| src/qwenpaw/constant.py | 新增 `NEWDEE_DEFAULT_ENABLED_BUILTIN_SKILLS` 与 `NEWDEE_PROTECTED_BUILTIN_SKILLS` 常量，声明默认下发启用且受保护不可删除的新小蝶内置技能（`newdee-creator`） | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| src/qwenpaw/agents/skill_system/workspace_service.py | `SkillService.delete_skill` 拦截 `NEWDEE_PROTECTED_BUILTIN_SKILLS`，禁止从工作区删除受保护内置技能 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| src/qwenpaw/agents/skill_system/pool_service.py | `SkillPoolService.delete_skill` 拦截 `NEWDEE_PROTECTED_BUILTIN_SKILLS`，禁止从技能池删除受保护内置技能 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| src/qwenpaw/app/routers/skills.py | `SkillSpec` / `PoolSkillSpec` 透出 `protected` 字段，并在工作区/技能池的单删与批量删除接口中先拦截 `NEWDEE_PROTECTED_BUILTIN_SKILLS`（返回 409 / `protected_skill` 且不误触发禁用） | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| console/src/api/types/skill.ts | `SkillSpec` / `PoolSkillSpec` 类型补充可选 `protected?: boolean` 字段 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| console/src/pages/Agent/Skills/components/SkillListItem.tsx | 将 `onDelete` 设为可选，无删除回调时隐藏列表项删除按钮 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| console/src/pages/Agent/Skills/index.tsx | 对 `skill.protected` 受保护技能隐藏卡片与列表视图中的删除入口（保留启用/停用开关） | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| console/src/pages/Agent/Skills/useSkillsPage.tsx | 单删与批量删除逻辑跳过受保护内置技能 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| console/src/pages/Settings/SkillPool/components/PoolSkillCard.tsx | 受保护技能隐藏卡片右上角删除菜单 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| console/src/pages/Settings/SkillPool/components/PoolSkillListItem.tsx | 受保护技能隐藏列表项删除按钮 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| console/src/pages/Settings/SkillPool/useSkillPool.tsx | 技能池单删与批量删除逻辑跳过受保护内置技能 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| console/src/pages/Settings/SkillPool/components/PoolSkillCard.test.tsx | 补充受保护内置技能隐藏删除菜单的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| src/qwenpaw/app/migration.py | 新增 `ensure_default_builtin_skills_seeded()` 与 `mark_default_builtin_skills_seeded()`，通过工作区一次性标记文件 `.newdee_seeded_skills.json` 为全新安装与存量升级的默认智能体及所有原生自定义智能体（排除 `lightweight` 与 `qa`）自动导入、下发并启用 `newdee-creator`（按设置语言优先中文），后续尊重用户手动禁用或删除 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| src/qwenpaw/app/routers/agents.py | 新建原生智能体未显式传 `skill_names` 时默认携带 `NEWDEE_DEFAULT_ENABLED_BUILTIN_SKILLS`（排除 `lightweight` 与 `qa`），新建与复制后同步写入 `.newdee_seeded_skills.json` 以保留创建时的技能选择 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| src/qwenpaw/app/_app.py | 在应用启动迁移链（`ensure_qa_agent_exists` 之后）调用 `ensure_default_builtin_skills_seeded()` | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| src/qwenpaw/cli/init_cmd.py | 在 `qwenpaw init` 初始化流程中同步调用 `ensure_default_builtin_skills_seeded()` | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| console/src/pages/Settings/Agents/components/AgentModal.tsx | 新建原生智能体弹窗默认预选技能池中的 `newdee-creator`（允许用户保存前手动取消勾选） | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| console/src/pages/Settings/Agents/index.skills.test.tsx | 补充新建智能体弹窗默认预选 `newdee-creator` 的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| console/src/pages/Chat/index.tsx | `/` 斜杠菜单的 `skillSuggestions` 透传 `skill.description`，支持在指令右侧展示技能简介 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| console/src/pages/Chat/index.module.less | 调整 `.suggestionCommand` 为 `flex: 0 0 auto; min-width: 88px; max-width: 180px;` 并为 `.suggestionDescription` 补充 `white-space: normal; word-break: break-word;`，短指令维持 88px 对齐同时让 `/newdee-creator` 与右侧描述完整展示不截断 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| tests/unit/app/test_migration.py | 新增 `TestEnsureDefaultBuiltinSkillsSeeded` 6 项单测，覆盖全新安装中文下发、老版本升级补全、存量自定义智能体补齐且排除 `lightweight`/`qa`/外部引擎、手动禁用/删除保留、自定义同名技能保护与显式英文配置 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| tests/unit/app/routers/test_agents_router.py | 补充新建原生智能体省略 `skill_names` 时默认带 `newdee-creator` 且显式空数组保留选择并写入标记文件的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| tests/unit/app/test_provider_startup_offload.py | 启动 offload 单测中同步 patch `ensure_default_builtin_skills_seeded` | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| tests/unit/cli/test_init_cmd.py | 更新 `init_cmd` 启动迁移步骤顺序单测以包含 `ensure_default_builtin_skills_seeded` | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
