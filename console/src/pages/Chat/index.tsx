@@ -138,7 +138,7 @@ import {
   type WelcomeRenderProps,
 } from "../../plugins/registry/types";
 import { ChatScalar, ChatList } from "../../plugins/registry/slotKeys";
-import { HostResponseCard } from "./HostBubbles";
+import { HostResponseCard, SlashAwareRequestCard } from "./HostBubbles";
 import { QuoteSelection } from "./QuoteSelection";
 import { cancelSdkChatRequest } from "./sdkCancellation";
 import {
@@ -148,6 +148,7 @@ import {
   waitForChatIdle,
 } from "./chatRunLifecycle";
 import { applyChatPayloadTransforms } from "./chatPayload";
+import { isComposerPopupOpen } from "./composerPopup";
 import { createSdkSessionAdapter } from "./sdkSessionAdapter";
 import { migrateChatSessionPreferences } from "./chatSessionPreferences";
 import {
@@ -2408,6 +2409,9 @@ export default function ChatPage() {
         ? getActiveSenderTextarea()
         : getSenderTextareaFromTarget(e.target);
       if (!textarea) return;
+      // [NEWDEE] Let Enter select the highlighted slash-command or @-mention
+      // item instead of enqueueing raw "/" or "@" while a turn is running.
+      if (!hasCtrl && isComposerPopupOpen(textarea.ownerDocument)) return;
       const val = textarea.value.trim();
       if (!val && pendingFileListRef.current.length === 0) return;
       e.preventDefault();
@@ -3883,24 +3887,29 @@ export default function ChatPage() {
     const requestRenderEntry = extScalar[ChatScalar.requestRender];
     const requestRender = requestRenderEntry?.value;
     const requestOptions: IAgentScopeRuntimeWebUIOptions["request"] = {
-      render:
-        requestRenderEntry && requestRender
-          ? ({ data, fallback }) => {
-              const fallbackNode = fallback();
-              return (
-                <PluginSlotBoundary
-                  slot={ChatScalar.requestRender}
-                  pluginId={requestRenderEntry.pluginId}
-                  fallback={fallbackNode}
-                >
-                  {requestRender({
-                    data: data as unknown as ChatRequestData,
-                    fallback: () => fallbackNode,
-                  })}
-                </PluginSlotBoundary>
-              );
-            }
-          : undefined,
+      // [NEWDEE] Render leading `/command` / `/skill` tokens in user bubbles
+      // as pill Tags while preserving plugin `requestRender` overrides.
+      render: ({ data, fallback }) => {
+        const defaultNode = () => (
+          <SlashAwareRequestCard data={data} fallback={fallback} />
+        );
+        if (requestRenderEntry && requestRender) {
+          const fallbackNode = defaultNode();
+          return (
+            <PluginSlotBoundary
+              slot={ChatScalar.requestRender}
+              pluginId={requestRenderEntry.pluginId}
+              fallback={fallbackNode}
+            >
+              {requestRender({
+                data: data as unknown as ChatRequestData,
+                fallback: () => fallbackNode,
+              })}
+            </PluginSlotBoundary>
+          );
+        }
+        return defaultNode();
+      },
       prepend: sortByOrder(extLists[ChatList.requestPrepend]).map((entry) => ({
         id: entry.item.id,
         order: entry.item.order,

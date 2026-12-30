@@ -319,7 +319,10 @@
 | src/qwenpaw/cli/init_cmd.py | 在 `qwenpaw init` 初始化流程中同步调用 `ensure_default_builtin_skills_seeded()` | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
 | console/src/pages/Settings/Agents/components/AgentModal.tsx | 新建原生智能体弹窗默认预选技能池中的 `newdee-creator`（允许用户保存前手动取消勾选） | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
 | console/src/pages/Settings/Agents/index.skills.test.tsx | 补充新建智能体弹窗默认预选 `newdee-creator` 的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
-| console/src/pages/Chat/index.tsx | `/` 斜杠菜单的 `skillSuggestions` 透传 `skill.description`，支持在指令右侧展示技能简介 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| console/src/pages/Chat/index.tsx | `/` 斜杠菜单的 `skillSuggestions` 透传 `skill.description`，支持在指令右侧展示技能简介；`handleEnterEnqueue` 在 `/` 或 `@` 弹窗展开时放行回车键；同时接入 `SlashAwareRequestCard` 将用户气泡中的前导斜杠指令渲染为胶囊 Tag | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| console/src/pages/Chat/HostBubbles.tsx | 新增 `UserSlashTextCard` 与 `SlashAwareRequestCard`，将发送后的用户消息气泡前导 `/指令` 或 `/技能名` 渲染为统一胶囊 Tag（保留附件卡片与复制原文） | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| console/src/pages/Chat/HostBubbles.module.less | 新增 `.userSlashText` / `.userSlashBody` 用户气泡斜杠胶囊排版样式 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
+| console/src/pages/Chat/components/MessageQueuePanel.tsx | 消息队列项预览同步复用 `SlashCommandTag`，与输入框及消息气泡视觉统一 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
 | console/src/pages/Chat/index.module.less | 调整 `.suggestionCommand` 为 `flex: 0 0 auto; min-width: 88px; max-width: 180px;` 并为 `.suggestionDescription` 补充 `white-space: normal; word-break: break-word;`，短指令维持 88px 对齐同时让 `/newdee-creator` 与右侧描述完整展示不截断 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
 | tests/unit/app/test_migration.py | 新增 `TestEnsureDefaultBuiltinSkillsSeeded` 6 项单测，覆盖全新安装中文下发、老版本升级补全、存量自定义智能体补齐且排除 `lightweight`/`qa`/外部引擎、手动禁用/删除保留、自定义同名技能保护与显式英文配置 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
 | tests/unit/app/routers/test_agents_router.py | 补充新建原生智能体省略 `skill_names` 时默认带 `newdee-creator` 且显式空数组保留选择并写入标记文件的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-30 |
