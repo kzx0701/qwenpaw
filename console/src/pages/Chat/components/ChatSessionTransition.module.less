@@ -6,6 +6,26 @@
 .surface {
   height: 100%;
   min-height: 0;
+
+  /* [NEWDEE] During a warm (preloaded/cached) same-agent session switch, keep the
+   * header and bottom composer anchored at opacity 1 while hiding ONLY the message
+   * list during the 1-frame SDK reset->hydrate swap, then smoothly fade messages in. */
+  :global(.qwenpaw-chat-anywhere-message-list) {
+    opacity: 1;
+    transition: opacity 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  &[data-message-hydrating="true"]
+    :global(.qwenpaw-chat-anywhere-message-list) {
+    opacity: 0;
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .surface :global(.qwenpaw-chat-anywhere-message-list) {
+    transition: none;
+  }
 }
 @keyframes statusReveal {
   from {

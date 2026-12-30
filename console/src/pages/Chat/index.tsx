@@ -1193,6 +1193,8 @@ export default function ChatPage() {
       }),
     [selectedAgent],
   );
+  const sdkSessionAdapterRef = useRef(sdkSessionAdapter);
+  sdkSessionAdapterRef.current = sdkSessionAdapter;
   const sdkSessionApi = sdkSessionAdapter.api;
   const {
     enabled: terminalEnabled,
@@ -2722,6 +2724,7 @@ export default function ChatPage() {
     queueMicrotask(() => {
       if (!pendingClearHistoryRef.current) return;
       pendingClearHistoryRef.current = false;
+      sdkSessionAdapterRef.current.markEmpty(chatIdRef.current);
       chatRef.current?.messages.removeAllMessages();
       useTurnUsageStore.getState().setSnapshot(null);
     });
@@ -3025,11 +3028,23 @@ export default function ChatPage() {
       );
     };
 
+    sessionApi.onBeforeSessionNavigate = (targetId) => {
+      if (!targetId || targetId === chatIdRef.current) return;
+      // [NEWDEE] Mark the target session as reloading before clearing active
+      // messages in the same React batch as navigate(), so Frame 1 neither
+      // re-mounts the previous session under the new key nor flashes Welcome.
+      sdkSessionAdapterRef.current.markReloading(targetId);
+      chatRef.current?.messages?.setSessionMessages(targetId, [], {
+        activate: true,
+      });
+    };
+
     return () => {
       sessionApi.onSessionIdResolved = null;
       sessionApi.onSessionRemoved = null;
       sessionApi.onSessionSelected = null;
       sessionApi.onSessionCreated = null;
+      sessionApi.onBeforeSessionNavigate = null;
     };
   }, []);
 
@@ -3491,6 +3506,50 @@ export default function ChatPage() {
     };
   }, []);
 
+  // [NEWDEE] Keep wrapped plugin tool/card component identities stable across
+  // chatId changes so switching conversations does not unmount/remount cards.
+  const { mergedToolRenderers, pluginCards } = useMemo(() => {
+    const wrapToolFC = <Props extends object>(
+      pluginId: string,
+      toolName: string,
+      FC: React.FC<Props>,
+    ) => {
+      const Wrapped: React.FC<Props> = (props) => (
+        <PluginSlotBoundary
+          slot={`customToolRender:${toolName}`}
+          pluginId={pluginId}
+        >
+          <FC {...props} />
+        </PluginSlotBoundary>
+      );
+      return Wrapped;
+    };
+    const pluginToolRenderers: Record<string, ChatToolRendererItem["render"]> =
+      {};
+    for (const e of extLists[ChatList.customToolRender]) {
+      pluginToolRenderers[e.item.toolName] = wrapToolFC(
+        e.pluginId,
+        e.item.toolName,
+        e.item.render,
+      );
+    }
+    const cards: Record<string, ChatCardItem["render"]> = {};
+    for (const e of extLists[ChatList.cards]) {
+      cards[e.item.cardName] = wrapToolFC(
+        e.pluginId,
+        e.item.cardName,
+        e.item.render,
+      );
+    }
+    return {
+      mergedToolRenderers: {
+        ...toolRenderConfig,
+        ...pluginToolRenderers,
+      },
+      pluginCards: cards,
+    };
+  }, [extLists, toolRenderConfig]);
+
   const options = useMemo(() => {
     const i18nConfig = getDefaultConfig(t);
     const hostCommands: CommandSuggestion[] = [
@@ -3866,44 +3925,6 @@ export default function ChatPage() {
         ),
       })),
     };
-
-    const wrapToolFC = <Props extends object>(
-      pluginId: string,
-      toolName: string,
-      FC: React.FC<Props>,
-    ) => {
-      const Wrapped: React.FC<Props> = (props) => (
-        <PluginSlotBoundary
-          slot={`customToolRender:${toolName}`}
-          pluginId={pluginId}
-        >
-          <FC {...props} />
-        </PluginSlotBoundary>
-      );
-      return Wrapped;
-    };
-    const pluginToolRenderers: Record<string, ChatToolRendererItem["render"]> =
-      {};
-    for (const e of extLists[ChatList.customToolRender]) {
-      pluginToolRenderers[e.item.toolName] = wrapToolFC(
-        e.pluginId,
-        e.item.toolName,
-        e.item.render,
-      );
-    }
-    const mergedToolRenderers = {
-      ...toolRenderConfig,
-      ...pluginToolRenderers,
-    };
-
-    const pluginCards: Record<string, ChatCardItem["render"]> = {};
-    for (const e of extLists[ChatList.cards]) {
-      pluginCards[e.item.cardName] = wrapToolFC(
-        e.pluginId,
-        e.item.cardName,
-        e.item.render,
-      );
-    }
 
     const baseSuggestions = [
       ...commandSuggestions,
@@ -4501,7 +4522,8 @@ export default function ChatPage() {
     i18n.language,
     isDark,
     previewTheme,
-    toolRenderConfig,
+    mergedToolRenderers,
+    pluginCards,
     extScalar,
     extLists,
     scheduleHistoryClear,

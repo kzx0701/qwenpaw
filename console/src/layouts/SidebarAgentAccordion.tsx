@@ -217,6 +217,7 @@ const SidebarAgentAccordion = React.memo(function SidebarAgentAccordion({
   const {
     sortedSessions,
     loading,
+    switchingSessionId,
     editingSessionId,
     editValue,
     handleSessionClick,
@@ -605,12 +606,15 @@ const SidebarAgentAccordion = React.memo(function SidebarAgentAccordion({
                       const isEditing =
                         isSelected && editingSessionId === session.id;
                       const groupId = resolveChatGroupId(session);
+                      const effectiveActiveSessionId =
+                        switchingSessionId ?? currentSessionId;
                       const isActiveSession =
                         isSelected &&
-                        location.pathname.startsWith("/chat") &&
-                        (session.id === currentSessionId ||
-                          (!!currentSessionId &&
-                            session.realId === currentSessionId));
+                        (Boolean(switchingSessionId) ||
+                          location.pathname.startsWith("/chat")) &&
+                        (session.id === effectiveActiveSessionId ||
+                          (!!effectiveActiveSessionId &&
+                            session.realId === effectiveActiveSessionId));
 
                       return (
                         <SessionItem

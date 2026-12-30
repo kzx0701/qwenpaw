@@ -579,13 +579,16 @@ export default function Sidebar({
             sessionId,
             realId,
           );
+          sessionApi.prepareSessionNavigation?.(effectiveId);
           navigate(buildChatPath(effectiveId));
         })
         .catch((error: unknown) => {
           if (controller.signal.aborted) return;
           if (error instanceof DOMException && error.name === "AbortError")
             return;
-          navigate(buildChatPath(sessionApi.getEffectiveSessionId(sessionId)));
+          const fallbackId = sessionApi.getEffectiveSessionId(sessionId);
+          sessionApi.prepareSessionNavigation?.(fallbackId);
+          navigate(buildChatPath(fallbackId));
         })
         .finally(() => {
           if (!controller.signal.aborted) {

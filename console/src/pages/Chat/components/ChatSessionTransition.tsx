@@ -29,6 +29,15 @@ function useSessionReady({ adapter, sessionId, pending, error }: Props) {
 export function ChatSessionTransition(props: Props) {
   const ready = useSessionReady(props);
   const failed = !!props.error || props.adapter.hasFailed(props.sessionId);
+  // [NEWDEE] When target session history is already warm in cache (preloaded on
+  // click or hover), keep header/composer/surface visible at opacity 1 instead
+  // of flashing visibility:hidden -> opacity:0 -> 180ms fade-in across the whole pane.
+  const visuallyReady =
+    ready ||
+    (!props.pending &&
+      !props.error &&
+      !failed &&
+      props.adapter.isWarm(props.sessionId));
   const reduced = useReducedMotion();
   const { t } = useTranslation();
   const errorKey =
@@ -46,14 +55,15 @@ export function ChatSessionTransition(props: Props) {
       <motion.div
         ref={surface}
         className={styles.surface}
-        style={{ visibility: ready ? "visible" : "hidden" }}
+        data-message-hydrating={visuallyReady && !ready ? "true" : undefined}
+        style={{ visibility: visuallyReady ? "visible" : "hidden" }}
         initial={false}
-        animate={{ opacity: ready ? 1 : 0 }}
-        transition={{ duration: reduced ? 0 : 0.18, ease: "easeOut" }}
+        animate={{ opacity: visuallyReady ? 1 : 0 }}
+        transition={{ duration: reduced ? 0 : 0.1, ease: "easeOut" }}
       >
         {props.children}
       </motion.div>
-      {!ready && (
+      {!visuallyReady && (
         <div
           className={`${styles.status} ${failed ? styles.error : ""}`}
           role={failed ? "alert" : "status"}
@@ -72,5 +82,9 @@ export function ChatSessionTransition(props: Props) {
 
 /** An empty message list during hydration is not a new conversation. */
 export function ReadyChatWelcome(props: Props) {
-  return useSessionReady(props) ? props.children : null;
+  const ready = useSessionReady(props);
+  // [NEWDEE] Never flash the Welcome screen for a conversation known to have
+  // history while the SDK resets and repopulates its message array.
+  if (!ready || props.adapter.hasMessages(props.sessionId)) return null;
+  return props.children;
 }

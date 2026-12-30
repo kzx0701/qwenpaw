@@ -55,53 +55,65 @@ const ChatHeaderTitle: React.FC = () => {
   const [open, setOpen] = useState(false);
 
   const handleSessionClick = (sessionId: string) => {
-    navigate(buildChatPath(sessionApi.getEffectiveSessionId(sessionId)), {
+    const effectiveId = sessionApi.getEffectiveSessionId(sessionId);
+    sessionApi.prepareSessionNavigation?.(effectiveId);
+    navigate(buildChatPath(effectiveId), {
       replace: true,
     });
     setOpen(false);
   };
 
-  const menuItems = sessions.map((session) => {
-    const item = session as ExtendedSession;
-    const date = new Date(item.updatedAt || item.createdAt || "");
-    const valid = !Number.isNaN(date.getTime());
-    return {
-      key: session.id,
-      label: (
-        <div className={styles.menuItem}>
-          <span className={styles.menuItemContent}>
-            <span className={styles.menuItemName}>
-              {formatChatName(session.name)}
-            </span>
-            <span className={styles.menuItemMeta}>
-              {valid ? (
-                <time dateTime={date.toISOString()}>
-                  {date.toLocaleString(i18n.language, {
-                    year: "numeric",
-                    month: "2-digit",
-                    day: "2-digit",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    second: "2-digit",
-                    hour12: false,
-                  })}
-                </time>
-              ) : (
-                <span>#{(item.realId || item.id).slice(-8)}</span>
+  // [NEWDEE] Build dropdown session items lazily only while the menu is open
+  // so every chat render does not format dates for the entire session list.
+  const menuItems = open
+    ? sessions.map((session) => {
+        const item = session as ExtendedSession;
+        const date = new Date(item.updatedAt || item.createdAt || "");
+        const valid = !Number.isNaN(date.getTime());
+        return {
+          key: session.id,
+          label: (
+            <div className={styles.menuItem}>
+              <span className={styles.menuItemContent}>
+                <span className={styles.menuItemName}>
+                  {formatChatName(session.name)}
+                </span>
+                <span className={styles.menuItemMeta}>
+                  {valid ? (
+                    <time dateTime={date.toISOString()}>
+                      {date.toLocaleString(i18n.language, {
+                        year: "numeric",
+                        month: "2-digit",
+                        day: "2-digit",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        second: "2-digit",
+                        hour12: false,
+                      })}
+                    </time>
+                  ) : (
+                    <span>#{(item.realId || item.id).slice(-8)}</span>
+                  )}
+                  {item.channel && (
+                    <span className={styles.menuItemChannel}>
+                      {item.channel}
+                    </span>
+                  )}
+                </span>
+              </span>
+              {session === currentSession && (
+                <Check
+                  className={styles.menuItemActive}
+                  size={16}
+                  aria-hidden
+                />
               )}
-              {item.channel && (
-                <span className={styles.menuItemChannel}>{item.channel}</span>
-              )}
-            </span>
-          </span>
-          {session === currentSession && (
-            <Check className={styles.menuItemActive} size={16} aria-hidden />
-          )}
-        </div>
-      ),
-      onClick: () => handleSessionClick(session.id),
-    };
-  });
+            </div>
+          ),
+          onClick: () => handleSessionClick(session.id),
+        };
+      })
+    : [];
 
   const className = codingMode
     ? `${styles.chatName} ${styles.chatNameCoding}`

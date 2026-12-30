@@ -290,3 +290,14 @@
 | tests/unit/runtime/test_prompt_contributors.py | 补充默认提示词包含通用交付物与临时文件卫生契约的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
 | console/src/features/files-workspace/ResponseArtifactList.tsx | 本轮存在 `send_file_to_user` 最终交付物时仅展示已发送产物、隐藏过程 `write_file`/`edit_file` 中间文件；无发送调用时自动过滤系统临时目录及伴生 `tmp_*` 过程脚本 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
 | console/src/features/files-workspace/ResponseArtifactList.test.tsx | 补充 `send_file_to_user` 优先收敛、系统临时目录与伴生 `tmp_*` 过程文件过滤及发送失败回退单测 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/pages/Chat/sessionApi/index.ts | 将 `convertedSessionCache` LRU 容量扩至 24，新增同步缓存检查 `hasCachedSession` 与导航前回调 `prepareSessionNavigation` 并挂载 `hasCachedSession` 至 `bindToOwner()` | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/pages/Chat/sdkSessionAdapter.ts | 新增 `isWarm(id)`、`markReloading(id)` 与 `hasMessages(id)`，缓存命中时不触发整屏白闪，重访会话切换时保持消息区过渡态并避免有历史消息的会话闪出欢迎页 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/pages/Chat/sdkSessionAdapter.test.ts | 补充 `isWarm` 与 `isReady` 分离契约单测 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/pages/Chat/components/ChatSessionTransition.tsx | 目标会话已有缓存预热时保持顶栏与底部输入框可见不动，仅通过 `data-message-hydrating` 标记消息区做局部过渡，`ReadyChatWelcome` 对已知非空会话永不渲染初始欢迎页，并将冷加载淡入缩短至 `100ms` | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/pages/Chat/components/ChatSessionTransition.module.less | 新增 `[data-message-hydrating="true"]` 仅隐藏消息列表区、水合完成后由消息区独立 `140ms` 平滑淡入的过渡样式 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/pages/Chat/components/ChatSessionTransition.test.tsx | 补充预热会话切换保持界面可见、`data-message-hydrating` 状态切换且维持水合安全守卫的单测 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/layouts/Sidebar.tsx | 侧边栏切换会话导航前调用 `sessionApi.prepareSessionNavigation` 同步置空新会话活动消息列表，消除 SDK 第一帧把旧会话消息按新 key 冗余重挂载的卡顿 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/pages/Chat/components/ChatSessionInitializer/index.tsx | 事件驱动切换会话导航前同步调用 `sessionApi.prepareSessionNavigation` | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/pages/Chat/components/ChatHeaderTitle/index.tsx | 顶栏切换下拉菜单项改为仅展开时按需构建，并在切换前调用 `sessionApi.prepareSessionNavigation` | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/layouts/SidebarAgentAccordion.tsx | 点击切换会话瞬间用 `switchingSessionId` 立即高亮目标会话项 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
+| console/src/pages/Chat/index.tsx | 将 `mergedToolRenderers` 与 `pluginCards` 包装抽离为独立 `useMemo`，并注册 `sessionApi.onBeforeSessionNavigate` 在导航同批次内清空活动列表避免旧会话重挂载 | `[NEWDEE]` | 寇子轩 | 2026-12-29 |
