@@ -1,0 +1,1953 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="新小蝶桌面端官方下载 — 支持 macOS 与 Windows" />
+    <link rel="icon" type="image/png" href="./assets/newdee-logo.png" />
+    <title>新小蝶桌面端</title>
+    <style>
+      /* ==========================================================================
+         Newdee Desktop Official Download Page
+         Theme: 新小蝶蓝 (#2F6CFF) · Featuring Adapted evil-dragon-24 Orbital Button
+         ========================================================================== */
+
+      :root {
+        --bg-canvas: #f7faff;
+        --bg-aurora-1: rgba(47, 108, 255, 0.085);
+        --bg-aurora-2: rgba(56, 189, 248, 0.11);
+        --bg-aurora-3: rgba(139, 124, 255, 0.075);
+
+        --ink-primary: #111827;
+        --ink-secondary: rgba(17, 24, 39, 0.56);
+        --ink-tertiary: rgba(17, 24, 39, 0.4);
+
+        --header-bg: rgba(255, 255, 255, 0.58);
+        --header-border: rgba(15, 23, 42, 0.06);
+
+        --brand: #2f6cff;
+        --brand-fill-deep: #1849c6;
+        --brand-cyan: #38bdf8;
+        --brand-violet: #8b7cff;
+        --brand-soft: rgba(47, 108, 255, 0.075);
+        --brand-soft-border: rgba(47, 108, 255, 0.16);
+
+        --card-bg: rgba(255, 255, 255, 0.88);
+        --card-bg-rec:
+          radial-gradient(
+            125% 95% at 50% 0%,
+            rgba(47, 108, 255, 0.095) 0%,
+            rgba(56, 189, 248, 0.045) 50%,
+            rgba(255, 255, 255, 0.98) 100%
+          ),
+          #ffffff;
+        --card-border: rgba(15, 23, 42, 0.075);
+        --card-border-hover: rgba(47, 108, 255, 0.26);
+        --card-rec-border: rgba(47, 108, 255, 0.24);
+        --card-inner-rim: rgba(255, 255, 255, 0.96);
+        --card-shadow-rest:
+          0 1px 2px rgba(15, 23, 42, 0.03),
+          0 14px 34px -16px rgba(23, 52, 130, 0.08);
+        --card-shadow-rec:
+          0 1px 2px rgba(47, 108, 255, 0.04),
+          0 16px 38px -18px rgba(47, 108, 255, 0.16);
+        --card-shadow-active:
+          0 4px 12px rgba(47, 108, 255, 0.05),
+          0 24px 52px -16px rgba(47, 108, 255, 0.18);
+        --card-spotlight: rgba(47, 108, 255, 0.05);
+
+        /* Minimalist Dark Pill Download Button (adapted from sahilxkhadka/rotten-grasshopper-44) */
+        --dl-bg: rgba(17, 24, 39, 0.86);
+        --dl-bg-hover: rgba(17, 24, 39, 0.74);
+        --dl-text: #f3f5f8;
+        --dl-border: rgba(17, 24, 39, 0.08);
+        --dl-shadow:
+          0 6px 16px -4px rgba(15, 23, 42, 0.24),
+          0 2px 4px rgba(15, 23, 42, 0.1);
+        --dl-tip-bg: rgba(17, 24, 39, 0.78);
+        --dl-tip-text: #f3f5f8;
+        --dl-success-bg: rgba(22, 163, 74, 0.92);
+        --dl-success-shadow: 0 8px 20px -6px rgba(22, 163, 74, 0.42);
+
+        --icon-plate-bg: #f5f8ff;
+        --icon-plate-border: rgba(15, 23, 42, 0.06);
+
+        --pill-bg: rgba(255, 255, 255, 0.85);
+        --pill-border: rgba(15, 23, 42, 0.08);
+
+        /* Minimalist Version Tag */
+        --vbadge-bg: rgba(255, 255, 255, 0.72);
+        --vbadge-border: rgba(15, 23, 42, 0.09);
+        --vbadge-text: #5b6980;
+
+        --mascot-shadow: rgba(24, 54, 128, 0.16);
+        --orbit-stroke: rgba(47, 108, 255, 0.16);
+
+        --toast-bg: rgba(17, 24, 39, 0.94);
+        --toast-text: #ffffff;
+
+        --ease-silk: cubic-bezier(0.22, 1, 0.36, 1);
+        --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+        --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      }
+
+      html[data-theme="dark"] {
+        --bg-canvas: #070b14;
+        --bg-aurora-1: rgba(47, 108, 255, 0.15);
+        --bg-aurora-2: rgba(56, 189, 248, 0.11);
+        --bg-aurora-3: rgba(139, 124, 255, 0.1);
+
+        --ink-primary: #f3f6fc;
+        --ink-secondary: rgba(226, 234, 248, 0.58);
+        --ink-tertiary: rgba(226, 234, 248, 0.38);
+
+        --header-bg: rgba(7, 11, 20, 0.64);
+        --header-border: rgba(255, 255, 255, 0.065);
+
+        --brand: #437aff;
+        --brand-fill-deep: #1e47b8;
+        --brand-soft: rgba(91, 140, 255, 0.14);
+        --brand-soft-border: rgba(91, 140, 255, 0.26);
+
+        --card-bg: rgba(15, 22, 38, 0.78);
+        --card-bg-rec:
+          radial-gradient(
+            125% 95% at 50% 0%,
+            rgba(67, 122, 255, 0.2) 0%,
+            rgba(56, 189, 248, 0.07) 50%,
+            rgba(16, 25, 45, 0.96) 100%
+          ),
+          #10192d;
+        --card-border: rgba(255, 255, 255, 0.075);
+        --card-border-hover: rgba(91, 140, 255, 0.36);
+        --card-rec-border: rgba(91, 140, 255, 0.34);
+        --card-inner-rim: rgba(255, 255, 255, 0.07);
+        --card-shadow-rest:
+          0 1px 2px rgba(0, 0, 0, 0.28),
+          0 20px 44px -20px rgba(0, 0, 0, 0.6);
+        --card-shadow-rec:
+          0 2px 6px rgba(0, 0, 0, 0.34),
+          0 22px 48px -18px rgba(47, 108, 255, 0.22);
+        --card-shadow-active:
+          0 6px 16px rgba(0, 0, 0, 0.38),
+          0 26px 58px -18px rgba(47, 108, 255, 0.28);
+        --card-spotlight: rgba(91, 140, 255, 0.085);
+
+        /* Minimalist Pill Download Button (Dark — true high-contrast light-on-dark inversion) */
+        --dl-bg: rgba(248, 250, 252, 0.92);
+        --dl-bg-hover: rgba(248, 250, 252, 0.8);
+        --dl-text: #0f172a;
+        --dl-border: rgba(255, 255, 255, 0.25);
+        --dl-shadow:
+          0 8px 22px -6px rgba(0, 0, 0, 0.52),
+          0 0 0 1px rgba(255, 255, 255, 0.06);
+        --dl-tip-bg: rgba(15, 23, 42, 0.92);
+        --dl-tip-text: #e2e8f0;
+        --dl-tip-border: rgba(255, 255, 255, 0.12);
+        --dl-success-bg: rgba(22, 163, 74, 0.92);
+        --dl-success-shadow: 0 8px 22px -6px rgba(34, 197, 94, 0.44);
+
+        --icon-plate-bg: rgba(255, 255, 255, 0.05);
+        --icon-plate-border: rgba(255, 255, 255, 0.08);
+
+        --pill-bg: rgba(17, 25, 42, 0.85);
+        --pill-border: rgba(255, 255, 255, 0.09);
+
+        /* Minimalist Version Tag (Dark) */
+        --vbadge-bg: rgba(255, 255, 255, 0.055);
+        --vbadge-border: rgba(255, 255, 255, 0.11);
+        --vbadge-text: rgba(226, 234, 248, 0.66);
+
+        --mascot-shadow: rgba(0, 0, 0, 0.55);
+        --orbit-stroke: rgba(91, 140, 255, 0.24);
+
+        --toast-bg: rgba(243, 246, 252, 0.95);
+        --toast-text: #0b101d;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+      }
+
+      body {
+        min-height: 100vh;
+        min-height: 100dvh;
+        background-color: var(--bg-canvas);
+        background-image:
+          radial-gradient(
+            52vw 48vh at 10% 8%,
+            var(--bg-aurora-2) 0%,
+            transparent 72%
+          ),
+          radial-gradient(
+            52vw 48vh at 90% 92%,
+            var(--bg-aurora-1) 0%,
+            transparent 72%
+          ),
+          radial-gradient(
+            36vw 36vh at 50% 34%,
+            var(--bg-aurora-3) 0%,
+            transparent 74%
+          );
+        background-attachment: fixed;
+        color: var(--ink-primary);
+        font-family:
+          -apple-system,
+          BlinkMacSystemFont,
+          "SF Pro Display",
+          "PingFang SC",
+          "HarmonyOS Sans SC",
+          "Hiragino Sans GB",
+          "Microsoft YaHei UI",
+          "Microsoft YaHei",
+          "Segoe UI",
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        overflow-x: hidden;
+        position: relative;
+        transition:
+          background-color 0.35s ease,
+          color 0.3s ease;
+      }
+
+      /* Clean Full-Width Layout Shell */
+      .blueprint-shell {
+        position: relative;
+        z-index: 1;
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        width: 100%;
+      }
+
+      /* Full-Width Frosted Topbar */
+      .topbar {
+        width: 100%;
+        background-color: var(--header-bg);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border-bottom: 1px solid var(--header-border);
+        position: relative;
+        animation: reveal-up 0.7s var(--ease-out-expo) both;
+        transition:
+          background-color 0.35s ease,
+          border-color 0.35s ease;
+      }
+
+      .topbar__inner {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 15px clamp(20px, 3vw, 48px);
+      }
+
+      .brand-lockup {
+        display: inline-flex;
+        align-items: center;
+        gap: 11px;
+        text-decoration: none;
+        color: inherit;
+        user-select: none;
+      }
+
+      .brand-logo {
+        width: 28px;
+        height: 28px;
+        object-fit: contain;
+        filter: drop-shadow(0 3px 8px rgba(47, 108, 255, 0.16));
+        transition: transform 0.35s var(--ease-spring);
+      }
+
+      .brand-lockup:hover .brand-logo {
+        transform: rotate(-6deg) scale(1.06);
+      }
+
+      .brand-name {
+        font-size: 15.5px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+
+      /* Adapted Uiverse andrew-demchenk0/honest-stingray-90 Day/Night Theme Switch */
+      .theme-switch {
+        position: relative;
+        display: inline-block;
+        width: 48px;
+        height: 26px;
+        flex-shrink: 0;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .theme-switch__input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+        position: absolute;
+      }
+
+      .theme-switch__slider {
+        position: absolute;
+        cursor: pointer;
+        inset: 0;
+        background-color: #73c0fc;
+        transition:
+          background-color 0.4s var(--ease-silk),
+          box-shadow 0.25s ease;
+        border-radius: 999px;
+        box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.12);
+      }
+
+      .theme-switch__slider::before {
+        position: absolute;
+        content: "";
+        height: 22px;
+        width: 22px;
+        border-radius: 50%;
+        left: 2px;
+        bottom: 2px;
+        z-index: 2;
+        background-color: #f8fafc;
+        box-shadow: 0 2px 5px rgba(15, 23, 42, 0.18);
+        will-change: transform;
+        transition: transform 0.4s var(--ease-silk);
+      }
+
+      .theme-switch__sun svg {
+        position: absolute;
+        top: 4.5px;
+        left: 26.5px;
+        z-index: 1;
+        width: 17px;
+        height: 17px;
+        pointer-events: none;
+        animation: sun-rotate 15s linear infinite;
+        will-change: transform;
+      }
+
+      .theme-switch__moon svg {
+        fill: #73c0fc;
+        position: absolute;
+        top: 5px;
+        left: 5px;
+        z-index: 1;
+        width: 16px;
+        height: 16px;
+        pointer-events: none;
+        animation: moon-tilt 5s ease-in-out infinite;
+        will-change: transform;
+      }
+
+      @keyframes sun-rotate {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+
+      @keyframes moon-tilt {
+        0% {
+          transform: rotate(0deg);
+        }
+        25% {
+          transform: rotate(-10deg);
+        }
+        75% {
+          transform: rotate(10deg);
+        }
+        100% {
+          transform: rotate(0deg);
+        }
+      }
+
+      .theme-switch__input:checked + .theme-switch__slider {
+        background-color: #183153;
+      }
+
+      .theme-switch__input:focus-visible + .theme-switch__slider {
+        box-shadow:
+          0 0 0 2px var(--bg-canvas),
+          0 0 0 4px var(--brand);
+      }
+
+      .theme-switch__input:checked + .theme-switch__slider::before {
+        transform: translate3d(22px, 0, 0);
+      }
+
+      /* Main Stage */
+      .stage {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 32px 24px 42px;
+        text-align: center;
+      }
+
+      /* 3D Mascot Stage */
+      .mascot-stage {
+        position: relative;
+        width: 246px;
+        height: 218px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        perspective: 900px;
+        margin-bottom: 12px;
+        cursor: pointer;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        animation: reveal-up 0.8s 0.06s var(--ease-out-expo) both;
+      }
+
+      .mascot-rig {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transform-style: preserve-3d;
+        will-change: transform;
+      }
+
+      .mascot-aura {
+        position: absolute;
+        width: 230px;
+        height: 230px;
+        border-radius: 50%;
+        background: radial-gradient(
+          circle,
+          rgba(56, 189, 248, 0.24) 0%,
+          rgba(47, 108, 255, 0.14) 38%,
+          rgba(139, 124, 255, 0.06) 58%,
+          transparent 72%
+        );
+        animation: aura-pulse 5.4s ease-in-out infinite;
+        will-change: transform, opacity;
+        pointer-events: none;
+      }
+
+      .orbit-svg {
+        position: absolute;
+        width: 244px;
+        height: 106px;
+        top: 56%;
+        left: 50%;
+        transform: translate3d(-50%, -50%, 0) rotate(-9deg);
+        pointer-events: none;
+        overflow: visible;
+      }
+
+      .orbit-track {
+        fill: none;
+        stroke: var(--orbit-stroke);
+        stroke-width: 1.15;
+        stroke-dasharray: 3 5;
+      }
+
+      .orbit-arc {
+        fill: none;
+        stroke: url(#orbitGrad);
+        stroke-width: 1.4;
+        stroke-linecap: round;
+        stroke-dasharray: 86 240;
+        animation: orbit-sweep 7.5s linear infinite;
+      }
+
+      @keyframes orbit-sweep {
+        from {
+          stroke-dashoffset: 326;
+        }
+        to {
+          stroke-dashoffset: 0;
+        }
+      }
+
+      .mote {
+        position: absolute;
+        border-radius: 50%;
+        will-change: transform;
+        pointer-events: none;
+      }
+
+      .mote--cyan {
+        width: 8px;
+        height: 8px;
+        top: 28px;
+        right: 30px;
+        background: radial-gradient(circle at 32% 32%, #bae6fd, #38bdf8 70%);
+        box-shadow: 0 0 12px rgba(56, 189, 248, 0.6);
+        animation: mote-float 4.6s ease-in-out infinite;
+      }
+
+      .mote--blue {
+        width: 6px;
+        height: 6px;
+        bottom: 40px;
+        left: 26px;
+        background: radial-gradient(circle at 32% 32%, #93c5fd, #2f6cff 72%);
+        box-shadow: 0 0 10px rgba(47, 108, 255, 0.6);
+        animation: mote-float 5.2s -1.8s ease-in-out infinite;
+      }
+
+      .mote--violet {
+        width: 5px;
+        height: 5px;
+        top: 50px;
+        left: 44px;
+        background: radial-gradient(circle at 32% 32%, #ddd6fe, #8b7cff 72%);
+        box-shadow: 0 0 9px rgba(139, 124, 255, 0.55);
+        animation: mote-float 4.2s -3.1s ease-in-out infinite;
+      }
+
+      @keyframes mote-float {
+        0%,
+        100% {
+          transform: translate3d(0, 0, 12px) scale(1);
+          opacity: 0.85;
+        }
+        50% {
+          transform: translate3d(0, -8px, 12px) scale(1.16);
+          opacity: 1;
+        }
+      }
+
+      .mascot-float-wrap {
+        position: relative;
+        z-index: 2;
+        will-change: transform;
+        animation: mascot-breathe 5.4s ease-in-out infinite;
+      }
+
+      .mascot-img {
+        display: block;
+        width: 194px;
+        height: 194px;
+        object-fit: contain;
+        filter: drop-shadow(0 16px 28px rgba(25, 62, 148, 0.15));
+        transition: transform 0.4s var(--ease-silk);
+        will-change: transform;
+        pointer-events: none;
+      }
+
+      .mascot-stage:hover .mascot-img {
+        transform: translate3d(0, -3px, 0) scale(1.04);
+      }
+
+      .mascot-stage.is-hopping .mascot-img {
+        animation: mascot-hop 0.62s var(--ease-spring);
+      }
+
+      .mascot-ripple {
+        position: absolute;
+        width: 130px;
+        height: 130px;
+        border-radius: 50%;
+        border: 1.5px solid var(--brand-cyan);
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .mascot-stage.is-hopping .mascot-ripple {
+        animation: ripple-expand 0.68s var(--ease-out-expo);
+      }
+
+      @keyframes ripple-expand {
+        0% {
+          transform: scale(0.72);
+          opacity: 0.65;
+        }
+        100% {
+          transform: scale(1.65);
+          opacity: 0;
+        }
+      }
+
+      @keyframes mascot-hop {
+        0% {
+          transform: scale(1) translate3d(0, 0, 0);
+        }
+        35% {
+          transform: scale(1.07, 0.95) translate3d(0, -15px, 0) rotate(-3.5deg);
+        }
+        68% {
+          transform: scale(0.98, 1.02) translate3d(0, 2px, 0) rotate(1.8deg);
+        }
+        100% {
+          transform: scale(1.04) translate3d(0, -3px, 0) rotate(0deg);
+        }
+      }
+
+      .mascot-shadow {
+        position: absolute;
+        bottom: 6px;
+        width: 92px;
+        height: 14px;
+        border-radius: 50%;
+        background: radial-gradient(
+          ellipse at center,
+          var(--mascot-shadow) 0%,
+          transparent 70%
+        );
+        animation: shadow-breathe 5.4s ease-in-out infinite;
+        will-change: transform, opacity;
+        pointer-events: none;
+      }
+
+      @keyframes mascot-breathe {
+        0%,
+        100% {
+          transform: translate3d(0, 3px, 26px) rotate(-0.8deg);
+        }
+        50% {
+          transform: translate3d(0, -8px, 26px) rotate(1.2deg);
+        }
+      }
+
+      @keyframes shadow-breathe {
+        0%,
+        100% {
+          transform: scaleX(1.04);
+          opacity: 0.92;
+        }
+        50% {
+          transform: scaleX(0.82);
+          opacity: 0.54;
+        }
+      }
+
+      @keyframes aura-pulse {
+        0%,
+        100% {
+          transform: scale(0.96);
+          opacity: 0.8;
+        }
+        50% {
+          transform: scale(1.06);
+          opacity: 1;
+        }
+      }
+
+      /* Minimalist Typography + Anchored Glass Version Badge */
+      .hero-copy {
+        margin-bottom: 34px;
+        animation: reveal-up 0.8s 0.13s var(--ease-out-expo) both;
+      }
+
+      .hero-title-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .hero-title {
+        margin: 0;
+        font-size: clamp(28px, 3vw, 36px);
+        font-weight: 620;
+        letter-spacing: -0.025em;
+        line-height: 1.18;
+        color: var(--ink-primary);
+      }
+
+      /* Minimalist Version Tag (baseline-aligned beside hero title) */
+      .version-tag {
+        position: absolute;
+        left: calc(100% + 11px);
+        bottom: 3px;
+        display: inline-flex;
+        align-items: center;
+        padding: 3px 8.5px;
+        border-radius: 6px;
+        font-family:
+          "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: 0.01em;
+        line-height: 1.2;
+        color: var(--vbadge-text);
+        background-color: var(--vbadge-bg);
+        border: 1px solid var(--vbadge-border);
+        white-space: nowrap;
+        user-select: none;
+        transition:
+          color 0.3s ease,
+          background-color 0.3s ease,
+          border-color 0.3s ease;
+      }
+
+      .hero-tagline {
+        margin: 11px 0 0;
+        font-size: 15.5px;
+        font-weight: 400;
+        letter-spacing: 0.08em;
+        color: var(--ink-secondary);
+      }
+
+      /* ==========================================================================
+         Dual-OS Download Cards (Symmetrically Framed for Orbital Collapse Button)
+         ========================================================================== */
+      .download-deck {
+        width: 100%;
+        max-width: 596px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+      }
+
+      .os-card {
+        --mx: 50%;
+        --my: 50%;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        padding: 26px 24px 24px;
+        border-radius: 16px;
+        background-color: var(--card-bg);
+        border: 1px solid var(--card-border);
+        box-shadow:
+          inset 0 1px 0 var(--card-inner-rim),
+          var(--card-shadow-rest);
+        color: inherit;
+        will-change: transform;
+        transition:
+          transform 0.28s var(--ease-silk),
+          border-color 0.24s var(--ease-silk),
+          background-color 0.24s var(--ease-silk);
+      }
+
+      .os-card:nth-child(1) {
+        animation: reveal-up 0.8s 0.2s var(--ease-out-expo) both;
+      }
+
+      .os-card:nth-child(2) {
+        animation: reveal-up 0.8s 0.26s var(--ease-out-expo) both;
+      }
+
+      /* Pre-rendered GPU Elevation Shadow */
+      .os-card::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        box-shadow: var(--card-shadow-active);
+        opacity: 0;
+        transition: opacity 0.28s var(--ease-silk);
+        will-change: opacity;
+        pointer-events: none;
+        z-index: -1;
+      }
+
+      .os-card__spotlight {
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        overflow: hidden;
+        pointer-events: none;
+      }
+
+      .os-card__spotlight::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          260px circle at var(--mx) var(--my),
+          var(--card-spotlight),
+          transparent 70%
+        );
+        opacity: 0;
+        transition: opacity 0.28s var(--ease-silk);
+        will-change: opacity;
+      }
+
+      .os-card:hover {
+        transform: translate3d(0, -3px, 0);
+        border-color: var(--card-border-hover);
+      }
+
+      .os-card:hover::after,
+      .os-card:hover .os-card__spotlight::before {
+        opacity: 1;
+      }
+
+      .os-card.is-recommended {
+        background: var(--card-bg-rec);
+        border-color: var(--card-rec-border);
+        box-shadow:
+          inset 0 1px 0 var(--card-inner-rim),
+          var(--card-shadow-rec);
+      }
+
+      .os-icon-plate {
+        position: relative;
+        z-index: 1;
+        width: 42px;
+        height: 42px;
+        border-radius: 11px;
+        background-color: var(--icon-plate-bg);
+        border: 1px solid var(--icon-plate-border);
+        display: grid;
+        place-items: center;
+        color: var(--ink-primary);
+        margin-bottom: 14px;
+        will-change: transform;
+        transition: transform 0.28s var(--ease-silk);
+      }
+
+      .os-card.is-recommended .os-icon-plate {
+        background-color: rgba(255, 255, 255, 0.88);
+        border-color: rgba(47, 108, 255, 0.14);
+        box-shadow: 0 4px 12px -4px rgba(47, 108, 255, 0.14);
+      }
+
+      html[data-theme="dark"] .os-card.is-recommended .os-icon-plate {
+        background-color: rgba(255, 255, 255, 0.08);
+        border-color: rgba(91, 140, 255, 0.24);
+        box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.36);
+      }
+
+      .os-card:hover .os-icon-plate {
+        transform: translate3d(0, -1px, 0) scale(1.04);
+      }
+
+      .os-icon {
+        width: 21px;
+        height: 21px;
+      }
+
+      .os-name {
+        position: relative;
+        z-index: 1;
+        margin: 0;
+        font-size: 19px;
+        font-weight: 620;
+        letter-spacing: -0.02em;
+        color: var(--ink-primary);
+      }
+
+      .os-spec {
+        position: relative;
+        z-index: 1;
+        margin: 5px 0 22px;
+        font-family:
+          "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+        color: var(--ink-tertiary);
+        letter-spacing: 0.01em;
+      }
+
+      /* ==========================================================================
+         Minimalist Charcoal Pill Button (adapted from sahilxkhadka/rotten-grasshopper-44)
+         ========================================================================== */
+      .dl-slot {
+        position: relative;
+        z-index: 2;
+        width: 100%;
+        height: 46px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-top: auto;
+      }
+
+      .dl-btn {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 192px;
+        max-width: 100%;
+        height: 46px;
+        padding: 0 20px;
+        border-radius: 24px;
+        border: 1px solid var(--dl-border);
+        background-color: var(--dl-bg);
+        color: var(--dl-text);
+        font-size: 14px;
+        font-weight: 580;
+        letter-spacing: 0.01em;
+        text-decoration: none;
+        box-shadow: var(--dl-shadow);
+        cursor: pointer;
+        user-select: none;
+        white-space: nowrap;
+        -webkit-tap-highlight-color: transparent;
+        transition:
+          background-color 0.22s var(--ease-silk),
+          border-color 0.22s var(--ease-silk),
+          box-shadow 0.26s var(--ease-silk),
+          transform 0.18s var(--ease-silk);
+      }
+
+      .dl-btn:not(.is-started):hover {
+        background-color: var(--dl-bg-hover);
+      }
+
+      .dl-btn:not(.is-started):active {
+        transform: scale(0.975);
+      }
+
+      .dl-btn:focus-visible {
+        outline: 2px solid var(--brand);
+        outline-offset: 3px;
+      }
+
+      .dl-btn__icon-box {
+        position: relative;
+        width: 19px;
+        height: 19px;
+        display: inline-grid;
+        place-items: center;
+        flex-shrink: 0;
+      }
+
+      .dl-btn__icon,
+      .dl-btn__check {
+        position: absolute;
+        inset: 0;
+        width: 19px;
+        height: 19px;
+        will-change: transform, opacity;
+      }
+
+      .dl-btn__icon {
+        transition:
+          transform 0.24s var(--ease-silk),
+          opacity 0.2s ease;
+      }
+
+      .dl-btn:not(.is-started):hover .dl-btn__icon {
+        transform: translate3d(0, 1.5px, 0);
+      }
+
+      .dl-btn__check {
+        opacity: 0;
+        transform: scale(0.7);
+        transition:
+          transform 0.3s var(--ease-spring),
+          opacity 0.22s ease;
+      }
+
+      .dl-btn__check-path {
+        stroke-dasharray: 22;
+        stroke-dashoffset: 22;
+      }
+
+      .dl-btn__label-box {
+        position: relative;
+        display: inline-grid;
+        align-items: center;
+      }
+
+      .dl-btn__title,
+      .dl-btn__done {
+        grid-area: 1 / 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        will-change: transform, opacity;
+        transition:
+          opacity 0.24s var(--ease-silk),
+          transform 0.28s var(--ease-silk);
+      }
+
+      .dl-btn__done {
+        opacity: 0;
+        transform: translate3d(0, -6px, 0);
+        pointer-events: none;
+      }
+
+      /* Signature Hover Tooltip below Pill (adapted from rotten-grasshopper-44) */
+      .dl-btn__tip {
+        position: absolute;
+        top: calc(100% + 9px);
+        left: 50%;
+        transform: translate3d(-50%, -3px, 0);
+        padding: 4px 10px;
+        border-radius: 6px;
+        background-color: var(--dl-tip-bg);
+        color: var(--dl-tip-text);
+        border: 1px solid var(--dl-tip-border, transparent);
+        font-family:
+          "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.01em;
+        line-height: 1.3;
+        box-shadow: 0 8px 18px -4px rgba(15, 23, 42, 0.24);
+        opacity: 0;
+        pointer-events: none;
+        white-space: nowrap;
+        z-index: 6;
+        will-change: opacity, transform;
+        transition:
+          opacity 0.22s var(--ease-silk),
+          transform 0.24s var(--ease-silk);
+      }
+
+      .dl-btn:not(.is-started):hover .dl-btn__tip {
+        opacity: 1;
+        transform: translate3d(-50%, 0, 0);
+      }
+
+      /* Confirmed Started State */
+      .os-card .dl-btn.is-started {
+        background-color: var(--dl-success-bg);
+        border-color: transparent;
+        color: #ffffff;
+        box-shadow: var(--dl-success-shadow);
+      }
+
+      .dl-btn.is-started .dl-btn__icon {
+        opacity: 0;
+        transform: translate3d(0, 6px, 0) scale(0.75);
+      }
+
+      .dl-btn.is-started .dl-btn__check {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      .dl-btn.is-started .dl-btn__check-path {
+        animation: check-draw 0.34s var(--ease-silk) 0.08s forwards;
+      }
+
+      .dl-btn.is-started .dl-btn__title {
+        opacity: 0;
+        transform: translate3d(0, 6px, 0);
+        pointer-events: none;
+      }
+
+      .dl-btn.is-started .dl-btn__done {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+
+      @keyframes check-draw {
+        to {
+          stroke-dashoffset: 0;
+        }
+      }
+
+      /* Footer */
+      .footer {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 18px 32px;
+        font-size: 12px;
+        color: var(--ink-tertiary);
+        letter-spacing: 0.02em;
+      }
+
+      /* Minimal Floating Toast */
+      .status-toast {
+        position: fixed;
+        left: 50%;
+        bottom: 68px;
+        transform: translate3d(-50%, 14px, 0) scale(0.97);
+        background: var(--toast-bg);
+        color: var(--toast-text);
+        padding: 9px 17px;
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0.01em;
+        box-shadow: 0 14px 32px -8px rgba(0, 0, 0, 0.24);
+        opacity: 0;
+        pointer-events: none;
+        z-index: 50;
+        will-change: transform, opacity;
+        transition:
+          opacity 0.24s var(--ease-silk),
+          transform 0.3s var(--ease-out-expo);
+      }
+
+      .status-toast.is-visible {
+        opacity: 1;
+        transform: translate3d(-50%, 0, 0) scale(1);
+      }
+
+      @keyframes reveal-up {
+        from {
+          opacity: 0;
+          transform: translate3d(0, 14px, 0);
+        }
+        to {
+          opacity: 1;
+          transform: translate3d(0, 0, 0);
+        }
+      }
+
+      /* Wide / 2K Desktop Scaling (1720px+ monitors) */
+      @media (min-width: 1720px) and (min-height: 920px) {
+        .topbar__inner {
+          padding: 18px clamp(36px, 3.2vw, 56px);
+        }
+        .brand-logo {
+          width: 30px;
+          height: 30px;
+        }
+        .brand-name {
+          font-size: 16.5px;
+        }
+        .mascot-stage {
+          width: 288px;
+          height: 256px;
+          margin-bottom: 16px;
+        }
+        .mascot-img {
+          width: 230px;
+          height: 230px;
+        }
+        .mascot-aura {
+          width: 274px;
+          height: 274px;
+        }
+        .orbit-svg {
+          width: 286px;
+          height: 124px;
+        }
+        .mascot-shadow {
+          width: 108px;
+        }
+        .hero-copy {
+          margin-bottom: 38px;
+        }
+        .hero-title {
+          font-size: 40px;
+        }
+        .hero-tagline {
+          margin-top: 12px;
+          font-size: 15.5px;
+        }
+        .version-tag {
+          font-size: 12px;
+          padding: 3px 9px;
+          left: calc(100% + 12px);
+          bottom: 3px;
+        }
+        .download-deck {
+          max-width: 720px;
+          gap: 24px;
+        }
+        .os-card {
+          padding: 32px 28px 28px;
+          border-radius: 18px;
+        }
+        .os-icon-plate {
+          width: 48px;
+          height: 48px;
+          border-radius: 12px;
+          margin-bottom: 16px;
+        }
+        .os-icon {
+          width: 24px;
+          height: 24px;
+        }
+        .os-name {
+          font-size: 21px;
+        }
+        .os-spec {
+          font-size: 13px;
+          margin: 6px 0 26px;
+        }
+        .dl-btn {
+          width: 208px;
+          height: 48px;
+          padding: 0 22px;
+          font-size: 14.5px;
+        }
+        .footer {
+          padding: 22px 48px;
+          font-size: 13px;
+        }
+      }
+
+      /* Ultra-Wide / 2.5K–4K Monitors */
+      @media (min-width: 2200px) and (min-height: 1120px) {
+        .mascot-stage {
+          width: 312px;
+          height: 278px;
+        }
+        .mascot-img {
+          width: 250px;
+          height: 250px;
+        }
+        .mascot-aura {
+          width: 298px;
+          height: 298px;
+        }
+        .orbit-svg {
+          width: 310px;
+          height: 134px;
+        }
+        .hero-title {
+          font-size: 44px;
+        }
+        .hero-tagline {
+          font-size: 16px;
+        }
+        .download-deck {
+          max-width: 780px;
+          gap: 28px;
+        }
+        .os-card {
+          padding: 36px 32px 32px;
+        }
+      }
+
+      /* Compact Laptop Viewport Fit (13" MacBook & 1080p 125%-scaled Windows) */
+      @media (max-height: 830px) and (min-width: 641px) {
+        .topbar__inner {
+          padding: 12px 28px;
+        }
+        .stage {
+          padding: 14px 24px 20px;
+        }
+        .mascot-stage {
+          width: 216px;
+          height: 182px;
+          margin-bottom: 6px;
+        }
+        .mascot-img {
+          width: 168px;
+          height: 168px;
+        }
+        .mascot-aura {
+          width: 196px;
+          height: 196px;
+        }
+        .orbit-svg {
+          width: 216px;
+          height: 94px;
+        }
+        .hero-copy {
+          margin-bottom: 22px;
+        }
+        .os-card {
+          padding: 20px 20px 20px;
+        }
+        .os-icon-plate {
+          margin-bottom: 11px;
+        }
+        .os-spec {
+          margin: 4px 0 18px;
+        }
+        .footer {
+          padding: 14px 28px;
+        }
+      }
+
+      /* Graceful wrap for long version strings (e.g. v2.3.0.post1.19) on narrow panes */
+      @media (max-width: 720px) {
+        .hero-title-wrap {
+          gap: 10px;
+          flex-wrap: wrap;
+          align-items: baseline;
+        }
+        .version-tag {
+          position: relative;
+          left: auto;
+          bottom: auto;
+        }
+      }
+
+      /* Responsive Mobile Refinement */
+      @media (max-width: 640px) {
+        .topbar__inner {
+          padding: 13px 20px;
+        }
+        .stage {
+          padding: 24px 20px 36px;
+        }
+        .mascot-stage {
+          width: 212px;
+          height: 192px;
+        }
+        .mascot-img {
+          width: 166px;
+          height: 166px;
+        }
+        .hero-copy {
+          margin-bottom: 26px;
+        }
+        .download-deck {
+          grid-template-columns: 1fr;
+          max-width: 360px;
+          gap: 14px;
+        }
+        .os-card {
+          padding: 22px 20px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="blueprint-shell">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar__inner">
+          <a href="./" class="brand-lockup" aria-label="新小蝶桌面端">
+            <img
+              src="./assets/newdee-logo.png"
+              alt="新小蝶"
+              class="brand-logo"
+              width="28"
+              height="28"
+            />
+            <span class="brand-name">新小蝶</span>
+          </a>
+
+          <label class="theme-switch" aria-label="切换浅色与深色外观">
+            <span class="theme-switch__sun" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                <g fill="#ffd43b">
+                  <circle r="5" cy="12" cx="12"></circle>
+                  <path
+                    d="m21 13h-1a1 1 0 0 1 0-2h1a1 1 0 0 1 0 2zm-17 0h-1a1 1 0 0 1 0-2h1a1 1 0 0 1 0 2zm13.66-5.66a1 1 0 0 1 -.66-.29 1 1 0 0 1 0-1.41l.71-.71a1 1 0 1 1 1.41 1.41l-.71.71a1 1 0 0 1 -.75.29zm-12.02 12.02a1 1 0 0 1 -.71-.29 1 1 0 0 1 0-1.41l.71-.66a1 1 0 0 1 1.41 1.41l-.71.71a1 1 0 0 1 -.7.24zm6.36-14.36a1 1 0 0 1 -1-1v-1a1 1 0 0 1 2 0v1a1 1 0 0 1 -1 1zm0 17a1 1 0 0 1 -1-1v-1a1 1 0 0 1 2 0v1a1 1 0 0 1 -1 1zm-5.66-14.66a1 1 0 0 1 -.7-.29l-.71-.71a1 1 0 0 1 1.41-1.41l.71.71a1 1 0 0 1 0 1.41 1 1 0 0 1 -.71.29zm12.02 12.02a1 1 0 0 1 -.7-.29l-.66-.71a1 1 0 0 1 1.36-1.36l.71.71a1 1 0 0 1 0 1.41 1 1 0 0 1 -.71.24z"
+                  ></path>
+                </g>
+              </svg>
+            </span>
+            <span class="theme-switch__moon" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512">
+                <path
+                  d="m223.5 32c-123.5 0-223.5 100.3-223.5 224s100 224 223.5 224c60.6 0 115.5-24.2 155.8-63.4 5-4.9 6.3-12.5 3.1-18.7s-10.1-9.7-17-8.5c-9.8 1.7-19.8 2.6-30.1 2.6-96.9 0-175.5-78.8-175.5-176 0-65.8 36-123.1 89.3-153.3 6.1-3.5 9.2-10.5 7.7-17.3s-7.3-11.9-14.3-12.5c-6.3-.5-12.6-.8-19-.8z"
+                ></path>
+              </svg>
+            </span>
+            <input
+              type="checkbox"
+              class="theme-switch__input"
+              id="themeToggle"
+              aria-label="切换浅色与深色外观"
+            />
+            <span class="theme-switch__slider"></span>
+          </label>
+        </div>
+      </header>
+
+      <!-- Main Hero & Dual-System Download Deck -->
+      <main class="stage" id="heroStage">
+        <!-- Living 3D XiaoDie Mascot -->
+        <div
+          class="mascot-stage"
+          id="mascotStage"
+          role="img"
+          aria-label="新小蝶机器人形象"
+        >
+          <div class="mascot-rig" id="mascotRig">
+            <div class="mascot-aura"></div>
+
+            <svg class="orbit-svg" viewBox="0 0 246 108" aria-hidden="true">
+              <defs>
+                <linearGradient
+                  id="orbitGrad"
+                  x1="0%"
+                  y1="0%"
+                  x2="100%"
+                  y2="0%"
+                >
+                  <stop offset="0%" stop-color="#38bdf8" stop-opacity="0" />
+                  <stop offset="50%" stop-color="#2f6cff" stop-opacity="0.85" />
+                  <stop offset="100%" stop-color="#8b7cff" stop-opacity="0" />
+                </linearGradient>
+              </defs>
+              <ellipse class="orbit-track" cx="123" cy="54" rx="116" ry="38" />
+              <ellipse class="orbit-arc" cx="123" cy="54" rx="116" ry="38" />
+            </svg>
+
+            <span class="mote mote--cyan"></span>
+            <span class="mote mote--blue"></span>
+            <span class="mote mote--violet"></span>
+            <span class="mascot-ripple"></span>
+
+            <div class="mascot-float-wrap">
+              <img
+                src="./assets/newdee-robot.png"
+                alt="新小蝶"
+                class="mascot-img"
+                width="194"
+                height="194"
+                draggable="false"
+              />
+            </div>
+          </div>
+          <div class="mascot-shadow"></div>
+        </div>
+
+        <!-- Restrained Minimalist Title + Version Tag -->
+        <div class="hero-copy">
+          <div class="hero-title-wrap">
+            <h1 class="hero-title">新小蝶桌面端</h1>
+            <span class="version-tag" id="versionPill" aria-label="当前版本"
+              >v2.3.0</span
+            >
+          </div>
+          <p class="hero-tagline">轻驻桌面，智随左右</p>
+        </div>
+
+        <!-- Dual-System Download Cards -->
+        <section class="download-deck" aria-label="选择操作系统下载">
+          <!-- macOS -->
+          <div class="os-card" id="card-macos" data-os="macos">
+            <span class="os-card__spotlight" aria-hidden="true"></span>
+
+            <span class="os-icon-plate" aria-hidden="true">
+              <svg
+                class="os-icon"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M11.6734 7.22198C10.7974 7.22198 9.44138 6.22598 8.01338 6.26198C6.12938 6.28598 4.40138 7.35397 3.42938 9.04597C1.47338 12.442 2.92538 17.458 4.83338 20.218C5.76938 21.562 6.87338 23.074 8.33738 23.026C9.74138 22.966 10.2694 22.114 11.9734 22.114C13.6654 22.114 14.1454 23.026 15.6334 22.99C17.1454 22.966 18.1054 21.622 19.0294 20.266C20.0974 18.706 20.5414 17.194 20.5654 17.11C20.5294 17.098 17.6254 15.982 17.5894 12.622C17.5654 9.81397 19.8814 8.46998 19.9894 8.40998C18.6694 6.47798 16.6414 6.26198 15.9334 6.21398C14.0854 6.06998 12.5374 7.22198 11.6734 7.22198ZM14.7934 4.38998C15.5734 3.45398 16.0894 2.14598 15.9454 0.849976C14.8294 0.897976 13.4854 1.59398 12.6814 2.52998C11.9614 3.35798 11.3374 4.68998 11.5054 5.96198C12.7414 6.05798 14.0134 5.32598 14.7934 4.38998Z"
+                />
+              </svg>
+            </span>
+
+            <h2 class="os-name">macOS</h2>
+            <p class="os-spec">macOS 12.0+</p>
+
+            <div class="dl-slot">
+              <a
+                href="#macos"
+                class="dl-btn"
+                data-dl-os="macos"
+                aria-label="下载新小蝶桌面端 macOS 版"
+              >
+                <span class="dl-btn__icon-box" aria-hidden="true">
+                  <svg
+                    class="dl-btn__icon"
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M6 21H18M12 3V17M12 17L17 12M12 17L7 12"
+                    />
+                  </svg>
+                  <svg
+                    class="dl-btn__check"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path
+                      class="dl-btn__check-path"
+                      d="m4.5 10.5 3.6 3.6L15.5 6.7"
+                    />
+                  </svg>
+                </span>
+                <span class="dl-btn__label-box">
+                  <span class="dl-btn__title">下载 macOS 版</span>
+                  <span class="dl-btn__done" aria-hidden="true"
+                    >已开始下载</span
+                  >
+                </span>
+                <span class="dl-btn__tip" aria-hidden="true">.app.tar.gz</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Windows -->
+          <div class="os-card" id="card-windows" data-os="windows">
+            <span class="os-card__spotlight" aria-hidden="true"></span>
+
+            <span class="os-icon-plate" aria-hidden="true">
+              <svg
+                class="os-icon"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M3.00098 5.47902L10.3778 4.4625V11.5902H3.00098V5.47902ZM3.00098 18.521L10.3778 19.5375V12.4982H3.00098V18.521ZM11.1894 19.646L21.001 21V12.4982H11.1894V19.646ZM11.1894 4.35402V11.5902H21.001V3L11.1894 4.35402Z"
+                />
+              </svg>
+            </span>
+
+            <h2 class="os-name">Windows</h2>
+            <p class="os-spec">Windows 10 / 11 · 64-bit</p>
+
+            <div class="dl-slot">
+              <a
+                href="#windows"
+                class="dl-btn"
+                data-dl-os="windows"
+                aria-label="下载新小蝶桌面端 Windows 版"
+              >
+                <span class="dl-btn__icon-box" aria-hidden="true">
+                  <svg
+                    class="dl-btn__icon"
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M6 21H18M12 3V17M12 17L17 12M12 17L7 12"
+                    />
+                  </svg>
+                  <svg
+                    class="dl-btn__check"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path
+                      class="dl-btn__check-path"
+                      d="m4.5 10.5 3.6 3.6L15.5 6.7"
+                    />
+                  </svg>
+                </span>
+                <span class="dl-btn__label-box">
+                  <span class="dl-btn__title">下载 Windows 版</span>
+                  <span class="dl-btn__done" aria-hidden="true"
+                    >已开始下载</span
+                  >
+                </span>
+                <span class="dl-btn__tip" aria-hidden="true">.exe</span>
+              </a>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Minimal Footer -->
+      <footer class="footer">
+        <span>© 新蝶数科 · Newdee Desktop</span>
+      </footer>
+    </div>
+
+    <div
+      class="status-toast"
+      id="statusToast"
+      role="status"
+      aria-live="polite"
+    ></div>
+
+    <script>
+      /**
+       * ======================================================================
+       * 发布清单配置（默认读取平级 ../desktop/latest.json，发版零维护）
+       * - manifestUrl: 平级 desktop 目录下的 latest.json（自动追加时间戳防缓存）
+       * - preferManifestDirRelative: true 时提取 latest.json 中的安装包文件名，
+       *   自动拼为 manifestUrl 同目录相对路径 `../desktop/<文件名>`，兼容内网 IP 与公网域名访问；
+       *   若安装包托管在外部 OSS/CDN 或独立域名，改为 false 即可直接使用 latest.json 中的完整 url
+       * ======================================================================
+       */
+      const RELEASE_CONFIG = {
+        manifestUrl: "../desktop/latest.json",
+        preferManifestDirRelative: true,
+        fallbackVersion: "v2.3.0",
+        fallbackUrls: {
+          macos: "",
+          windows: "",
+        },
+      };
+
+      function getManifestBaseDir(manifestUrl) {
+        const clean = String(manifestUrl || "").split(/[?#]/)[0];
+        const slashIdx = clean.lastIndexOf("/");
+        return slashIdx >= 0 ? clean.slice(0, slashIdx + 1) : "./";
+      }
+
+      /**
+       * 与桌面端 console/src/utils/formatVersion.ts 保持一致的版本号格式化规则：
+       * 如 `2.3.0+post.1019` / `2.3.0.post1019` -> `v2.3.0.post1.19`
+       */
+      function formatDisplayVersion(rawVersion) {
+        const trimmed = String(rawVersion || "").trim();
+        if (!trimmed) return "";
+
+        const match = trimmed.match(/^(v?)(.+?)(?:\.post|\+post\.)(\d+)$/);
+        if (!match) {
+          return trimmed.startsWith("v") ? trimmed : `v${trimmed}`;
+        }
+
+        const [, , root, postRaw] = match;
+        const postNum = Number.parseInt(postRaw, 10);
+        if (!Number.isFinite(postNum) || postNum < 1000) {
+          return trimmed.startsWith("v") ? trimmed : `v${trimmed}`;
+        }
+
+        const basePost = Math.floor(postNum / 1000);
+        const buildNum = postNum % 1000;
+        if (basePost < 1 || buildNum < 1 || buildNum > 99) {
+          return trimmed.startsWith("v") ? trimmed : `v${trimmed}`;
+        }
+
+        return `v${root}.post${basePost}.${String(buildNum).padStart(2, "0")}`;
+      }
+
+      /**
+       * 从 latest.json 的 platforms 中提取对应系统的安装包下载地址与文件名
+       */
+      function resolvePlatformArtifact(platforms, osKey) {
+        if (!platforms || typeof platforms !== "object") return null;
+
+        const preferredKeys =
+          osKey === "macos"
+            ? ["darwin-aarch64", "darwin-universal", "darwin-x86_64"]
+            : ["windows-x86_64", "windows-x86_64-nsis", "windows-aarch64"];
+        const prefix = osKey === "macos" ? "darwin" : "windows";
+
+        let entry = null;
+        for (const key of preferredKeys) {
+          if (platforms[key]?.url) {
+            entry = platforms[key];
+            break;
+          }
+        }
+        if (!entry) {
+          const matchedKey = Object.keys(platforms).find(
+            (key) => key.toLowerCase().startsWith(prefix) && platforms[key]?.url
+          );
+          if (matchedKey) entry = platforms[matchedKey];
+        }
+        if (!entry?.url) return null;
+
+        const rawUrl = String(entry.url).trim();
+        let filename = "";
+        try {
+          const parsed = new URL(rawUrl, window.location.href);
+          const segments = parsed.pathname.split("/").filter(Boolean);
+          filename = segments.length
+            ? decodeURIComponent(segments[segments.length - 1])
+            : "";
+        } catch (_) {
+          const clean = rawUrl.split(/[?#]/)[0];
+          filename = clean.substring(clean.lastIndexOf("/") + 1);
+        }
+
+        const baseDir = getManifestBaseDir(RELEASE_CONFIG.manifestUrl);
+        const url =
+          RELEASE_CONFIG.preferManifestDirRelative && filename
+            ? `${baseDir}${encodeURIComponent(filename)}`
+            : rawUrl;
+
+        return { url, filename };
+      }
+
+      (function initNewdeeDownloadPage() {
+        const root = document.documentElement;
+        const versionPill = document.getElementById("versionPill");
+        const themeToggle = document.getElementById("themeToggle");
+        const mascotStage = document.getElementById("mascotStage");
+        const mascotRig = document.getElementById("mascotRig");
+        const heroStage = document.getElementById("heroStage");
+        const toastEl = document.getElementById("statusToast");
+        const cards = {
+          macos: document.getElementById("card-macos"),
+          windows: document.getElementById("card-windows"),
+        };
+
+        const resolvedArtifacts = {
+          macos: {
+            url: (RELEASE_CONFIG.fallbackUrls.macos || "").trim(),
+            filename: "",
+          },
+          windows: {
+            url: (RELEASE_CONFIG.fallbackUrls.windows || "").trim(),
+            filename: "",
+          },
+        };
+
+        if (RELEASE_CONFIG.fallbackVersion && versionPill) {
+          versionPill.textContent = RELEASE_CONFIG.fallbackVersion;
+        }
+
+        /* 1. Theme Persistence (Defaults to Light Mode per Newdee Desktop spec) */
+        try {
+          const savedTheme = localStorage.getItem("newdee-download-theme");
+          if (savedTheme === "dark" || savedTheme === "light") {
+            root.setAttribute("data-theme", savedTheme);
+          }
+        } catch (_) {}
+
+        if (themeToggle) {
+          themeToggle.checked = root.getAttribute("data-theme") === "dark";
+          themeToggle.addEventListener("change", () => {
+            const next = themeToggle.checked ? "dark" : "light";
+            root.setAttribute("data-theme", next);
+            try {
+              localStorage.setItem("newdee-download-theme", next);
+            } catch (_) {}
+          });
+        }
+
+        /* 2. Automatic Visitor OS Detection */
+        function detectVisitorOS() {
+          const uaDataPlatform =
+            navigator.userAgentData?.platform?.toLowerCase() || "";
+          const ua = (
+            uaDataPlatform ||
+            navigator.platform ||
+            navigator.userAgent ||
+            ""
+          ).toLowerCase();
+
+          if (ua.includes("win")) return "windows";
+          if (ua.includes("mac")) return "macos";
+          return null;
+        }
+
+        const detectedOS = detectVisitorOS();
+        if (detectedOS && cards[detectedOS]) {
+          cards[detectedOS].classList.add("is-recommended");
+        }
+
+        /* 3. Hydrate Version & Download Links from Same-Dir latest.json */
+        function applyArtifactToButton(osKey) {
+          const cardEl = cards[osKey];
+          const btnEl = cardEl?.querySelector(".dl-btn");
+          if (!btnEl) return;
+
+          const artifact = resolvedArtifacts[osKey];
+          if (artifact?.url) {
+            btnEl.setAttribute("href", artifact.url);
+            btnEl.setAttribute("download", artifact.filename || "");
+          } else {
+            btnEl.setAttribute("href", `#${osKey}`);
+            btnEl.removeAttribute("download");
+          }
+        }
+
+        async function loadReleaseManifest() {
+          if (!RELEASE_CONFIG.manifestUrl) return;
+          try {
+            const sep = RELEASE_CONFIG.manifestUrl.includes("?") ? "&" : "?";
+            const manifestEndpoint = `${RELEASE_CONFIG.manifestUrl}${sep}t=${Date.now()}`;
+            const response = await fetch(manifestEndpoint, {
+              cache: "no-store",
+            });
+            if (!response.ok) return;
+
+            const manifest = await response.json();
+            if (manifest?.version && versionPill) {
+              const formatted = formatDisplayVersion(manifest.version);
+              if (formatted) versionPill.textContent = formatted;
+            }
+
+            ["macos", "windows"].forEach((osKey) => {
+              const resolved = resolvePlatformArtifact(
+                manifest?.platforms,
+                osKey
+              );
+              if (resolved?.url) {
+                resolvedArtifacts[osKey] = resolved;
+                applyArtifactToButton(osKey);
+              }
+            });
+          } catch (_) {
+            /* Keep fallback state gracefully when opened locally without latest.json */
+          }
+        }
+
+        /* 4. Card Spotlight & Native Large-File Download Button Choreography */
+        let toastTimer = null;
+        function showToast(text) {
+          if (!toastEl) return;
+          toastEl.textContent = text;
+          toastEl.classList.add("is-visible");
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => {
+            toastEl.classList.remove("is-visible");
+          }, 2600);
+        }
+
+        Object.entries(cards).forEach(([osKey, cardEl]) => {
+          if (!cardEl) return;
+
+          /* Cache rect on pointerenter + rAF-throttle pointermove */
+          let cachedRect = null;
+          let spotRaf = null;
+          let lastX = 0;
+          let lastY = 0;
+
+          cardEl.addEventListener(
+            "pointerenter",
+            () => {
+              cachedRect = cardEl.getBoundingClientRect();
+            },
+            { passive: true }
+          );
+
+          cardEl.addEventListener(
+            "pointermove",
+            (e) => {
+              if (!cachedRect) cachedRect = cardEl.getBoundingClientRect();
+              lastX = e.clientX - cachedRect.left;
+              lastY = e.clientY - cachedRect.top;
+              if (!spotRaf) {
+                spotRaf = requestAnimationFrame(() => {
+                  cardEl.style.setProperty("--mx", `${lastX.toFixed(1)}px`);
+                  cardEl.style.setProperty("--my", `${lastY.toFixed(1)}px`);
+                  spotRaf = null;
+                });
+              }
+            },
+            { passive: true }
+          );
+
+          cardEl.addEventListener(
+            "pointerleave",
+            () => {
+              cachedRect = null;
+            },
+            { passive: true }
+          );
+
+          const btnEl = cardEl.querySelector(".dl-btn");
+          if (!btnEl) return;
+
+          applyArtifactToButton(osKey);
+
+          let resetTimer = null;
+
+          btnEl.addEventListener("click", (e) => {
+            const currentUrl = (resolvedArtifacts[osKey]?.url || "").trim();
+
+            /* Guard against duplicate clicks spawning duplicate 1GB downloads */
+            if (btnEl.classList.contains("is-started")) {
+              e.preventDefault();
+              return;
+            }
+
+            if (!currentUrl) {
+              e.preventDefault();
+              const osTitle = osKey === "macos" ? "macOS" : "Windows";
+              showToast(
+                `未检测到 ${osTitle} 安装包，请确认 ${RELEASE_CONFIG.manifestUrl} 可正常访问`
+              );
+            }
+
+            /* Immediate silky in-place morph to emerald "已开始下载" state */
+            btnEl.classList.add("is-started");
+            clearTimeout(resetTimer);
+            resetTimer = setTimeout(() => {
+              btnEl.classList.remove("is-started");
+            }, 2800);
+          });
+        });
+
+        void loadReleaseManifest();
+
+        /* 4. Mascot Interactive Bounce & 3D Spring Parallax */
+        mascotStage?.addEventListener("click", () => {
+          mascotStage.classList.remove("is-hopping");
+          void mascotStage.offsetWidth;
+          mascotStage.classList.add("is-hopping");
+        });
+
+        mascotStage?.addEventListener("animationend", (e) => {
+          if (e.animationName === "mascot-hop") {
+            mascotStage.classList.remove("is-hopping");
+          }
+        });
+
+        const prefersReduced = window.matchMedia(
+          "(prefers-reduced-motion: reduce)"
+        ).matches;
+
+        if (!prefersReduced && heroStage && mascotRig) {
+          let targetX = 0;
+          let targetY = 0;
+          let currentX = 0;
+          let currentY = 0;
+          let rafId = null;
+
+          function tickParallax() {
+            currentX += (targetX - currentX) * 0.095;
+            currentY += (targetY - currentY) * 0.095;
+
+            mascotRig.style.transform = `rotateY(${currentX.toFixed(
+              2
+            )}deg) rotateX(${(-currentY).toFixed(2)}deg)`;
+
+            if (
+              Math.abs(targetX - currentX) > 0.02 ||
+              Math.abs(targetY - currentY) > 0.02
+            ) {
+              rafId = requestAnimationFrame(tickParallax);
+            } else {
+              rafId = null;
+            }
+          }
+
+          heroStage.addEventListener(
+            "pointermove",
+            (e) => {
+              const w = window.innerWidth || 1280;
+              const h = window.innerHeight || 800;
+              const nx = (e.clientX / w - 0.5) * 2;
+              const ny = (e.clientY / h - 0.5) * 2;
+              targetX = Math.max(-1, Math.min(1, nx)) * 11;
+              targetY = Math.max(-1, Math.min(1, ny)) * 8;
+              if (!rafId) rafId = requestAnimationFrame(tickParallax);
+            },
+            { passive: true }
+          );
+
+          heroStage.addEventListener(
+            "pointerleave",
+            () => {
+              targetX = 0;
+              targetY = 0;
+              if (!rafId) rafId = requestAnimationFrame(tickParallax);
+            },
+            { passive: true }
+          );
+        }
+      })();
+    </script>
+  </body>
+</html>
