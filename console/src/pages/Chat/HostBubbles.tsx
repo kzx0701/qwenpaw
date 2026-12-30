@@ -18,6 +18,7 @@
  */
 import React, { useMemo, useSyncExternalStore } from "react";
 import VendorRequestCard from "@agentscope-ai/chat/lib/AgentScopeRuntimeWebUI/core/AgentScopeRuntime/Request/Card";
+import RequestActions from "@agentscope-ai/chat/lib/AgentScopeRuntimeWebUI/core/AgentScopeRuntime/Request/Actions";
 import AgentScopeRuntimeResponseBuilder from "@agentscope-ai/chat/lib/AgentScopeRuntimeWebUI/core/AgentScopeRuntime/Response/Builder";
 import ResponseActions from "@agentscope-ai/chat/lib/AgentScopeRuntimeWebUI/core/AgentScopeRuntime/Response/Actions";
 import ResponseReasoning from "@agentscope-ai/chat/lib/AgentScopeRuntimeWebUI/core/AgentScopeRuntime/Response/Reasoning";
@@ -31,6 +32,7 @@ import {
   DefaultCards,
   Markdown,
   type IAgentScopeRuntimeMessage,
+  type IAgentScopeRuntimeRequest,
   type IAgentScopeRuntimeResponse,
 } from "@agentscope-ai/chat";
 import { useChatAnywhereOptions } from "@agentscope-ai/chat/lib/AgentScopeRuntimeWebUI/core/Context/ChatAnywhereOptionsContext";
@@ -39,6 +41,7 @@ import { useTranslation } from "react-i18next";
 import { AlertTriangle } from "lucide-react";
 import { hasTruncatedModelOutput } from "./completionNotice";
 import { AssistantMarkdown } from "./AssistantMarkdown";
+import { SlashCommandTag, parseLeadingSlashCommand } from "./SlashCommandTag";
 import { EnterpriseTurnCredits } from "../EnterpriseHub/TurnCredits";
 import { useEffectiveFontSize } from "@/contexts/FontSizeContext";
 import {
@@ -418,6 +421,157 @@ const MemoizedHostRequestCard = React.memo(HostRequestCardContent);
 
 export function HostRequestCard(props: { data: ChatRequestData }) {
   return <MemoizedHostRequestCard {...props} />;
+}
+
+// [NEWDEE] Render leading `/command` / `/skill` tokens inside sent user
+// message bubbles as WorkBuddy-style pill Tags while preserving all media
+// cards, copy-raw actions, and plugin slots.
+// Note: SDK's Bubble/Cards checks `typeof Component === 'function'`, so this
+// card MUST stay a plain function component (never wrapped in React.memo).
+export function UserSlashTextCard({
+  data,
+}: {
+  data: { command: string; rest: string };
+}) {
+  return (
+    <div className={styles.userSlashText}>
+      <SlashCommandTag command={data.command} variant="bubble" />
+      {data.rest ? (
+        <span className={styles.userSlashBody}>{data.rest}</span>
+      ) : null}
+    </div>
+  );
+}
+
+export function SlashAwareRequestCard({
+  data,
+  fallback,
+}: {
+  data: IAgentScopeRuntimeRequest;
+  fallback: () => React.ReactNode;
+}) {
+  const onFileCardClick = useChatAnywhereOptions(
+    (options) => options.api?.onFileCardClick,
+  );
+
+  const cards = useMemo(() => {
+    const contents = (data.input || []).flatMap(
+      (message) => message.content || [],
+    );
+    let hasSlash = false;
+    const built = contents.reduce<Record<string, unknown>[]>((acc, item) => {
+      if (item.type === AgentScopeRuntimeContentType.TEXT) {
+        const parsed = parseLeadingSlashCommand(item.text || "");
+        if (parsed) {
+          hasSlash = true;
+          acc.push({
+            // Keep code="Text" so SDK's Cards wrapper applies the native user
+            // bubble background/padding container around our custom component.
+            code: "Text",
+            component: UserSlashTextCard,
+            data: {
+              command: parsed.command,
+              rest: parsed.rest,
+            },
+          });
+        } else {
+          acc.push({
+            code: "Text",
+            data: {
+              content: item.text,
+              raw: true,
+            },
+          });
+        }
+      }
+
+      if (item.type === AgentScopeRuntimeContentType.IMAGE) {
+        const imageCard = acc.find((entry) => entry.code === "Images");
+        if (!imageCard) {
+          acc.push({
+            code: "Images",
+            data: [{ url: item.image_url }],
+          });
+        } else {
+          (imageCard.data as Array<{ url?: string }>).push({
+            url: item.image_url,
+          });
+        }
+      }
+
+      if (item.type === AgentScopeRuntimeContentType.VIDEO) {
+        const videoCard = acc.find((entry) => entry.code === "Videos");
+        const entryData = {
+          url: (item as { video_url?: string }).video_url,
+          poster: (item as { video_poster?: string }).video_poster,
+        };
+        if (!videoCard) {
+          acc.push({
+            code: "Videos",
+            data: [entryData],
+          });
+        } else {
+          (videoCard.data as Array<typeof entryData>).push(entryData);
+        }
+      }
+
+      if (item.type === AgentScopeRuntimeContentType.AUDIO) {
+        const audioCard = acc.find((entry) => entry.code === "Audios");
+        const audioItem = item as { audio_url?: string; data?: string };
+        const entryData = { url: audioItem.audio_url || audioItem.data };
+        if (!audioCard) {
+          acc.push({
+            code: "Audios",
+            data: [entryData],
+          });
+        } else {
+          (audioCard.data as Array<typeof entryData>).push(entryData);
+        }
+      }
+
+      if (item.type === AgentScopeRuntimeContentType.FILE) {
+        const fileCard = acc.find((entry) => entry.code === "Files");
+        const fileItem = item as {
+          file_url?: string;
+          file_name?: string;
+          fileName?: string;
+          file_size?: number;
+        };
+        const entryData = {
+          url: fileItem.file_url,
+          name: fileItem.file_name || fileItem.fileName,
+          size: fileItem.file_size,
+        };
+        if (!fileCard) {
+          acc.push({
+            code: "Files",
+            data: [entryData],
+            onClick: onFileCardClick,
+          });
+        } else {
+          (fileCard.data as Array<typeof entryData>).push(entryData);
+        }
+      }
+
+      return acc;
+    }, []);
+
+    return hasSlash ? built : null;
+  }, [data.input, onFileCardClick]);
+
+  if (!cards?.length) {
+    return <>{fallback()}</>;
+  }
+
+  return (
+    <>
+      <Bubble
+        role="user"
+        cards={cards as React.ComponentProps<typeof Bubble>["cards"]}
+      />
+      <RequestActions data={data} />
+    </>
+  );
 }
 
 function HostResponseCardContent(props: {

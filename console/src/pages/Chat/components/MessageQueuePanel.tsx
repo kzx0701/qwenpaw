@@ -2,6 +2,7 @@ import { useState, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Input, Tooltip } from "antd";
 import { IconButton } from "@agentscope-ai/design";
+import { SlashCommandTag, parseLeadingSlashCommand } from "../SlashCommandTag";
 import {
   GripVertical as SparkDragDotLine,
   Pencil as SparkEditLine,
@@ -356,7 +357,19 @@ export default function MessageQueuePanel({
                     fontWeight: item.status === "sending" ? 500 : 400,
                   }}
                 >
-                  {item.text}
+                  {(() => {
+                    const parsedSlash = parseLeadingSlashCommand(item.text);
+                    if (!parsedSlash) return item.text;
+                    return (
+                      <>
+                        <SlashCommandTag
+                          command={parsedSlash.command}
+                          variant="queue"
+                        />
+                        {parsedSlash.rest}
+                      </>
+                    );
+                  })()}
                   {item.errorMessage && (
                     <span
                       style={{
